@@ -1,0 +1,15 @@
+{
+  "name": "preparena-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PrepArena monorepo root scripts for running backend and website together",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "backend": "npm --prefix backend run start:dev",
+    "website": "npm --prefix website run dev",
+    "migrate": "npm --prefix backend run migrate",
+    "seed": "npm --prefix backend run seed",
+    "test": "npm --prefix backend test",
+    "build": "npm --prefix backend run build && npm --prefix website run build"
+  }
+}
