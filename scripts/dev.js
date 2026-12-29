@@ -3,8 +3,8 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const services = [
-  { name: 'backend', cwd: path.join(root, 'backend'), args: ['run', 'start:dev'], color: '\x1b[36m' },
-  { name: 'website', cwd: path.join(root, 'website'), args: ['run', 'dev'], color: '\x1b[35m' },
+  { name: 'backend', cwd: path.join(root, 'backend'), args: ['run', 'start:dev'], port: '4000', color: '\x1b[36m' },
+  { name: 'website', cwd: path.join(root, 'website'), args: ['run', 'dev'], port: '3000', color: '\x1b[35m' },
 ];
 const reset = '\x1b[0m';
 const children = [];
@@ -44,7 +44,7 @@ for (const svc of services) {
   const child = spawn('npm', svc.args, {
     cwd: svc.cwd,
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: process.env,
+    env: { ...process.env, PORT: svc.port },
   });
   children.push(child);
   prefixStream(child.stdout, svc.name, svc.color, process.stdout);

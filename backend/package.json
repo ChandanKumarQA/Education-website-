@@ -2,11 +2,13 @@
   "name": "lms-backend",
   "version": "0.1.0",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node -e \"require('fs').cpSync('src/database/migrations','dist/database/migrations',{recursive:true})\"",
     "start": "node dist/main.js",
     "start:dev": "ts-node src/main.ts",
     "migrate": "ts-node src/database/migrate.ts",
+    "migrate:prod": "node dist/database/migrate.js",
     "seed": "ts-node src/database/seed.ts",
+    "seed:prod": "node dist/database/seed.js",
     "test": "jest"
   },
   "dependencies": {

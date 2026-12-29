@@ -3,6 +3,28 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 const apiBase = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:4000/api/v1');
 
+String formatApiError(Object error, {String fallback = 'Request failed'}) {
+  if (error is DioException) {
+    final data = error.response?.data;
+    if (data is Map && data['message'] != null) {
+      final msg = data['message'];
+      if (msg is List && msg.isNotEmpty) return msg.join(', ');
+      return msg.toString();
+    }
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.connectionError) {
+      return 'Cannot reach server ($apiBase). Ensure backend is running and pass --dart-define=API_URL=http://<MAC-IP>:4000/api/v1 for a real phone.';
+    }
+    if (error.response?.statusCode != null) {
+      return 'Server error (${error.response!.statusCode})';
+    }
+    return error.message ?? fallback;
+  }
+  return fallback;
+}
+
 class ApiClient {
   final _storage = const FlutterSecureStorage();
   late final Dio dio = Dio(BaseOptions(baseUrl: apiBase, connectTimeout: const Duration(seconds: 10)))
@@ -13,7 +35,9 @@ class ApiClient {
         h.next(o);
       },
       onError: (e, h) async {
-        if (e.response?.statusCode == 401 && await _refresh()) {
+        if (e.response?.statusCode == 401 &&
+            !e.requestOptions.path.startsWith('/auth/') &&
+            await _refresh()) {
           final r = await dio.fetch(e.requestOptions);
           return h.resolve(r);
         }
@@ -28,7 +52,9 @@ class ApiClient {
       final r = await Dio(BaseOptions(baseUrl: apiBase)).post('/auth/refresh', data: {'refreshToken': rt});
       await saveTokens(r.data['accessToken'], r.data['refreshToken']);
       return true;
-    } catch (_) { return false; }
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> saveTokens(String a, String r) async {

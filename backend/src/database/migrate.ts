@@ -2,11 +2,12 @@ import { Pool } from 'pg';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { loadEnv } from '../common/env';
+import { buildPoolConfig } from './pool-config';
 
 loadEnv();
 
 (async () => {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool(buildPoolConfig(5));
   await pool.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz DEFAULT now())');
   const dir = join(__dirname, 'migrations');
   for (const f of readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) {

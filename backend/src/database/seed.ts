@@ -3,10 +3,9 @@ loadEnv();
 
 import { Pool } from 'pg';
 import * as bcrypt from 'bcrypt';
+import { buildPoolConfig } from './pool-config';
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgres://lms:lms@localhost:5432/lms',
-});
+const pool = new Pool(buildPoolConfig(5));
 
 async function seed() {
   const client = await pool.connect();
