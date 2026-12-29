@@ -8,11 +8,25 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { TestsModule } from './modules/tests/tests.module';
+import { PassModule } from './modules/pass/pass.module';
+import { CatalogueModule } from './modules/catalogue/catalogue.module';
+import { EngagementModule } from './modules/engagement/engagement.module';
+import { CmsModule } from './modules/cms/cms.module';
 
 @Module({
   imports: [
-    ThrottlerModule.forRoot([{ ttl: 60000, limit: 120 }]),
-    DbModule, AuthModule, CoursesModule, PaymentsModule, TestsModule, AdminModule, PlatformModule,
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 180 }]),
+    DbModule,
+    AuthModule,
+    CoursesModule,
+    PaymentsModule,
+    PassModule,
+    CatalogueModule,
+    EngagementModule,
+    CmsModule,
+    TestsModule,
+    AdminModule,
+    PlatformModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

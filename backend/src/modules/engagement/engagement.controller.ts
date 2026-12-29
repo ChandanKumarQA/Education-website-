@@ -1,0 +1,497 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  IsBoolean,
+  IsEmail,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { randomBytes } from 'crypto';
+import { DbService } from '../../database/db.service';
+import { AuthGuard, AuthUser, CurrentUser, OptionalAuthGuard } from '../../common/auth';
+import { EntitlementService } from '../../common/entitlement.service';
+import { predictRank } from './rank-predictor';
+
+class BookmarkDto {
+  @IsString() objectType: string;
+  @IsString() objectId: string;
+  @IsOptional() @IsString() title?: string;
+}
+
+class BookProgressDto {
+  @IsInt() @Min(1) lastPage: number;
+}
+
+class CreateDoubtDto {
+  @IsOptional() @IsUUID() subjectId?: string;
+  @IsOptional() @IsString() subjectLabel?: string;
+  @IsString() @MinLength(10) body: string;
+}
+
+class DoubtReplyDto {
+  @IsString() @MinLength(2) body: string;
+}
+
+class DoubtRateDto {
+  @IsInt() @Min(1) @Max(5) rating: number;
+  @IsOptional() @IsString() comment?: string;
+}
+
+class RankEstimateDto {
+  @IsUUID() configId: string;
+  @IsNumber() marks: number;
+  @IsString() category: string;
+  @IsOptional() @IsString() state?: string;
+  @IsOptional() @IsString() rollNumber?: string;
+}
+
+class TrainingApplyDto {
+  @IsString() @MinLength(2) fullName: string;
+  @IsEmail() email: string;
+  @IsString() @MinLength(10) phone: string;
+  @IsString() @MinLength(2) qualification: string;
+  @IsString() @MinLength(2) subject: string;
+  @IsNumber() @Min(0) experienceYears: number;
+}
+
+class NotifPrefDto {
+  @IsString() category: string;
+  @IsString() channel: string;
+  @IsBoolean() enabled: boolean;
+}
+
+@Controller()
+export class EngagementController {
+  constructor(private db: DbService, private entitlements: EntitlementService) {}
+
+  // Study Notes (NOTE-001..005)
+  @Get('notes')
+  notes(@Query('examId') examId?: string, @Query('type') type?: string, @Query('lang') lang?: string) {
+    return this.db.query(
+      `SELECT n.id, n.title, n.note_type AS "noteType", n.language, n.summary,
+              n.access_type AS "accessType", n.revised_at AS "revisedAt",
+              e.name AS "examName", s.name AS "subjectName"
+       FROM study_notes n
+       LEFT JOIN exams e ON e.id = n.exam_id
+       LEFT JOIN exam_subjects s ON s.id = n.subject_id
+       WHERE n.status = 'published' AND n.deleted_at IS NULL
+         AND ($1::uuid IS NULL OR n.exam_id = $1::uuid)
+         AND ($2::text IS NULL OR n.note_type = $2)
+         AND ($3::text IS NULL OR n.language = $3)
+       ORDER BY n.revised_at DESC LIMIT 100`,
+      [examId || null, type || null, lang || null],
+    );
+  }
+
+  @Get('notes/:id')
+  @UseGuards(OptionalAuthGuard)
+  async noteDetail(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
+    const [n] = await this.db.query(
+      `SELECT * FROM study_notes WHERE id = $1 AND status = 'published' AND deleted_at IS NULL`,
+      [id],
+    );
+    if (!n) throw new NotFoundException('Study note not found');
+    const unlocked =
+      n.access_type === 'free' || (u && (await this.entitlements.hasEntitlement(u.id, 'notes', n.exam_id)));
+    return {
+      id: n.id,
+      title: n.title,
+      noteType: n.note_type,
+      language: n.language,
+      summary: n.summary,
+      accessType: n.access_type,
+      revisedAt: n.revised_at,
+      locked: !unlocked,
+      body: unlocked ? n.body : (n.body || '').slice(0, 260) + (n.body?.length > 260 ? '…' : ''),
+    };
+  }
+
+  // Books (BOOK-001..005)
+  @Get('books')
+  books(@Query('examId') examId?: string, @Query('access') access?: string) {
+    return this.db.query(
+      `SELECT b.id, b.title, b.author, b.description, b.cover_url AS "coverUrl",
+              b.language, b.pages, b.access_type AS "accessType", b.price_paise AS "pricePaise",
+              b.allow_download AS "allowDownload", e.name AS "examName", s.name AS "subjectName"
+       FROM books b
+       LEFT JOIN exams e ON e.id = b.exam_id
+       LEFT JOIN exam_subjects s ON s.id = b.subject_id
+       WHERE b.status = 'published' AND b.deleted_at IS NULL
+         AND ($1::uuid IS NULL OR b.exam_id = $1::uuid)
+         AND ($2::text IS NULL OR b.access_type = $2)
+       ORDER BY b.created_at DESC LIMIT 100`,
+      [examId || null, access || null],
+    );
+  }
+
+  @Get('books/:id')
+  @UseGuards(OptionalAuthGuard)
+  async bookDetail(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
+    const [b] = await this.db.query(`SELECT * FROM books WHERE id = $1 AND status = 'published' AND deleted_at IS NULL`, [id]);
+    if (!b) throw new NotFoundException('Book not found');
+    const chapters = await this.db.query(
+      `SELECT id, title, start_page AS "startPage" FROM book_chapters WHERE book_id = $1 ORDER BY sort_order, start_page`,
+      [id],
+    );
+    let lastPage = 1;
+    if (u) {
+      const [p] = await this.db.query(`SELECT last_page FROM book_progress WHERE user_id = $1 AND book_id = $2`, [u.id, id]);
+      if (p) lastPage = p.last_page;
+    }
+    const unlocked = b.access_type === 'free' || (u && (await this.entitlements.hasEntitlement(u.id, 'notes', b.exam_id)));
+    return { ...b, chapters, lastPage, locked: !unlocked };
+  }
+
+  @Put('books/:id/progress')
+  @UseGuards(AuthGuard)
+  async saveBookProgress(@Param('id', ParseUUIDPipe) id: string, @Body() d: BookProgressDto, @CurrentUser() u: AuthUser) {
+    await this.db.query(
+      `INSERT INTO book_progress (user_id, book_id, last_page, updated_at)
+       VALUES ($1,$2,$3,now())
+       ON CONFLICT (user_id, book_id) DO UPDATE SET last_page = $3, updated_at = now()`,
+      [u.id, id, d.lastPage],
+    );
+    return { ok: true };
+  }
+
+  // Current Affairs & Jobs (CA-001..005, HOME-006)
+  @Get('current-affairs')
+  currentAffairs(@Query('category') category?: string, @Query('month') month?: string) {
+    return this.db.query(
+      `SELECT id, category, title, summary, body, language, source_url AS "sourceUrl", tags,
+              published_on AS "publishedOn", correction_note AS "correctionNote",
+              corrected_at AS "correctedAt", related_quiz_id AS "relatedQuizId"
+       FROM current_affairs
+       WHERE status = 'published'
+         AND ($1::text IS NULL OR category = $1)
+         AND ($2::text IS NULL OR to_char(published_on, 'YYYY-MM') = $2)
+       ORDER BY published_on DESC, created_at DESC LIMIT 100`,
+      [category || null, month || null],
+    );
+  }
+
+  @Get('jobs')
+  jobs() {
+    return this.db.query(
+      `SELECT j.id, j.title, j.organization, j.vacancies, j.eligibility,
+              j.apply_start AS "applyStart", j.apply_end AS "applyEnd",
+              j.official_url AS "officialUrl",
+              CASE WHEN j.apply_end IS NOT NULL AND j.apply_end < CURRENT_DATE THEN 'expired' ELSE j.status END AS status,
+              e.name AS "examName"
+       FROM job_notifications j LEFT JOIN exams e ON e.id = j.exam_id
+       ORDER BY j.apply_end DESC NULLS LAST, j.created_at DESC LIMIT 50`,
+    );
+  }
+
+  // Bookmarks
+  @Get('bookmarks')
+  @UseGuards(AuthGuard)
+  bookmarks(@CurrentUser() u: AuthUser, @Query('type') type?: string) {
+    return this.db.query(
+      `SELECT id, object_type AS "objectType", object_id AS "objectId", title, created_at AS "createdAt"
+       FROM bookmarks WHERE user_id = $1 AND ($2::text IS NULL OR object_type = $2) ORDER BY created_at DESC`,
+      [u.id, type || null],
+    );
+  }
+
+  @Post('bookmarks/toggle')
+  @UseGuards(AuthGuard)
+  async toggleBookmark(@CurrentUser() u: AuthUser, @Body() d: BookmarkDto) {
+    const existing = await this.db.query(
+      `DELETE FROM bookmarks WHERE user_id = $1 AND object_type = $2 AND object_id = $3 RETURNING id`,
+      [u.id, d.objectType, d.objectId],
+    );
+    if (existing.length) return { bookmarked: false };
+    await this.db.query(
+      `INSERT INTO bookmarks (user_id, object_type, object_id, title) VALUES ($1,$2,$3,$4)`,
+      [u.id, d.objectType, d.objectId, d.title ?? null],
+    );
+    return { bookmarked: true };
+  }
+
+  // Doubt Support (DOUBT-001..005)
+  @Get('doubts')
+  @UseGuards(AuthGuard)
+  async myDoubts(@CurrentUser() u: AuthUser) {
+    const doubts = await this.db.query(
+      `SELECT d.id, d.subject_label AS "subjectLabel", d.body, d.status, d.rating,
+              d.reopen_count AS "reopenCount", d.created_at AS "createdAt",
+              d.answered_at AS "answeredAt", t.full_name AS "assigneeName"
+       FROM doubts d LEFT JOIN users t ON t.id = d.assignee_id
+       WHERE d.user_id = $1 ORDER BY d.created_at DESC LIMIT 50`,
+      [u.id],
+    );
+    const messages = doubts.length
+      ? await this.db.query(
+          `SELECT m.doubt_id AS "doubtId", m.body, m.created_at AS "createdAt", u.full_name AS "senderName", u.role AS "senderRole"
+           FROM doubt_messages m JOIN users u ON u.id = m.sender_id
+           WHERE m.doubt_id = ANY($1::uuid[]) ORDER BY m.created_at ASC`,
+          [doubts.map((d) => d.id)],
+        )
+      : [];
+    const map = new Map<string, any[]>();
+    for (const m of messages) {
+      const arr = map.get(m.doubtId) || [];
+      arr.push(m);
+      map.set(m.doubtId, arr);
+    }
+    return doubts.map((d) => ({ ...d, replies: map.get(d.id) || [] }));
+  }
+
+  @Post('doubts')
+  @UseGuards(AuthGuard)
+  async createDoubt(@CurrentUser() u: AuthUser, @Body() d: CreateDoubtDto) {
+    const isPremium = await this.entitlements.hasActivePass(u.id);
+    const limit = isPremium
+      ? Number(process.env.DOUBT_DAILY_PREMIUM_LIMIT || 10)
+      : Number(process.env.DOUBT_DAILY_FREE_LIMIT || 2);
+    const [cnt] = await this.db.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM doubts WHERE user_id = $1 AND created_at::date = CURRENT_DATE`,
+      [u.id],
+    );
+    if ((cnt?.n ?? 0) >= limit) {
+      throw new ForbiddenException(`Daily doubt limit (${limit}/day) reached. ${isPremium ? '' : 'Upgrade to Pass for up to 10 doubts/day.'}`);
+    }
+
+    // Auto-assign to least-loaded teacher
+    const [teacher] = await this.db.query<{ id: string }>(
+      `SELECT u.id FROM users u
+       LEFT JOIN doubts dt ON dt.assignee_id = u.id AND dt.status IN ('open','assigned','reopened')
+       WHERE u.role = 'teacher' AND u.is_active
+       GROUP BY u.id ORDER BY count(dt.id) ASC LIMIT 1`,
+    );
+
+    const [created] = await this.db.query(
+      `INSERT INTO doubts (user_id, subject_id, subject_label, body, assignee_id, status)
+       VALUES ($1,$2,$3,$4,$5,$6)
+       RETURNING id, status, created_at AS "createdAt"`,
+      [u.id, d.subjectId ?? null, d.subjectLabel ?? 'General', d.body.trim(), teacher?.id ?? null, teacher ? 'assigned' : 'open'],
+    );
+    return created;
+  }
+
+  @Post('doubts/:id/reply')
+  @UseGuards(AuthGuard)
+  async replyDoubt(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser, @Body() d: DoubtReplyDto) {
+    const [doubt] = await this.db.query(`SELECT * FROM doubts WHERE id = $1`, [id]);
+    if (!doubt) throw new NotFoundException('Doubt not found');
+    const isStaff = u.role === 'teacher' || u.role === 'admin' || u.role === 'super_admin';
+    if (!isStaff && doubt.user_id !== u.id) throw new ForbiddenException();
+
+    await this.db.query(`INSERT INTO doubt_messages (doubt_id, sender_id, body) VALUES ($1,$2,$3)`, [id, u.id, d.body.trim()]);
+    if (isStaff) {
+      await this.db.query(`UPDATE doubts SET status = 'answered', answered_at = now(), updated_at = now() WHERE id = $1`, [id]);
+    } else if (doubt.status === 'answered' && doubt.reopen_count < 1) {
+      await this.db.query(`UPDATE doubts SET status = 'reopened', reopen_count = reopen_count + 1, updated_at = now() WHERE id = $1`, [id]);
+    }
+    return { ok: true };
+  }
+
+  @Post('doubts/:id/rate')
+  @UseGuards(AuthGuard)
+  async rateDoubt(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser, @Body() d: DoubtRateDto) {
+    const [doubt] = await this.db.query(`SELECT user_id FROM doubts WHERE id = $1`, [id]);
+    if (!doubt || doubt.user_id !== u.id) throw new NotFoundException('Doubt not found');
+    await this.db.query(
+      `UPDATE doubts SET rating = $2, rating_comment = $3, status = 'resolved', resolved_at = now(), updated_at = now() WHERE id = $1`,
+      [id, d.rating, d.comment ?? null],
+    );
+    return { ok: true };
+  }
+
+  // Refer & Earn (REF-001..005)
+  @Get('referrals/me')
+  @UseGuards(AuthGuard)
+  async myReferrals(@CurrentUser() u: AuthUser) {
+    let [rc] = await this.db.query<{ code: string }>(`SELECT code FROM referral_codes WHERE user_id = $1`, [u.id]);
+    if (!rc) {
+      const code = `PA${randomBytes(3).toString('hex').toUpperCase()}`;
+      [rc] = await this.db.query<{ code: string }>(
+        `INSERT INTO referral_codes (user_id, code) VALUES ($1,$2) ON CONFLICT (user_id) DO UPDATE SET code = referral_codes.code RETURNING code`,
+        [u.id, code],
+      );
+    }
+    const [referrals, wallet] = await Promise.all([
+      this.db.query(
+        `SELECT r.id, r.status, r.reward_paise AS "rewardPaise", r.created_at AS "createdAt",
+                u.full_name AS "friendName"
+         FROM referrals r JOIN users u ON u.id = r.referee_id
+         WHERE r.referrer_id = $1 ORDER BY r.created_at DESC`,
+        [u.id],
+      ),
+      this.db.query<{ balance: string }>(
+        `SELECT COALESCE(SUM(amount_paise), 0)::bigint AS balance FROM wallet_ledger
+         WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > now())`,
+        [u.id],
+      ),
+    ]);
+    return {
+      code: rc.code,
+      rewardPerReferralPaise: Number(process.env.REFERRAL_REWARD_PAISE || 5000),
+      monthlyCap: Number(process.env.REFERRAL_MONTHLY_CAP || 20),
+      walletBalancePaise: Math.max(0, Number(wallet[0]?.balance || 0)),
+      referrals,
+    };
+  }
+
+  // Rank Predictor (RANK-001..006)
+  @Get('rank-predictor/configs')
+  predictorConfigs() {
+    return this.db.query(
+      `SELECT id, title, year, shift, max_marks AS "maxMarks", mark_step AS "markStep",
+              category_cutoffs AS "categoryCutoffs", historical_cutoffs AS "historicalCutoffs",
+              disclaimer,
+              (SELECT count(*)::int FROM predictor_submissions ps WHERE ps.config_id = predictor_configs.id) AS "submissionsCount"
+       FROM predictor_configs WHERE is_active = true ORDER BY year DESC, title ASC`,
+    );
+  }
+
+  @Post('rank-predictor/estimate')
+  @UseGuards(OptionalAuthGuard)
+  async estimateRank(@Body() d: RankEstimateDto, @CurrentUser() u?: AuthUser) {
+    const [cfg] = await this.db.query(`SELECT * FROM predictor_configs WHERE id = $1 AND is_active = true`, [d.configId]);
+    if (!cfg) throw new NotFoundException('Rank predictor configuration not found');
+    const maxMarks = Number(cfg.max_marks);
+    if (d.marks < 0 || d.marks > maxMarks) {
+      throw new BadRequestException(`Marks must be between 0 and ${maxMarks}`);
+    }
+
+    if (u) {
+      await this.db.query(
+        `INSERT INTO predictor_submissions (config_id, user_id, roll_number, marks, category, state)
+         VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT (config_id, user_id) DO UPDATE
+           SET marks = CASE WHEN predictor_submissions.edit_count < 1 THEN EXCLUDED.marks ELSE predictor_submissions.marks END,
+               category = EXCLUDED.category,
+               edit_count = predictor_submissions.edit_count + 1,
+               updated_at = now()`,
+        [cfg.id, u.id, d.rollNumber ?? null, d.marks, d.category, d.state ?? null],
+      );
+    }
+
+    const peers = await this.db.query<{ marks: string }>(
+      `SELECT marks FROM predictor_submissions WHERE config_id = $1 AND NOT is_outlier`,
+      [cfg.id],
+    );
+    const estimate = predictRank({
+      marks: d.marks,
+      maxMarks,
+      markStep: Number(cfg.mark_step || 0.25),
+      category: d.category,
+      totalCandidates: Number(cfg.total_candidates || 100000),
+      distribution: Array.isArray(cfg.distribution) ? cfg.distribution : [],
+      categoryCutoffs: cfg.category_cutoffs || {},
+      peerMarks: peers.map((p) => Number(p.marks)),
+    });
+
+    return {
+      ...estimate,
+      examTitle: cfg.title,
+      year: cfg.year,
+      shift: cfg.shift,
+      historicalCutoffs: cfg.historical_cutoffs || [],
+      disclaimer: cfg.disclaimer,
+    };
+  }
+
+  // Teacher Training (TT-001..004)
+  @Get('teacher-training')
+  trainingPrograms() {
+    return this.db.query(
+      `SELECT id, title, description, curriculum, eligibility, schedule, fee_paise AS "feePaise", seats, status
+       FROM training_programs ORDER BY created_at DESC`,
+    );
+  }
+
+  @Post('teacher-training/:id/apply')
+  @UseGuards(AuthGuard)
+  async applyTraining(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser, @Body() d: TrainingApplyDto) {
+    const [prog] = await this.db.query(`SELECT id, status FROM training_programs WHERE id = $1`, [id]);
+    if (!prog || prog.status !== 'open') throw new BadRequestException('Program is not open for applications');
+    const [row] = await this.db.query(
+      `INSERT INTO training_applications (program_id, user_id, full_name, email, phone, qualification, subject, experience_years, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'submitted')
+       RETURNING id, status, created_at AS "createdAt"`,
+      [id, u.id, d.fullName, d.email, d.phone, d.qualification, d.subject, d.experienceYears],
+    );
+    return row;
+  }
+
+  @Get('teacher-training/my/applications')
+  @UseGuards(AuthGuard)
+  myApplications(@CurrentUser() u: AuthUser) {
+    return this.db.query(
+      `SELECT a.id, a.status, a.created_at AS "createdAt", a.reviewer_note AS "reviewerNote", p.title AS "programTitle"
+       FROM training_applications a JOIN training_programs p ON p.id = a.program_id
+       WHERE a.user_id = $1 ORDER BY a.created_at DESC`,
+      [u.id],
+    );
+  }
+
+  // Our Selections (SEL-001..003: consent required)
+  @Get('selections')
+  selections(@Query('examId') examId?: string, @Query('year') year?: string) {
+    return this.db.query(
+      `SELECT s.id, s.student_name AS "studentName", s.year, s.rank_label AS "rankLabel",
+              s.post_name AS "postName", s.testimonial, s.photo_url AS "photoUrl", e.name AS "examName"
+       FROM selections s LEFT JOIN exams e ON e.id = s.exam_id
+       WHERE s.status = 'published' AND s.consent_verified = true
+         AND ($1::uuid IS NULL OR s.exam_id = $1::uuid)
+         AND ($2::int IS NULL OR s.year = $2::int)
+       ORDER BY s.year DESC, s.created_at DESC LIMIT 100`,
+      [examId || null, year ? Number(year) : null],
+    );
+  }
+
+  // CMS Pages
+  @Get('cms/:slug')
+  async cmsPage(@Param('slug') slug: string) {
+    const [p] = await this.db.query(
+      `SELECT slug, title, body, language, version, updated_at AS "updatedAt"
+       FROM cms_pages WHERE slug = $1 AND status = 'published'`,
+      [slug],
+    );
+    if (!p) throw new NotFoundException('Page not found');
+    return p;
+  }
+
+  // Notification Preferences
+  @Get('me/notification-preferences')
+  @UseGuards(AuthGuard)
+  notifPrefs(@CurrentUser() u: AuthUser) {
+    return this.db.query(
+      `SELECT category, channel, enabled FROM notification_preferences WHERE user_id = $1`,
+      [u.id],
+    );
+  }
+
+  @Put('me/notification-preferences')
+  @UseGuards(AuthGuard)
+  async saveNotifPref(@CurrentUser() u: AuthUser, @Body() d: NotifPrefDto) {
+    await this.db.query(
+      `INSERT INTO notification_preferences (user_id, category, channel, enabled)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (user_id, category, channel) DO UPDATE SET enabled = $4`,
+      [u.id, d.category, d.channel, d.enabled],
+    );
+    return { ok: true };
+  }
+}

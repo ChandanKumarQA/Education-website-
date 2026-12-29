@@ -1,4 +1,11 @@
 node_modules
 dist
-.env
 .next
+.env
+.env.local
+.env.*.local
+!.env.example
+*.tsbuildinfo
+*.log
+coverage
+.DS_Store

@@ -1,6 +1,9 @@
 import { Pool } from 'pg';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { loadEnv } from '../common/env';
+
+loadEnv();
 
 (async () => {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });

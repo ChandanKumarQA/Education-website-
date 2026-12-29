@@ -1,1 +1,19 @@
-@tailwind base; @tailwind components; @tailwind utilities;
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: Inter, 'Noto Sans Devanagari', system-ui, sans-serif;
+  }
+  body {
+    @apply bg-surface text-ink antialiased dark:bg-slate-950 dark:text-slate-100;
+  }
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    @apply outline-none ring-2 ring-primary ring-offset-2 dark:ring-primary-soft dark:ring-offset-slate-950;
+  }
+}

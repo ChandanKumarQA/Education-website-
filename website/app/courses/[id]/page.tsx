@@ -114,10 +114,16 @@ export default function CourseDetailPage() {
             <p className="text-2xl font-extrabold">
               {course.pricePaise === 0 ? 'Free' : `₹${priceRupees.toLocaleString('en-IN')}`}
             </p>
+            <Link
+              href={`/learn/${course.id}`}
+              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-xs font-bold text-white hover:bg-accent-dark"
+            >
+              Open Video Player <PlayCircle className="h-4 w-4" />
+            </Link>
             {!hasAccess && (
               <Link
                 href={`/checkout?courseId=${course.id}`}
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-bold text-secondary hover:bg-primary-light"
+                className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-bold text-secondary hover:bg-primary-light"
               >
                 Buy Now <ArrowRight className="h-4 w-4" />
               </Link>
