@@ -37,5 +37,12 @@
     "ts-node": "^10.9.2",
     "typescript": "^5.5.0"
   },
-  "jest": { "preset": "ts-jest", "testEnvironment": "node", "rootDir": ".", "testMatch": ["<rootDir>/test/**/*.spec.ts"] }
+  "jest": {
+    "testEnvironment": "node",
+    "rootDir": ".",
+    "testMatch": ["<rootDir>/test/**/*.spec.ts"],
+    "transform": {
+      "^.+\\.ts$": ["ts-jest", { "tsconfig": "tsconfig.test.json" }]
+    }
+  }
 }
