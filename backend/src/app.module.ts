@@ -16,6 +16,7 @@ import { EngineeringModule } from './modules/engineering/engineering.module';
 import { ExamSelectionModule } from './modules/exam-selection/exam-selection.module';
 import { PublicModule } from './modules/public/public.module';
 import { PracticeModule } from './modules/practice/practice.module';
+import { EcosystemModule } from './modules/ecosystem/ecosystem.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { PracticeModule } from './modules/practice/practice.module';
     ExamSelectionModule,
     PublicModule,
     PracticeModule,
+    EcosystemModule,
     TestsModule,
     AdminModule,
     PlatformModule,

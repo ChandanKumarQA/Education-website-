@@ -22,9 +22,19 @@ const EMPTY_FORM = {
   examId: '',
   vacancies: '',
   eligibility: '',
+  state: 'All India',
+  qualification: '',
+  department: '',
+  jobCategory: 'central',
+  ageLimit: '',
+  applicationFee: '',
   applyStart: '',
   applyEnd: '',
+  admitCardDate: '',
+  examDate: '',
+  resultDate: '',
   officialUrl: '',
+  notificationPdfUrl: '',
   status: 'open',
 };
 
@@ -78,9 +88,19 @@ export default function AdminJobsStudioPage() {
       examId: item.examId || '',
       vacancies: item.vacancies || '',
       eligibility: item.eligibility || '',
+      state: item.state || 'All India',
+      qualification: item.qualification || '',
+      department: item.department || '',
+      jobCategory: item.jobCategory || 'central',
+      ageLimit: item.ageLimit || '',
+      applicationFee: item.applicationFee || '',
       applyStart: item.applyStart ? String(item.applyStart).slice(0, 10) : '',
       applyEnd: item.applyEnd ? String(item.applyEnd).slice(0, 10) : '',
+      admitCardDate: item.admitCardDate ? String(item.admitCardDate).slice(0, 10) : '',
+      examDate: item.examDate ? String(item.examDate).slice(0, 10) : '',
+      resultDate: item.resultDate ? String(item.resultDate).slice(0, 10) : '',
       officialUrl: item.officialUrl || '',
+      notificationPdfUrl: item.notificationPdfUrl || '',
       status: item.status || 'open',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -276,6 +296,48 @@ export default function AdminJobsStudioPage() {
               <option value="closed">Closed</option>
               <option value="draft">Draft</option>
             </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold">Job Category</label>
+            <select value={form.jobCategory} onChange={(e) => setForm({ ...form, jobCategory: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+              {['central', 'ssc', 'railway', 'psu', 'state', 'banking', 'teaching', 'defence', 'engineering'].map((c) => (
+                <option key={c} value={c}>{c.toUpperCase()}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold">State / Region</label>
+            <input value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} placeholder="All India / UP / Bihar..." className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold">Qualification</label>
+            <input value={form.qualification} onChange={(e) => setForm({ ...form, qualification: e.target.value })} placeholder="Diploma / B.Tech / Graduate" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold">Department</label>
+            <input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} placeholder="CPWD / Indian Railways..." className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold">Age Limit</label>
+            <input value={form.ageLimit} onChange={(e) => setForm({ ...form, ageLimit: e.target.value })} placeholder="18 – 30 yrs" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold">Application Fee</label>
+            <input value={form.applicationFee} onChange={(e) => setForm({ ...form, applicationFee: e.target.value })} placeholder="₹100 (SC/ST/Women Exempt)" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold">Exam Date</label>
+            <input type="date" value={form.examDate} onChange={(e) => setForm({ ...form, examDate: e.target.value })} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold">Official Notification PDF URL</label>
+            <input type="url" value={form.notificationPdfUrl} onChange={(e) => setForm({ ...form, notificationPdfUrl: e.target.value })} placeholder="https://.../notification.pdf" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
           </div>
         </div>
 

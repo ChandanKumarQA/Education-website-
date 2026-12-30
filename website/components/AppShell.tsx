@@ -567,6 +567,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         items: [
           { label: 'My Dashboard', href: '/dashboard', icon: LayoutDashboard },
           { label: 'My Learning', href: '/engineering/my-learning', icon: HelpCircle },
+          { label: 'Study Planner', href: '/study-planner', icon: Target },
+          { label: 'Analytics', href: '/analytics', icon: TrendingUp },
+          { label: 'Smart Revision', href: '/revision', icon: FileText },
+          { label: 'Govt Jobs', href: '/jobs', icon: Newspaper },
           { label: 'Exams', href: '/select-exam', icon: Compass },
           { label: 'Current Affairs', href: '/current-affairs', icon: Newspaper },
           { label: 'Our Selections', href: '/selections', icon: Trophy },

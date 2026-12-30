@@ -521,8 +521,13 @@ export class AdminPreparenaController {
   adminJobs(@Query('status') status?: string, @Query('search') search?: string) {
     return this.db.query(
       `SELECT j.id, j.exam_id AS "examId", e.name AS "examName", j.title, j.organization,
-              j.vacancies, j.eligibility, j.apply_start AS "applyStart", j.apply_end AS "applyEnd",
-              j.official_url AS "officialUrl", j.status, j.created_at AS "createdAt", j.updated_at AS "updatedAt"
+              j.vacancies, j.eligibility, j.state, j.qualification, j.department,
+              j.job_category AS "jobCategory", j.age_limit AS "ageLimit",
+              j.application_fee AS "applicationFee", j.apply_start AS "applyStart",
+              j.apply_end AS "applyEnd", j.admit_card_date AS "admitCardDate",
+              j.exam_date AS "examDate", j.result_date AS "resultDate",
+              j.official_url AS "officialUrl", j.notification_pdf_url AS "notificationPdfUrl",
+              j.status, j.created_at AS "createdAt", j.updated_at AS "updatedAt"
        FROM job_notifications j
        LEFT JOIN exams e ON e.id = j.exam_id
        WHERE ($1::text IS NULL OR j.status = $1)
@@ -538,10 +543,20 @@ export class AdminPreparenaController {
     if (!title || !org) throw new BadRequestException('Title and organization are required');
     const status = ['open', 'closed', 'draft'].includes(d.status) ? d.status : 'open';
     const [row] = await this.db.query(
-      `INSERT INTO job_notifications (exam_id, title, organization, vacancies, eligibility, apply_start, apply_end, official_url, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      `INSERT INTO job_notifications (
+         exam_id, title, organization, vacancies, eligibility, state, qualification, department,
+         job_category, age_limit, application_fee, apply_start, apply_end, admit_card_date,
+         exam_date, result_date, official_url, notification_pdf_url, status
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
        RETURNING id, title, organization, status`,
-      [d.examId || null, title, org, d.vacancies?.trim() || null, d.eligibility?.trim() || null, d.applyStart || null, d.applyEnd || null, d.officialUrl?.trim() || null, status],
+      [
+        d.examId || null, title, org, d.vacancies?.trim() || null, d.eligibility?.trim() || null,
+        d.state?.trim() || null, d.qualification?.trim() || null, d.department?.trim() || null,
+        d.jobCategory || 'central', d.ageLimit?.trim() || null, d.applicationFee?.trim() || null,
+        d.applyStart || null, d.applyEnd || null, d.admitCardDate || null,
+        d.examDate || null, d.resultDate || null, d.officialUrl?.trim() || null,
+        d.notificationPdfUrl?.trim() || null, status,
+      ],
     );
     await this.audit(u, 'job.create', 'job_notifications', row.id, { title, org, status });
     return row;
@@ -562,6 +577,16 @@ export class AdminPreparenaController {
          apply_end = CASE WHEN $12::boolean THEN $13::date ELSE apply_end END,
          official_url = CASE WHEN $14::boolean THEN $15 ELSE official_url END,
          status = coalesce($16, status),
+         state = CASE WHEN $17::boolean THEN $18 ELSE state END,
+         qualification = CASE WHEN $19::boolean THEN $20 ELSE qualification END,
+         department = CASE WHEN $21::boolean THEN $22 ELSE department END,
+         job_category = coalesce($23, job_category),
+         age_limit = CASE WHEN $24::boolean THEN $25 ELSE age_limit END,
+         application_fee = CASE WHEN $26::boolean THEN $27 ELSE application_fee END,
+         admit_card_date = CASE WHEN $28::boolean THEN $29::date ELSE admit_card_date END,
+         exam_date = CASE WHEN $30::boolean THEN $31::date ELSE exam_date END,
+         result_date = CASE WHEN $32::boolean THEN $33::date ELSE result_date END,
+         notification_pdf_url = CASE WHEN $34::boolean THEN $35 ELSE notification_pdf_url END,
          updated_at = now()
        WHERE id = $1
        RETURNING id, title, organization, status`,
@@ -576,6 +601,16 @@ export class AdminPreparenaController {
         d.applyEnd !== undefined, d.applyEnd || null,
         d.officialUrl !== undefined, d.officialUrl?.trim() || null,
         status,
+        d.state !== undefined, d.state?.trim() || null,
+        d.qualification !== undefined, d.qualification?.trim() || null,
+        d.department !== undefined, d.department?.trim() || null,
+        d.jobCategory || null,
+        d.ageLimit !== undefined, d.ageLimit?.trim() || null,
+        d.applicationFee !== undefined, d.applicationFee?.trim() || null,
+        d.admitCardDate !== undefined, d.admitCardDate || null,
+        d.examDate !== undefined, d.examDate || null,
+        d.resultDate !== undefined, d.resultDate || null,
+        d.notificationPdfUrl !== undefined, d.notificationPdfUrl?.trim() || null,
       ],
     );
     await this.audit(u, 'job.update', 'job_notifications', id, row, existing);

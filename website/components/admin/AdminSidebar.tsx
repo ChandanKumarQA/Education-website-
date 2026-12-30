@@ -128,6 +128,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { label: 'Doubts', href: '/dashboard/admin/doubts', icon: MessageCircleQuestion },
       { label: 'Referrals', href: '/dashboard/admin/referrals', icon: Share2 },
       { label: 'Selections', href: '/dashboard/admin/selections', icon: Trophy },
+      { label: 'Reviews Moderation', href: '/dashboard/admin/reviews', icon: UserCheck },
       { label: 'Banners', href: '/dashboard/admin/banners', icon: Globe },
       { label: 'Notifications', href: '/dashboard/admin/notifications', icon: Bell },
       { label: 'Support Tickets', href: '/dashboard/admin/support-tickets', icon: LifeBuoy },
