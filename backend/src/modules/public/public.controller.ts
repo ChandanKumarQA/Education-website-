@@ -401,6 +401,7 @@ export class PublicController {
                 c.validity_days AS "validityDays", c.access_type AS "accessType",
                 c.total_lectures AS "totalLectures", c.total_duration_sec AS "totalDurationSec",
                 c.rating_avg AS "ratingAvg", t.full_name AS "teacherName", b.code AS "branchCode",
+                (CASE WHEN c.title ILIKE '[DEMO]%' THEN 1 ELSE 0 END) AS "demoRank",
                 (SELECT count(*)::int FROM course_lectures cl
                  WHERE cl.course_id = c.id AND cl.status = 'published' AND cl.deleted_at IS NULL AND cl.access_type = 'free') AS "demoLecturesCount"
          FROM courses c
@@ -412,13 +413,14 @@ export class PublicController {
              (c.exam_id = $1 AND ($2::uuid IS NULL OR c.branch_id IS NULL OR c.branch_id = $2))
              OR (m.exam_id = $1 AND ($2::uuid IS NULL OR m.branch_id IS NULL OR m.branch_id = $2))
            )
-         ORDER BY (CASE WHEN c.title ILIKE '[DEMO]%' THEN 1 ELSE 0 END) ASC, c.title ASC LIMIT 30`,
+         ORDER BY "demoRank" ASC, c.title ASC LIMIT 30`,
         [exam.id, branchId],
       ),
       this.db.query(
         `SELECT DISTINCT ts.id, ts.title, ts.description, ts.access_type AS "accessType",
                 ts.series_type AS "seriesType", ts.original_price_paise AS "originalPricePaise",
                 ts.discount_price_paise AS "discountPricePaise", ts.validity_days AS "validityDays",
+                (CASE WHEN ts.title ILIKE '[DEMO]%' THEN 1 ELSE 0 END) AS "demoRank",
                 COALESCE(
                   (SELECT array_agg(DISTINCT lang) FROM tests tx, unnest(tx.languages) AS lang WHERE tx.series_id = ts.id AND tx.is_published = true AND tx.deleted_at IS NULL),
                   ARRAY['en','hi']::text[]
@@ -435,7 +437,7 @@ export class PublicController {
              (ts.exam_id = $1 AND ($2::uuid IS NULL OR ts.branch_id IS NULL OR ts.branch_id = $2))
              OR (m.exam_id = $1 AND ($2::uuid IS NULL OR m.branch_id IS NULL OR m.branch_id = $2))
            )
-         ORDER BY (CASE WHEN ts.title ILIKE '[DEMO]%' THEN 1 ELSE 0 END) ASC, ts.title ASC LIMIT 30`,
+         ORDER BY "demoRank" ASC, ts.title ASC LIMIT 30`,
         [exam.id, branchId],
       ),
       this.db.query(
