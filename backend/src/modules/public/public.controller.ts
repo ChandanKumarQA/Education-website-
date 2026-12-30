@@ -20,6 +20,20 @@ export const DEFAULT_PUBLIC_VISIBILITY = {
   showSelections: true,
   showWhyChooseUs: true,
   showPassPlans: true,
+  sectionOrder: [
+    'exams',
+    'courses',
+    'testSeries',
+    'engineeringHub',
+    'liveClasses',
+    'books',
+    'pyp',
+    'currentAffairs',
+    'quizzes',
+    'pass',
+    'selections',
+    'faq',
+  ],
 };
 
 export const DEFAULT_FOOTER_CONFIG = {
@@ -95,6 +109,8 @@ export class PublicController {
       popularCourses,
       popularTestSeries,
       freeMockTests,
+      liveClasses,
+      pypPapers,
       books,
       notes,
       currentAffairs,
@@ -149,31 +165,43 @@ export class PublicController {
                 c.is_popular AS "isPopular",
                 t.full_name AS "teacherName",
                 e.name AS "examName", e.slug AS "examSlug", b.code AS "branchCode",
+                COALESCE(e.languages, ARRAY['en','hi']::text[]) AS languages,
                 (SELECT count(*)::int FROM course_lectures cl
-                 WHERE cl.course_id = c.id AND cl.status = 'published' AND cl.deleted_at IS NULL AND cl.access_type = 'free') AS "demoLecturesCount"
+                 WHERE cl.course_id = c.id AND cl.status = 'published' AND cl.deleted_at IS NULL) AS "recordedVideos",
+                (SELECT count(*)::int FROM course_lectures cl
+                 WHERE cl.course_id = c.id AND cl.status = 'published' AND cl.deleted_at IS NULL AND cl.access_type = 'free') AS "demoLecturesCount",
+                (SELECT count(*)::int FROM live_classes lc JOIN batches bt ON bt.id = lc.batch_id WHERE bt.course_id = c.id) AS "liveClassesCount"
          FROM courses c
          LEFT JOIN users t ON t.id = c.teacher_id
          LEFT JOIN exams e ON e.id = c.exam_id
          LEFT JOIN exam_branches b ON b.id = c.branch_id
          WHERE c.is_published = true AND c.deleted_at IS NULL
          ORDER BY c.is_popular DESC, (CASE WHEN c.title ILIKE '[DEMO]%' THEN 1 ELSE 0 END) ASC, c.created_at DESC
-         LIMIT 8`,
+         LIMIT 12`,
       ),
       this.db.query(
         `SELECT ts.id, ts.title, ts.description, ts.access_type AS "accessType",
                 ts.series_type AS "seriesType", ts.thumbnail_url AS "thumbnailUrl",
                 ts.original_price_paise AS "originalPricePaise", ts.discount_price_paise AS "discountPricePaise",
-                ts.validity_days AS "validityDays", ts.languages, ts.is_featured AS "isFeatured",
+                ts.validity_days AS "validityDays", ts.is_featured AS "isFeatured",
+                COALESCE(
+                  (SELECT array_agg(DISTINCT lang) FROM tests tx, unnest(tx.languages) AS lang WHERE tx.series_id = ts.id AND tx.is_published = true AND tx.deleted_at IS NULL),
+                  e.languages,
+                  ARRAY['en','hi']::text[]
+                ) AS languages,
                 e.name AS "examName", e.slug AS "examSlug", b.code AS "branchCode",
                 (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL) AS "totalTests",
                 (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL AND lower(coalesce(t.access_type,'free')) = 'free') AS "freeTests",
-                (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL AND lower(coalesce(t.access_type,'free')) <> 'free') AS "paidTests"
+                (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL AND lower(coalesce(t.access_type,'free')) <> 'free') AS "paidTests",
+                (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL AND lower(coalesce(t.test_type,'full_mock')) = 'full_mock') AS "fullMockTests",
+                (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL AND lower(coalesce(t.test_type,'')) = 'subject_wise') AS "subjectTests",
+                (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL AND lower(coalesce(t.test_type,'')) = 'chapter_wise') AS "chapterTests"
          FROM test_series ts
          LEFT JOIN exams e ON e.id = ts.exam_id
          LEFT JOIN exam_branches b ON b.id = ts.branch_id
          WHERE ts.is_published = true AND ts.deleted_at IS NULL
          ORDER BY ts.is_featured DESC, (CASE WHEN ts.title ILIKE '[DEMO]%' THEN 1 ELSE 0 END) ASC, ts.created_at DESC
-         LIMIT 8`,
+         LIMIT 12`,
       ),
       this.db.query(
         `SELECT t.id, t.title, t.duration_min AS "durationMin",
@@ -190,6 +218,24 @@ export class PublicController {
            AND lower(coalesce(t.access_type, 'free')) = 'free'
          ORDER BY (CASE WHEN ts.title ILIKE '[DEMO]%' THEN 1 ELSE 0 END) ASC, t.created_at DESC
          LIMIT 6`,
+      ),
+      this.db.query(
+        `SELECT lc.id, lc.title, lc.starts_at AS "startsAt", lc.ends_at AS "endsAt",
+                u.full_name AS "teacherName", c.id AS "courseId", c.title AS "courseTitle"
+         FROM live_classes lc
+         JOIN batches bt ON bt.id = lc.batch_id
+         JOIN courses c ON c.id = bt.course_id
+         LEFT JOIN users u ON u.id = lc.teacher_id
+         WHERE c.is_published = true AND c.deleted_at IS NULL
+         ORDER BY lc.starts_at DESC LIMIT 6`,
+      ),
+      this.db.query(
+        `SELECT p.id, p.title, p.year, p.shift, p.is_memory_based AS "isMemoryBased",
+                p.access_type AS "accessType", p.test_id AS "testId",
+                e.name AS "examName", e.slug AS "examSlug"
+         FROM pyp_papers p JOIN exams e ON e.id = p.exam_id
+         WHERE p.status = 'published'
+         ORDER BY p.year DESC LIMIT 6`,
       ),
       this.db.query(
         `SELECT id, title, author, description, cover_url AS "coverUrl", language, pages,
@@ -223,7 +269,10 @@ export class PublicController {
            (SELECT count(*)::int FROM courses WHERE is_published = true AND deleted_at IS NULL) AS "coursesCount",
            (SELECT count(*)::int FROM test_series WHERE is_published = true AND deleted_at IS NULL) AS "testSeriesCount",
            (SELECT count(*)::int FROM tests WHERE is_published = true AND deleted_at IS NULL) AS "testsCount",
-           (SELECT count(*)::int FROM books WHERE status = 'published' AND deleted_at IS NULL) AS "booksCount"`,
+           (SELECT count(*)::int FROM books WHERE status = 'published' AND deleted_at IS NULL) AS "booksCount",
+           (SELECT count(*)::int FROM users WHERE role = 'student' AND is_active = true) AS "studentsCount",
+           (SELECT count(*)::int FROM test_attempts) AS "attemptsCount",
+           (SELECT count(*)::int FROM selections WHERE status = 'published' AND consent_verified = true) AS "selectionsCount"`,
       ),
     ]);
 
@@ -237,6 +286,8 @@ export class PublicController {
       popularCourses,
       popularTestSeries,
       freeMockTests,
+      liveClasses,
+      pypPapers,
       books,
       notes,
       currentAffairs,
@@ -368,7 +419,11 @@ export class PublicController {
         `SELECT DISTINCT ts.id, ts.title, ts.description, ts.access_type AS "accessType",
                 ts.series_type AS "seriesType", ts.original_price_paise AS "originalPricePaise",
                 ts.discount_price_paise AS "discountPricePaise", ts.validity_days AS "validityDays",
-                ts.languages, b.code AS "branchCode",
+                COALESCE(
+                  (SELECT array_agg(DISTINCT lang) FROM tests tx, unnest(tx.languages) AS lang WHERE tx.series_id = ts.id AND tx.is_published = true AND tx.deleted_at IS NULL),
+                  ARRAY['en','hi']::text[]
+                ) AS languages,
+                b.code AS "branchCode",
                 (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL) AS "totalTests",
                 (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL AND lower(coalesce(t.access_type,'free')) = 'free') AS "freeTests",
                 (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL AND lower(coalesce(t.access_type,'free')) <> 'free') AS "paidTests"
@@ -592,7 +647,12 @@ export class PublicController {
     return this.db.query(
       `SELECT ts.id, ts.title, ts.description, ts.access_type AS "accessType",
               ts.series_type AS "seriesType", ts.stage_label AS "stageLabel",
-              ts.thumbnail_url AS "thumbnailUrl", ts.languages,
+              ts.thumbnail_url AS "thumbnailUrl",
+              COALESCE(
+                (SELECT array_agg(DISTINCT lang) FROM tests tx, unnest(tx.languages) AS lang WHERE tx.series_id = ts.id AND tx.is_published = true AND tx.deleted_at IS NULL),
+                e.languages,
+                ARRAY['en','hi']::text[]
+              ) AS languages,
               ts.original_price_paise AS "originalPricePaise", ts.discount_price_paise AS "discountPricePaise",
               ts.validity_days AS "validityDays", ts.is_featured AS "isFeatured",
               e.id AS "examId", e.name AS "examName", e.slug AS "examSlug",
@@ -621,7 +681,12 @@ export class PublicController {
     const [series] = await this.db.query(
       `SELECT ts.id, ts.title, ts.description, ts.access_type AS "accessType",
               ts.series_type AS "seriesType", ts.stage_label AS "stageLabel",
-              ts.thumbnail_url AS "thumbnailUrl", ts.languages,
+              ts.thumbnail_url AS "thumbnailUrl",
+              COALESCE(
+                (SELECT array_agg(DISTINCT lang) FROM tests tx, unnest(tx.languages) AS lang WHERE tx.series_id = ts.id AND tx.is_published = true AND tx.deleted_at IS NULL),
+                e.languages,
+                ARRAY['en','hi']::text[]
+              ) AS languages,
               ts.original_price_paise AS "originalPricePaise", ts.discount_price_paise AS "discountPricePaise",
               ts.validity_days AS "validityDays",
               e.id AS "examId", e.name AS "examName", e.slug AS "examSlug",

@@ -219,6 +219,46 @@ export default function AdminPublicVisibilityPage() {
               </label>
             ))}
           </div>
+          <div className="space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Homepage Section Order</h4>
+            <div className="space-y-1.5">
+              {(Array.isArray(settings.sectionOrder) && settings.sectionOrder.length > 0
+                ? settings.sectionOrder
+                : ['exams', 'courses', 'testSeries', 'engineeringHub', 'liveClasses', 'books', 'pyp', 'currentAffairs', 'quizzes', 'pass', 'selections', 'faq']
+              ).map((secKey: string, idx: number, arr: string[]) => (
+                <div key={secKey} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700">
+                  <span className="font-semibold capitalize">{idx + 1}. {secKey.replace(/([A-Z])/g, ' $1')}</span>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => {
+                        const copy = [...arr];
+                        [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                        setSettings({ ...settings, sectionOrder: copy });
+                      }}
+                      className="rounded border px-2 py-0.5 text-[10px] font-bold disabled:opacity-30"
+                    >
+                      ↑ Up
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === arr.length - 1}
+                      onClick={() => {
+                        const copy = [...arr];
+                        [copy[idx + 1], copy[idx]] = [copy[idx], copy[idx + 1]];
+                        setSettings({ ...settings, sectionOrder: copy });
+                      }}
+                      className="rounded border px-2 py-0.5 text-[10px] font-bold disabled:opacity-30"
+                    >
+                      ↓ Down
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <button
             type="submit"
             disabled={saving}
