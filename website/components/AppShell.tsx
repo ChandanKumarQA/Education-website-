@@ -7,7 +7,6 @@ import {
   Bell,
   ChevronDown,
   Crown,
-  Globe,
   LogOut,
   Menu,
   Moon,
@@ -145,11 +144,28 @@ const EXAMS_MENU = [
   },
 ];
 
+function TranslateGlyph() {
+  return (
+    <svg viewBox="0 0 28 28" className="h-6 w-6 shrink-0" aria-hidden="true">
+      {/* Top-left Devanagari अ tile */}
+      <rect x="2" y="2" width="14" height="14" rx="2.5" fill="#E2E8F0" />
+      <text x="9" y="12.5" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#1E293B">अ</text>
+      {/* Swap arrows */}
+      <path d="M5 19l-2 2 2 2M3 21h5" stroke="#60A5FA" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M21 6l2 2-2 2M18 8h5" stroke="#60A5FA" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      {/* Bottom-right English E tile */}
+      <rect x="12" y="12" width="14" height="14" rx="2.5" fill="#3B82F6" />
+      <text x="19" y="22.5" textAnchor="middle" fontSize="10" fontWeight="700" fill="#FFFFFF">E</text>
+    </svg>
+  );
+}
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [examsOpen, setExamsOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [authModal, setAuthModal] = useState<'login' | 'signup' | null>(null);
   const [dark, setDark] = useState(false);
@@ -159,6 +175,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [results, setResults] = useState<Record<string, any[]> | null>(null);
   const [searching, setSearching] = useState(false);
   const examsRef = useRef<HTMLDivElement>(null);
+  const langRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setUser(getStoredUser());
@@ -184,6 +201,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     function onDocClick(e: MouseEvent) {
       if (examsRef.current && !examsRef.current.contains(e.target as Node)) {
         setExamsOpen(false);
+      }
+      if (langRef.current && !langRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
       }
     }
     document.addEventListener('mousedown', onDocClick);
@@ -218,6 +238,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   function selectLang(target: 'EN' | 'HI') {
+    setLangMenuOpen(false);
     if (target === lang) return;
     if (target === 'HI') {
       setLang('HI');
@@ -413,36 +434,50 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Right: Language + Theme + Get Pass + Auth */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <div
-              translate="no"
-              role="group"
-              aria-label="Language switcher"
-              className="notranslate inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-bold dark:border-slate-700 dark:bg-slate-800"
-            >
+            <div ref={langRef} translate="no" className="notranslate relative">
               <button
                 type="button"
-                onClick={() => selectLang('EN')}
-                aria-pressed={lang === 'EN'}
-                className={`rounded-md px-2 py-1 transition ${
-                  lang === 'EN'
-                    ? 'bg-primary text-white shadow-sm'
-                    : 'text-slate-600 hover:text-primary dark:text-slate-300'
-                }`}
+                onClick={() => setLangMenuOpen((v) => !v)}
+                aria-expanded={langMenuOpen}
+                aria-label="Select language"
+                title={`Language: ${lang === 'EN' ? 'English' : 'Hindi'}`}
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 transition hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                EN
+                <TranslateGlyph />
+                <ChevronDown className={`h-3.5 w-3.5 text-slate-500 transition-transform ${langMenuOpen ? 'rotate-180' : ''}`} />
               </button>
-              <button
-                type="button"
-                onClick={() => selectLang('HI')}
-                aria-pressed={lang === 'HI'}
-                className={`rounded-md px-2 py-1 transition ${
-                  lang === 'HI'
-                    ? 'bg-primary text-white shadow-sm'
-                    : 'text-slate-600 hover:text-primary dark:text-slate-300'
-                }`}
-              >
-                हिंदी
-              </button>
+
+              {langMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-11 z-50 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => selectLang('EN')}
+                    className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                      lang === 'EN' ? 'bg-slate-50 font-bold text-primary dark:bg-slate-800/70' : 'font-medium text-ink dark:text-slate-100'
+                    }`}
+                  >
+                    <TranslateGlyph />
+                    <span className="flex-1">English</span>
+                    {lang === 'EN' && <span className="text-xs font-bold text-primary">✓</span>}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => selectLang('HI')}
+                    className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm transition hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                      lang === 'HI' ? 'bg-slate-50 font-bold text-primary dark:bg-slate-800/70' : 'font-medium text-ink dark:text-slate-100'
+                    }`}
+                  >
+                    <TranslateGlyph />
+                    <span className="flex-1">Hindi</span>
+                    {lang === 'HI' && <span className="text-xs font-bold text-primary">✓</span>}
+                  </button>
+                </div>
+              )}
             </div>
 
             <button
