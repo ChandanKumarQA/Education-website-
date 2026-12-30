@@ -317,7 +317,7 @@ export class EngagementController {
     return { ok: true };
   }
 
-  // Refer & Earn (REF-001..005)
+  // Refer & Earn (REF-001..005 + UPI Profile + Invites + Real Contest Leaderboard)
   @Get('referrals/me')
   @UseGuards(AuthGuard)
   async myReferrals(@CurrentUser() u: AuthUser) {
@@ -329,7 +329,7 @@ export class EngagementController {
         [u.id, code],
       );
     }
-    const [referrals, wallet] = await Promise.all([
+    const [referrals, wallet, payoutRows, invites] = await Promise.all([
       this.db.query(
         `SELECT r.id, r.status, r.reward_paise AS "rewardPaise", r.created_at AS "createdAt",
                 u.full_name AS "friendName"
@@ -342,14 +342,141 @@ export class EngagementController {
          WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > now())`,
         [u.id],
       ),
+      this.db.query<{ upi_id: string; verified: boolean; updated_at: string }>(
+        `SELECT upi_id, verified, updated_at FROM referral_payout_profiles WHERE user_id = $1`,
+        [u.id],
+      ),
+      this.db.query(
+        `SELECT id, contact, channel, status, created_at AS "createdAt"
+         FROM referral_invites WHERE referrer_id = $1 ORDER BY created_at DESC LIMIT 50`,
+        [u.id],
+      ),
     ]);
+    const totalCashbackPaise = referrals.reduce((sum: number, r: any) => sum + Number(r.rewardPaise || 0), 0);
+    const webBase = (process.env.WEB_URL || 'https://preparena-web.vercel.app').replace(/\/$/, '');
     return {
       code: rc.code,
+      inviteLink: `${webBase}/register?ref=${rc.code}`,
+      upiId: payoutRows[0]?.upi_id || '',
+      upiVerified: Boolean(payoutRows[0]?.verified),
+      upiUpdatedAt: payoutRows[0]?.updated_at || null,
+      payoutGatewayConfigured: Boolean(process.env.RAZORPAYX_KEY_ID && process.env.RAZORPAYX_KEY_SECRET),
       rewardPerReferralPaise: Number(process.env.REFERRAL_REWARD_PAISE || 5000),
       monthlyCap: Number(process.env.REFERRAL_MONTHLY_CAP || 20),
       walletBalancePaise: Math.max(0, Number(wallet[0]?.balance || 0)),
+      totalCashbackPaise,
+      signupsCount: referrals.length,
       referrals,
+      invites,
+      contest: {
+        title: 'Earn upto 10% Cashback for every referral purchase on PrepArena',
+        period: '12:00 PM, 01 Dec, 2026 – 11:59 PM, 31 Dec, 2026',
+        maxExtraIncentivePaise: 600000,
+        cashbackRates: { pass: 10, courses: 10, books: 5 },
+        friendDiscounts: { pass: 12, courses: 10, books: 5 },
+        milestones: [
+          { referrals: 2, bonusRupees: 50 },
+          { referrals: 5, bonusRupees: 100 },
+          { referrals: 25, bonusRupees: 250 },
+          { referrals: 100, bonusRupees: 600 },
+          { referrals: 300, bonusRupees: 2000 },
+          { referrals: 750, bonusRupees: 3000 },
+        ],
+      },
     };
+  }
+
+  @Put('referrals/upi')
+  @UseGuards(AuthGuard)
+  async saveUpiId(@CurrentUser() u: AuthUser, @Body() body: { upiId?: string }) {
+    const upi = String(body.upiId || '').trim();
+    if (!/^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/.test(upi)) {
+      throw new BadRequestException('Please enter a valid UPI ID (e.g. yourname@oksbi, 9876543210@ybl).');
+    }
+    const [row] = await this.db.query(
+      `INSERT INTO referral_payout_profiles (user_id, upi_id, verified, updated_at)
+       VALUES ($1, $2, false, now())
+       ON CONFLICT (user_id) DO UPDATE SET upi_id = EXCLUDED.upi_id, verified = false, updated_at = now()
+       RETURNING upi_id AS "upiId", verified, updated_at AS "updatedAt"`,
+      [u.id, upi],
+    );
+    return { ok: true, ...row };
+  }
+
+  @Post('referrals/invite')
+  @UseGuards(AuthGuard)
+  async inviteFriend(@CurrentUser() u: AuthUser, @Body() body: { contact?: string }) {
+    const raw = String(body.contact || '').trim();
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw);
+    const digits = raw.replace(/\D/g, '');
+    const isMobile = digits.length >= 10 && digits.length <= 13;
+    if (!isEmail && !isMobile) {
+      throw new BadRequestException('Enter a valid email address or 10-digit mobile number.');
+    }
+    const channel = isEmail ? 'email' : 'mobile';
+    const [row] = await this.db.query(
+      `INSERT INTO referral_invites (referrer_id, contact, channel, status)
+       VALUES ($1, $2, $3, 'invited')
+       RETURNING id, contact, channel, status, created_at AS "createdAt"`,
+      [u.id, isEmail ? raw.toLowerCase() : digits, channel],
+    );
+    return { ok: true, invite: row };
+  }
+
+  @Get('referrals/leaderboard')
+  @UseGuards(OptionalAuthGuard)
+  async referralLeaderboard(@CurrentUser() u?: AuthUser) {
+    const leaders = await this.db.query(
+      `SELECT u.id, u.full_name AS name,
+              count(r.id)::int AS signups,
+              COALESCE(SUM(r.reward_paise), 0)::bigint AS "cashbackPaise"
+       FROM referrals r
+       JOIN users u ON u.id = r.referrer_id
+       WHERE r.fraud_flag = false
+       GROUP BY u.id, u.full_name
+       ORDER BY COALESCE(SUM(r.reward_paise), 0) DESC, count(r.id) DESC
+       LIMIT 20`,
+    );
+    const formatted = leaders.map((row: any, idx: number) => ({
+      rank: idx + 1,
+      name: row.name || 'PrepArena Learner',
+      signups: Number(row.signups || 0),
+      cashbackPaise: Number(row.cashbackPaise || 0),
+      points: Math.floor(Number(row.cashbackPaise || 0) / 100),
+      isMe: Boolean(u && row.id === u.id),
+    }));
+
+    let me: any = null;
+    if (u) {
+      const existing = formatted.find((x: any) => x.isMe);
+      if (existing) {
+        me = { ...existing, name: 'You' };
+      } else {
+        const [myStats] = await this.db.query(
+          `SELECT count(*)::int AS signups, COALESCE(SUM(reward_paise), 0)::bigint AS "cashbackPaise"
+           FROM referrals WHERE referrer_id = $1 AND fraud_flag = false`,
+          [u.id],
+        );
+        const [rankRow] = await this.db.query(
+          `SELECT (count(*) + 1)::int AS rank
+           FROM (
+             SELECT referrer_id, COALESCE(SUM(reward_paise), 0) AS cb, count(*) AS cnt
+             FROM referrals WHERE fraud_flag = false GROUP BY referrer_id
+           ) agg
+           WHERE agg.cb > $1 OR (agg.cb = $1 AND agg.cnt > $2)`,
+          [Number(myStats?.cashbackPaise || 0), Number(myStats?.signups || 0)],
+        );
+        me = {
+          rank: Number(rankRow?.rank || formatted.length + 1),
+          name: 'You',
+          signups: Number(myStats?.signups || 0),
+          cashbackPaise: Number(myStats?.cashbackPaise || 0),
+          points: Math.floor(Number(myStats?.cashbackPaise || 0) / 100),
+          isMe: true,
+        };
+      }
+    }
+    return { leaders: formatted, me };
   }
 
   // Rank Predictor (RANK-001..006)
