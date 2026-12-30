@@ -122,21 +122,62 @@ export function validateQuestionRows(rows: Array<{ row: number; cols: string[] }
   return { totalRows: rows.length, validRows, errors };
 }
 
+function mapByHeader(headers: string[], rawCols: string[]): string[] {
+  const norm = headers.map((h) => h.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'));
+  const pick = (...aliases: string[]) => {
+    for (const a of aliases) {
+      const idx = norm.indexOf(a);
+      if (idx !== -1) return rawCols[idx] ?? '';
+    }
+    return '';
+  };
+  const hasKnownHeader =
+    norm.some((h) => ['stem', 'stem_en', 'question', 'question_text', 'correct', 'correct_answer', 'answer'].includes(h));
+  if (!hasKnownHeader) return rawCols;
+  return [
+    pick('type', 'question_type', 'qtype'),
+    pick('stem', 'stem_en', 'question', 'question_text', 'body'),
+    pick('option_a', 'opt_a', 'a', 'option1', 'option_1'),
+    pick('option_b', 'opt_b', 'b', 'option2', 'option_2'),
+    pick('option_c', 'opt_c', 'c', 'option3', 'option_3'),
+    pick('option_d', 'opt_d', 'd', 'option4', 'option_4'),
+    pick('correct', 'correct_answer', 'answer', 'ans', 'correct_options'),
+    pick('explanation', 'explanation_en', 'solution', 'rationale'),
+    pick('marks', 'positive_marks', 'score'),
+    pick('negative_marks', 'neg_marks', 'negative', 'penalty'),
+    pick('tolerance', 'numerical_tolerance', 'tol'),
+    pick('partial_credit', 'partial'),
+  ];
+}
+
 export async function parseQuestionExcelBuffer(buffer: Buffer): Promise<BulkQuestionImportResult> {
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buffer as any);
+  try {
+    await wb.xlsx.load(buffer as any);
+  } catch {
+    return {
+      totalRows: 0,
+      validRows: [],
+      errors: [{ row: 1, message: 'Could not read Excel (.xlsx) file. If uploading a CSV, select the .csv file directly.' }],
+    };
+  }
   const ws = wb.worksheets[0];
   if (!ws) {
     return { totalRows: 0, validRows: [], errors: [{ row: 1, message: 'Excel workbook has no worksheets' }] };
   }
+  let headers: string[] = [];
   const rows: Array<{ row: number; cols: string[] }> = [];
   ws.eachRow((r, rowNum) => {
-    if (rowNum === 1) return; // skip header
-    const cols: string[] = [];
-    for (let c = 1; c <= 12; c++) {
-      cols.push(cellStr(r.getCell(c).value));
+    const rawCols: string[] = [];
+    const maxCol = Math.max(12, r.cellCount || 12);
+    for (let c = 1; c <= maxCol; c++) {
+      rawCols.push(cellStr(r.getCell(c).value));
     }
-    if (cols.some(Boolean)) rows.push({ row: rowNum, cols });
+    if (rowNum === 1) {
+      headers = rawCols;
+      return;
+    }
+    if (rawCols.some(Boolean)) rows.push({ row: rowNum, cols: mapByHeader(headers, rawCols) });
   });
   return validateQuestionRows(rows);
 }
@@ -166,13 +207,18 @@ function splitCsvLine(line: string): string[] {
 }
 
 export function parseQuestionBulkCsv(csvText: string): BulkQuestionImportResult {
-  const lines = csvText
+  const cleaned = (csvText || '').replace(/^\uFEFF/, '');
+  const lines = cleaned
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
   if (lines.length < 2) {
     return { totalRows: 0, validRows: [], errors: [{ row: 1, message: 'CSV must include header and at least one data row' }] };
   }
-  const rows = lines.slice(1).map((line, i) => ({ row: i + 2, cols: splitCsvLine(line) }));
+  const headers = splitCsvLine(lines[0]);
+  const rows = lines.slice(1).map((line, i) => ({
+    row: i + 2,
+    cols: mapByHeader(headers, splitCsvLine(line)),
+  }));
   return validateQuestionRows(rows);
 }

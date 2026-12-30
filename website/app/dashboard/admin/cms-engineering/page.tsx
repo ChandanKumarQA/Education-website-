@@ -45,8 +45,10 @@ export default function AdminEngineeringCmsPage() {
     corA: true, corB: false, corC: false, corD: false,
   });
   const [csvText, setCsvText] = useState('');
-  const [excelName, setExcelName] = useState('');
+  const [uploadFileName, setUploadFileName] = useState('');
   const [excelBase64, setExcelBase64] = useState('');
+  const [importErrors, setImportErrors] = useState<Array<{ row: number; message: string }>>([]);
+  const [importing, setImporting] = useState(false);
 
   async function loadAll() {
     try {
@@ -178,17 +180,38 @@ export default function AdminEngineeringCmsPage() {
     } catch (ex: any) { flash(undefined, ex.message); }
   }
 
-  function onExcelFile(e: React.ChangeEvent<HTMLInputElement>) {
+  function onBulkFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    setExcelName(file.name);
+    setImportErrors([]);
+    setUploadFileName(file.name);
+    const lower = file.name.toLowerCase();
     const reader = new FileReader();
-    reader.onload = () => setExcelBase64(String(reader.result || ''));
-    reader.readAsDataURL(file);
+    if (lower.endsWith('.csv') || file.type === 'text/csv') {
+      reader.onload = () => {
+        setExcelBase64('');
+        setCsvText(String(reader.result || '').replace(/^\uFEFF/, ''));
+      };
+      reader.readAsText(file, 'UTF-8');
+    } else if (lower.endsWith('.xlsx')) {
+      reader.onload = () => {
+        setCsvText('');
+        setExcelBase64(String(reader.result || ''));
+      };
+      reader.readAsDataURL(file);
+    } else {
+      flash(undefined, 'Only .csv and .xlsx files are supported.');
+      setUploadFileName('');
+      setExcelBase64('');
+      e.target.value = '';
+    }
   }
 
   async function runBulkImport() {
-    if (!selTestId) return flash(undefined, 'Select a test first.');
+    if (!selTestId) return flash(undefined, 'Select a Test Series and Test first.');
+    if (!excelBase64 && !csvText.trim()) return flash(undefined, 'Please choose a .csv / .xlsx file or paste CSV rows first.');
+    setImporting(true);
+    setImportErrors([]);
     try {
       const res = await authed<any>(`/admin/engineering/tests/${selTestId}/questions/import-bulk`, {
         method: 'POST',
@@ -197,10 +220,21 @@ export default function AdminEngineeringCmsPage() {
           ...(excelBase64 ? { excelBase64 } : { csvText }),
         }),
       });
-      flash(`Imported ${res.importedRows}/${res.totalRows} rows (${res.errors?.length || 0} errors).`);
+      const errs = Array.isArray(res.errors) ? res.errors : [];
+      setImportErrors(errs);
+      flash(
+        `Imported ${res.importedRows}/${res.totalRows} questions${errs.length ? ` (${errs.length} row error${errs.length > 1 ? 's' : ''} below)` : ' successfully!'}.`,
+      );
       setExcelBase64('');
-      setExcelName('');
-    } catch (ex: any) { flash(undefined, ex.message); }
+      setUploadFileName('');
+      if (selSeriesId) {
+        authed<any[]>(`/admin/cms/test-series/${selSeriesId}/tests`).then(setTestsList).catch(() => null);
+      }
+    } catch (ex: any) {
+      flash(undefined, ex.message || 'Bulk upload failed.');
+    } finally {
+      setImporting(false);
+    }
   }
 
   return (
@@ -456,12 +490,29 @@ export default function AdminEngineeringCmsPage() {
               <p className="text-[11px] text-ink-muted">
                 Columns: <code>type, stem, option_a, option_b, option_c, option_d, correct, explanation, marks, negative_marks, tolerance, partial_credit</code>
               </p>
-              <input type="file" accept=".xlsx" onChange={onExcelFile} className="w-full rounded-lg border p-2 text-xs dark:bg-slate-800" />
-              {excelName && <p className="text-xs font-bold text-primary">Selected Excel file: {excelName}</p>}
-              <textarea rows={5} value={csvText} onChange={(e) => setCsvText(e.target.value)} placeholder="Or paste CSV rows here (header + MCQ/MSQ/NAT rows)..." className="w-full rounded-lg border px-3 py-2 font-mono text-[11px] dark:bg-slate-800" />
-              <button type="button" onClick={runBulkImport} className="rounded-lg bg-accent px-4 py-2 text-xs font-bold text-white">
-                Import Questions to Selected Test
+              <input
+                type="file"
+                accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                onChange={onBulkFile}
+                className="w-full rounded-lg border p-2 text-xs dark:bg-slate-800"
+              />
+              {uploadFileName && (
+                <p className="text-xs font-bold text-primary">
+                  Selected file: {uploadFileName} {excelBase64 ? '(Excel .xlsx ready)' : '(CSV loaded below)'}
+                </p>
+              )}
+              <textarea rows={5} value={csvText} onChange={(e) => { setCsvText(e.target.value); setExcelBase64(''); }} placeholder="Or paste CSV rows here (header + MCQ/MSQ/NAT rows)..." className="w-full rounded-lg border px-3 py-2 font-mono text-[11px] dark:bg-slate-800" />
+              <button type="button" disabled={importing} onClick={runBulkImport} className="rounded-lg bg-accent px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+                {importing ? 'Importing...' : 'Import Questions to Selected Test'}
               </button>
+              {importErrors.length > 0 && (
+                <div className="max-h-36 overflow-y-auto rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] text-danger">
+                  <p className="font-bold mb-1">Row Errors ({importErrors.length}):</p>
+                  {importErrors.slice(0, 15).map((er, idx) => (
+                    <p key={idx}>Row {er.row}: {er.message}</p>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

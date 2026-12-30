@@ -42,4 +42,15 @@ describe('Engineering Bulk Question Import & MCQ/MSQ/NAT Grading', () => {
     expect(res.score).toBe(4.34);
     expect(res.accuracy).toBe(75);
   });
+
+  it('handles UTF-8 BOM and reordered/aliased CSV headers', () => {
+    const csv = '\uFEFFquestion,answer,option_a,option_b,option_c,option_d,question_type,solution,positive_marks,negative\n' +
+      'Unit of Resistance?,B,Ampere,Ohm,Volt,Watt,MCQ,SI unit is Ohm,2,0.5';
+    const res = parseQuestionBulkCsv(csv);
+    expect(res.errors.length).toBe(0);
+    expect(res.validRows.length).toBe(1);
+    expect(res.validRows[0].correctAnswer).toBe('B');
+    expect(res.validRows[0].marks).toBe(2);
+    expect(res.validRows[0].negativeMarks).toBe(0.5);
+  });
 });
