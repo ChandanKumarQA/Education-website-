@@ -329,9 +329,9 @@ export async function seedEngineeringPlatform(client: PoolClient, ctx: SeedConte
           subjectCode: 'ENG-DE',
           chapterKey: 'ENG-DE:Boolean Algebra',
           lectures: [
-            { title: 'Logic Gates & Universal Gates (Free Demo)', access: 'free', dur: 1840, pdf: null, url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4' },
-            { title: 'Boolean Laws & De Morgan Simplification', access: 'premium', dur: 2420, pdf: null, url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4' },
-            { title: 'K-Map Minimization & Don’t Care Terms', access: 'premium', dur: 2650, pdf: null, url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4' },
+            { title: 'Logic Gates & Universal Gates (Free Demo)', access: 'free', dur: 1840, pdf: null, url: 'https://media.w3.org/2010/05/sintel/trailer.mp4' },
+            { title: 'Boolean Laws & De Morgan Simplification', access: 'premium', dur: 2420, pdf: null, url: 'https://media.w3.org/2010/05/bunny/trailer.mp4' },
+            { title: 'K-Map Minimization & Don’t Care Terms', access: 'premium', dur: 2650, pdf: null, url: 'https://vjs.zencdn.net/v/oceans.mp4' },
           ],
         },
         {
@@ -339,7 +339,7 @@ export async function seedEngineeringPlatform(client: PoolClient, ctx: SeedConte
           subjectCode: 'ENG-DE',
           chapterKey: 'ENG-DE:Combinational Circuits',
           lectures: [
-            { title: 'Multiplexers, Demultiplexers & Shannon Expansion', access: 'premium', dur: 2100, pdf: null, url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4' },
+            { title: 'Multiplexers, Demultiplexers & Shannon Expansion', access: 'premium', dur: 2100, pdf: null, url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' },
           ],
         },
       ],
@@ -361,8 +361,8 @@ export async function seedEngineeringPlatform(client: PoolClient, ctx: SeedConte
           subjectCode: 'ENG-SOM',
           chapterKey: 'ENG-SOM:Stress, Strain & Torsion',
           lectures: [
-            { title: 'Axial Stress, Hooke’s Law & Factor of Safety (Free Demo)', access: 'free', dur: 1960, pdf: null, url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4' },
-            { title: 'Shear Force & Bending Moment Diagrams', access: 'premium', dur: 2780, pdf: null, url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4' },
+            { title: 'Axial Stress, Hooke’s Law & Factor of Safety (Free Demo)', access: 'free', dur: 1960, pdf: null, url: 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4' },
+            { title: 'Shear Force & Bending Moment Diagrams', access: 'premium', dur: 2780, pdf: null, url: 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/360/Jellyfish_360_10s_1MB.mp4' },
           ],
         },
       ],
@@ -384,7 +384,7 @@ export async function seedEngineeringPlatform(client: PoolClient, ctx: SeedConte
           subjectCode: 'EE-EM',
           chapterKey: 'EE-EM:Transformers',
           lectures: [
-            { title: 'Transformer Equivalent Circuit & Losses (Free Demo)', access: 'free', dur: 1620, pdf: null, url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4' },
+            { title: 'Transformer Equivalent Circuit & Losses (Free Demo)', access: 'free', dur: 1620, pdf: null, url: 'https://vjs.zencdn.net/v/oceans.mp4' },
           ],
         },
       ],
@@ -406,7 +406,7 @@ export async function seedEngineeringPlatform(client: PoolClient, ctx: SeedConte
           subjectCode: 'CS-PDS',
           chapterKey: 'CS-PDS:Trees, Heaps & Graphs',
           lectures: [
-            { title: 'Binary Search Trees & Traversals (Free Demo)', access: 'free', dur: 1500, pdf: null, url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4' },
+            { title: 'Binary Search Trees & Traversals (Free Demo)', access: 'free', dur: 1500, pdf: null, url: 'https://media.w3.org/2010/05/sintel/trailer.mp4' },
           ],
         },
       ],

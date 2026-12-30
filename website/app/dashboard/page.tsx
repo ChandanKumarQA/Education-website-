@@ -204,8 +204,14 @@ export default function PersonalizedDashboardPage() {
               data.testSeries.map((ts: any) => (
                 <div key={ts.id} className="flex items-center justify-between gap-3 rounded-xl border bg-white p-4 shadow-card dark:border-slate-800 dark:bg-slate-900">
                   <div>
+                    <div className="mb-1 flex items-center gap-1.5">
+                      {ts.title?.includes('[DEMO]') && (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-800">DEMO / SAMPLE</span>
+                      )}
+                      <span className="text-[10px] font-bold uppercase text-primary">{ts.accessType}</span>
+                    </div>
                     <h3 className="text-sm font-bold">{ts.title}</h3>
-                    <p className="text-[11px] text-ink-muted">{ts.testsCount} tests · {ts.accessType} · {inr(ts.discountPricePaise)}</p>
+                    <p className="text-[11px] text-ink-muted">{ts.testsCount} tests · {inr(ts.discountPricePaise)}</p>
                   </div>
                   <Link href="/test-series" className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white">Open</Link>
                 </div>
@@ -215,7 +221,7 @@ export default function PersonalizedDashboardPage() {
 
           <section className="space-y-3">
             <h2 className="flex items-center gap-2 text-lg font-extrabold">
-              <Zap className="h-5 w-5 text-warning" /> {label} Free Mock Tests ({data.freeMocks?.length || 0})
+              <Zap className="h-5 w-5 text-warning" /> {label} Demo & Free Tests ({data.freeMocks?.length || 0})
             </h2>
             {(data.freeMocks || []).length === 0 ? (
               <p className="rounded-xl border border-dashed p-5 text-xs text-ink-muted">No free mocks mapped to {label} yet.</p>
@@ -223,8 +229,14 @@ export default function PersonalizedDashboardPage() {
               data.freeMocks.map((t: any) => (
                 <div key={t.id} className="flex items-center justify-between gap-3 rounded-xl border bg-white p-4 shadow-card dark:border-slate-800 dark:bg-slate-900">
                   <div>
+                    <div className="mb-1 flex items-center gap-1.5">
+                      {t.title?.includes('[DEMO]') && (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-800">DEMO</span>
+                      )}
+                      <span className="text-[10px] font-semibold text-ink-muted">{t.paperStage || 'Mock'}</span>
+                    </div>
                     <h3 className="text-sm font-bold">{t.title}</h3>
-                    <p className="text-[11px] text-ink-muted">{t.questionCount} Qs · {t.durationMin} min</p>
+                    <p className="text-[11px] text-ink-muted">{t.questionCount} Qs · {t.durationMin} min · +{t.marksPerQuestion} / -{t.negativeMarks}</p>
                   </div>
                   <Link href={`/exam/${t.id}`} className="shrink-0 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-bold text-white">Attempt</Link>
                 </div>
@@ -242,10 +254,27 @@ export default function PersonalizedDashboardPage() {
             {(data.lectures || []).length === 0 ? (
               <p className="text-xs text-ink-muted">No lectures mapped yet.</p>
             ) : (
-              data.lectures.slice(0, 6).map((l: any) => (
-                <Link key={l.id} href={`/learn/${l.courseId}`} className="block rounded-lg border p-2.5 text-xs hover:border-primary dark:border-slate-800">
-                  <p className="font-bold">{l.title}</p>
-                  <p className="text-[11px] text-ink-muted">{l.courseTitle} · {l.accessType === 'free' ? 'FREE DEMO' : 'PREMIUM'}</p>
+              data.lectures.slice(0, 12).map((l: any) => (
+                <Link key={l.id} href={`/learn/${l.courseId}`} className="flex items-start gap-3 rounded-lg border p-2.5 text-xs hover:border-primary dark:border-slate-800">
+                  {l.thumbnailUrl ? (
+                    <img src={l.thumbnailUrl} alt={l.title} className="h-14 w-24 shrink-0 rounded-md object-cover bg-slate-100" />
+                  ) : (
+                    <div className="flex h-14 w-24 shrink-0 items-center justify-center rounded-md bg-indigo-50 text-primary">
+                      <PlayCircle className="h-6 w-6" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(l.title?.includes('[DEMO]') || l.accessType === 'free') && (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-800">DEMO</span>
+                      )}
+                      <span className="text-[10px] font-semibold text-ink-muted">
+                        {l.teacherName || 'Demo Instructor'} · {l.durationSec ? `${Math.round(l.durationSec / 60)} min` : 'Preview'}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 font-bold">{l.title}</p>
+                    {l.description && <p className="mt-0.5 line-clamp-1 text-[11px] text-ink-muted">{l.description}</p>}
+                  </div>
                 </Link>
               ))
             )}

@@ -327,18 +327,21 @@ export class ExamSelectionController {
         [activeExamId],
       ),
       this.db.query(
-        `SELECT DISTINCT l.id, l.title, l.course_id AS "courseId", c.title AS "courseTitle",
-                l.access_type AS "accessType", v.duration_sec AS "durationSec"
+        `SELECT DISTINCT l.id, l.title, l.description, l.course_id AS "courseId", c.title AS "courseTitle",
+                COALESCE(l.thumbnail_url, v.thumbnail_url) AS "thumbnailUrl",
+                l.access_type AS "accessType", v.duration_sec AS "durationSec",
+                u.full_name AS "teacherName", l.sort_order AS "sortOrder"
          FROM course_lectures l
          JOIN courses c ON c.id = l.course_id
          LEFT JOIN video_assets v ON v.id = l.video_asset_id AND v.deleted_at IS NULL
+         LEFT JOIN users u ON u.id = l.teacher_id
          LEFT JOIN content_exam_mappings m ON m.content_type = 'lecture' AND m.content_id = l.id
          WHERE l.status = 'published' AND l.deleted_at IS NULL AND c.deleted_at IS NULL
            AND (
              (c.exam_id = $1 AND ($2::uuid IS NULL OR c.branch_id IS NULL OR c.branch_id = $2))
              OR (m.exam_id = $1 AND ($2::uuid IS NULL OR m.branch_id IS NULL OR m.branch_id = $2))
            )
-         ORDER BY l.title ASC LIMIT 20`,
+         ORDER BY l.sort_order ASC, l.title ASC LIMIT 24`,
         [activeExamId, activeBranchId],
       ),
       this.db.query(

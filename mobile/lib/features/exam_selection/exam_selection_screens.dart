@@ -583,15 +583,15 @@ class _PersonalizedDashboardScreenState extends State<PersonalizedDashboardScree
             ),
           const SizedBox(height: 14),
 
-          // Strictly Filtered Free Mock Tests
+          // Strictly Filtered Free / Demo Mock Tests
           if (freeMocks.isNotEmpty) ...[
-            Text('$label Free Mock Tests', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text('$label Demo & Free Tests (${freeMocks.length})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
             for (final t in freeMocks)
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.bolt, color: accentTeal),
                   title: Text(t['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                  subtitle: Text('${t['questionCount'] ?? 0} Qs · ${t['durationMin']} min'),
+                  subtitle: Text('${t['paperStage'] ?? 'Demo'} · ${t['questionCount'] ?? 0} Qs · ${t['durationMin']} min · +${t['marksPerQuestion']}/-${t['negativeMarks']}'),
                   trailing: FilledButton(
                     onPressed: () => _open(ExamScreen(api: widget.api, testId: t['id'])),
                     child: const Text('Start'),
@@ -603,13 +603,24 @@ class _PersonalizedDashboardScreenState extends State<PersonalizedDashboardScree
 
           // Lectures & Notes
           if (lectures.isNotEmpty) ...[
-            Text('$label Video Lectures', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-            for (final l in lectures.take(5))
+            Text('$label Video Lectures (${lectures.length})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            for (final l in lectures.take(12))
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.ondemand_video, color: primaryIndigo),
+                  leading: l['thumbnailUrl'] != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Image.network(
+                            l['thumbnailUrl'],
+                            width: 64,
+                            height: 40,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(Icons.ondemand_video, color: primaryIndigo),
+                          ),
+                        )
+                      : const Icon(Icons.ondemand_video, color: primaryIndigo),
                   title: Text(l['title'] ?? '', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: Text(l['courseTitle'] ?? ''),
+                  subtitle: Text('${l['teacherName'] ?? 'Demo Instructor'} · ${((int.tryParse(l['durationSec']?.toString() ?? '0') ?? 0) / 60).round()} min'),
                   onTap: () => _open(VideoScreen(api: widget.api, lectureId: l['id'], title: l['title'] ?? 'Lecture')),
                 ),
               ),
