@@ -72,7 +72,7 @@ const PRODUCT_LINKS = [
   { label: 'Premium Pass', href: '/pass' },
   { label: 'Online Video Courses', href: '/courses' },
   { label: 'Practice Questions', href: '/practice' },
-  { label: 'Live Classes', href: '/dashboard/student/live-classes' },
+  { label: 'Live Classes', href: '/#section-liveClasses' },
   { label: 'Study Materials', href: '/study-notes' },
   { label: 'Books & PDFs', href: '/books' },
   { label: 'Previous Year Papers', href: '/previous-papers' },

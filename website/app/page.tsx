@@ -187,6 +187,7 @@ const FAQS = [
 export default function HomePage() {
   const [data, setData] = useState<OverviewPayload | null>(null);
   const [passStatus, setPassStatus] = useState<{ state: string; daysLeft: number } | null>(null);
+  const [loggedIn, setLoggedIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [examTab, setExamTab] = useState('all');
@@ -200,9 +201,12 @@ export default function HomePage() {
       const res = await api<OverviewPayload>('/public/overview');
       setData(res);
       if (getAccessToken()) {
+        setLoggedIn(true);
         api<any>('/pass/me', { token: getAccessToken() })
           .then(setPassStatus)
           .catch(() => null);
+      } else {
+        setLoggedIn(false);
       }
     } catch (e: any) {
       setError(e?.message || 'Unable to connect to the PrepArena API server.');
@@ -242,7 +246,7 @@ export default function HomePage() {
   const sectionRenderers: Record<string, () => React.ReactNode> = {
     exams: () =>
       data && (
-        <section key="exams" className="space-y-4">
+        <section id="section-exams" key="exams" className="scroll-mt-32 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="text-xl font-black text-secondary dark:text-white sm:text-2xl">Popular Exams</h2>
@@ -281,7 +285,7 @@ export default function HomePage() {
 
     courses: () =>
       data && (
-        <section key="courses" className="space-y-4">
+        <section id="section-courses" key="courses" className="scroll-mt-32 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="flex items-center gap-2 text-xl font-black text-secondary dark:text-white sm:text-2xl">
@@ -363,7 +367,7 @@ export default function HomePage() {
 
     testSeries: () =>
       data && (
-        <section key="testSeries" className="space-y-4">
+        <section id="section-testSeries" key="testSeries" className="scroll-mt-32 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="flex items-center gap-2 text-xl font-black text-secondary dark:text-white sm:text-2xl">
@@ -411,7 +415,7 @@ export default function HomePage() {
 
     engineeringHub: () =>
       data && (
-        <section key="engineeringHub" className="rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-primary-dark p-6 text-white shadow-lg sm:p-8">
+        <section id="section-engineeringHub" key="engineeringHub" className="scroll-mt-32 rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-primary-dark p-6 text-white shadow-lg sm:p-8">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-indigo-200">
@@ -443,12 +447,14 @@ export default function HomePage() {
 
     liveClasses: () =>
       data && (
-        <section key="liveClasses" className="space-y-4">
+        <section id="section-liveClasses" key="liveClasses" className="scroll-mt-32 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <h2 className="flex items-center gap-2 text-xl font-black text-secondary dark:text-white">
               <Radio className="h-5 w-5 text-red-500" /> Free &amp; Upcoming Live Classes
             </h2>
-            <Link href="/dashboard/student/live-classes" className="text-xs font-bold text-primary hover:underline">View Schedule →</Link>
+            <Link href={loggedIn ? '/dashboard/student/live-classes' : '/courses'} className="text-xs font-bold text-primary hover:underline">
+              Explore Classes →
+            </Link>
           </div>
           {data.liveClasses.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-ink-muted dark:border-slate-700 dark:bg-slate-900">
@@ -472,7 +478,7 @@ export default function HomePage() {
 
     books: () =>
       data && v.showBooks !== false && (
-        <section key="books" className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section id="section-books" key="books" className="scroll-mt-32 grid grid-cols-1 gap-5 lg:grid-cols-2">
           <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-base font-extrabold"><Library className="h-5 w-5 text-primary" /> Popular Books &amp; E-Books</h2>
@@ -520,7 +526,7 @@ export default function HomePage() {
 
     pyp: () =>
       data && (
-        <section key="pyp" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <section id="section-pyp" key="pyp" className="scroll-mt-32 space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-lg font-black"><BookOpen className="h-5 w-5 text-primary" /> Previous Year Question Papers</h2>
             <Link href="/previous-papers" className="text-xs font-bold text-primary hover:underline">All PYPs →</Link>
@@ -547,7 +553,7 @@ export default function HomePage() {
 
     currentAffairs: () =>
       data && v.showCurrentAffairs !== false && (
-        <section key="currentAffairs" className="space-y-3">
+        <section id="section-currentAffairs" key="currentAffairs" className="scroll-mt-32 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-xl font-black text-secondary dark:text-white">
               <Newspaper className="h-5 w-5 text-primary" /> Daily Current Affairs
@@ -568,7 +574,7 @@ export default function HomePage() {
 
     quizzes: () =>
       data && (
-        <section key="quizzes" className="space-y-5">
+        <section id="section-quizzes" key="quizzes" className="scroll-mt-32 space-y-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {[
               { icon: Flame, title: 'Free Daily Quizzes', desc: 'Current affairs, GK & subject quizzes with instant solutions.', href: '/quizzes', cta: 'Play Free Quizzes', color: 'text-orange-600 bg-orange-50' },
@@ -614,7 +620,7 @@ export default function HomePage() {
 
     pass: () =>
       data && v.showPassPlans !== false && data.passPlans.length > 0 && (
-        <section key="pass" className="rounded-3xl bg-gradient-to-r from-primary-dark via-primary to-emerald-600 p-6 text-white shadow-lg sm:p-8">
+        <section id="section-pass" key="pass" className="scroll-mt-32 rounded-3xl bg-gradient-to-r from-primary-dark via-primary to-emerald-600 p-6 text-white shadow-lg sm:p-8">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
@@ -645,7 +651,7 @@ export default function HomePage() {
 
     selections: () =>
       data && v.showSelections !== false && (
-        <section key="selections" className="space-y-4">
+        <section id="section-selections" key="selections" className="scroll-mt-32 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-xl font-black text-secondary dark:text-white">
               <Trophy className="h-5 w-5 text-amber-500" /> Student Success Stories
@@ -671,7 +677,7 @@ export default function HomePage() {
       ),
 
     faq: () => (
-      <section key="faq" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <section id="section-faq" key="faq" className="scroll-mt-32 space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <h2 className="flex items-center gap-2 text-xl font-black text-secondary dark:text-white">
           <HelpCircle className="h-5 w-5 text-primary" /> Frequently Asked Questions
         </h2>

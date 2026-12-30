@@ -487,33 +487,30 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Sub-Header Strip: All old sidebar items cleanly up top */}
+        {/* Sub-Header Strip: Guest Mode scrolls smoothly down on homepage; never jumps into private /dashboard! */}
         <div className="border-t border-slate-100 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-900/90">
           <div className="mx-auto flex max-w-[1320px] items-center gap-1 overflow-x-auto px-4 py-1.5 text-[12px] font-semibold sm:px-6">
             {[
-              { label: 'Home', href: '/' },
-              { label: 'Engineering Hub', href: '/engineering', badge: 'NEW' },
-              { label: 'Study Notes', href: '/study-notes' },
-              { label: 'Free Quizzes', href: '/quizzes' },
-              { label: 'Previous Papers', href: '/previous-papers' },
-              { label: 'Practice Bank', href: '/practice' },
-              { label: 'Live Classes', href: '/dashboard/student/live-classes', badge: 'LIVE' },
-              { label: 'Rank Predictor', href: '/rank-predictor' },
-              { label: 'Our Selections', href: '/selections' },
-              { label: 'Doubts', href: '/doubts' },
-              { label: 'Refer & Earn', href: '/refer' },
+              { label: 'Home', href: '/', anchor: '' },
+              { label: 'Engineering Hub', href: '/engineering', anchor: 'section-engineeringHub', badge: 'NEW' },
+              { label: 'Study Notes', href: '/study-notes', anchor: 'section-books' },
+              { label: 'Free Quizzes', href: '/quizzes', anchor: 'section-quizzes' },
+              { label: 'Previous Papers', href: '/previous-papers', anchor: 'section-pyp' },
+              { label: 'Practice Bank', href: '/practice', anchor: 'section-quizzes' },
+              { label: 'Live Classes', href: '/dashboard/student/live-classes', anchor: 'section-liveClasses', badge: 'LIVE' },
+              { label: 'Rank Predictor', href: '/rank-predictor', anchor: 'section-quizzes' },
+              { label: 'Our Selections', href: '/selections', anchor: 'section-selections' },
+              { label: 'Doubts', href: '/doubts', authOnly: true },
+              { label: 'Refer & Earn', href: '/refer', authOnly: true },
             ].map((item) => {
               const active = item.href === '/' ? pathname === '/' : pathname?.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 transition ${
-                    active
-                      ? 'bg-primary text-white'
-                      : 'text-slate-600 hover:bg-white hover:text-primary dark:text-slate-300 dark:hover:bg-slate-800'
-                  }`}
-                >
+              const cls = `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 transition ${
+                active
+                  ? 'bg-primary text-white'
+                  : 'text-slate-600 hover:bg-white hover:text-primary dark:text-slate-300 dark:hover:bg-slate-800'
+              }`;
+              const inner = (
+                <>
                   <span>{item.label}</span>
                   {item.badge && (
                     <span
@@ -524,6 +521,49 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                       {item.badge}
                     </span>
                   )}
+                </>
+              );
+
+              // Guest Mode: never navigate into private dashboard/auth routes — scroll on homepage or open Login popup
+              if (!user) {
+                if (item.authOnly) {
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => setAuthModal('login')}
+                      className={cls}
+                    >
+                      {inner}
+                    </button>
+                  );
+                }
+                if (item.anchor) {
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => {
+                        if (pathname === '/') {
+                          const target = document.getElementById(item.anchor);
+                          if (target) {
+                            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            return;
+                          }
+                        }
+                        router.push(`/#${item.anchor}`);
+                      }}
+                      className={cls}
+                    >
+                      {inner}
+                    </button>
+                  );
+                }
+              }
+
+              return (
+                <Link key={item.href} href={item.href} className={cls}>
+                  {inner}
                 </Link>
               );
             })}
@@ -552,9 +592,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 ['Books & Notes', '/books'],
                 ['PrepArena Pass', '/pass'],
                 ['Current Affairs', '/current-affairs'],
-                ['Previous Year Papers', '/previous-papers'],
-                ['Free Quizzes', '/quizzes'],
-                ['Rank Predictor', '/rank-predictor'],
+                ['Previous Year Papers', user ? '/previous-papers' : '/#section-pyp'],
+                ['Free Quizzes', user ? '/quizzes' : '/#section-quizzes'],
+                ['Live Classes', user ? '/dashboard/student/live-classes' : '/#section-liveClasses'],
+                ['Rank Predictor', user ? '/rank-predictor' : '/#section-quizzes'],
                 ['Search', '/search'],
               ].map(([label, href]) => (
                 <Link
