@@ -106,6 +106,33 @@ export function formatDateIST(dateInput?: string | null): string {
   }
 }
 
+/**
+ * Formats a UTC ISO timestamp in the user's selected browser timezone
+ * e.g. "15 January 2027, 02:30 PM"
+ */
+export function formatDateTimeUserTZ(dateInput?: string | null): string {
+  if (!dateInput) return '—';
+  try {
+    const d = new Date(dateInput);
+    if (Number.isNaN(d.getTime())) return dateInput;
+    const datePart = new Intl.DateTimeFormat('en-IN', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(d);
+    const timePart = new Intl.DateTimeFormat('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    })
+      .format(d)
+      .toUpperCase();
+    return `${datePart}, ${timePart}`;
+  } catch {
+    return dateInput;
+  }
+}
+
 export function safeNextPath(raw?: string | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();

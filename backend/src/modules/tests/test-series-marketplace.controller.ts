@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard, AuthUser, CurrentUser, Roles } from '../../common/auth';
+import { computeRollingExpiry, getDefaultValiditySettings } from '../../common/validity';
 import { DbService } from '../../database/db.service';
 
 @Controller('test-series-market')
@@ -132,20 +133,39 @@ export class TestSeriesMarketplaceController {
     }
 
     await this.db.query(`UPDATE test_series_orders SET payment_status = 'paid' WHERE id = $1`, [order.id]);
-    const expiry =
-      order.validity_days && order.validity_days > 0
-        ? new Date(Date.now() + order.validity_days * 86400000).toISOString()
-        : null;
+    const settings = await getDefaultValiditySettings(this.db);
+    const [existingEnr] = await this.db.query(
+      `SELECT access_expiry_date FROM test_series_enrollments WHERE student_id = $1 AND test_series_id = $2`,
+      [user.id, order.test_series_id],
+    );
+    const now = new Date();
+    const { startsAt, expiresAt, validityDays } = computeRollingExpiry(
+      now,
+      order.validity_days && order.validity_days > 0 ? order.validity_days : settings.defaultValidityDays,
+      existingEnr?.access_expiry_date,
+      settings.renewalPolicy,
+    );
 
     await this.db.query(
       `INSERT INTO test_series_enrollments (student_id, test_series_id, order_id, enrollment_status, access_start_date, access_expiry_date, access_source)
-       VALUES ($1, $2, $3, 'active', now(), $4, 'purchase')
+       VALUES ($1, $2, $3, 'active', $4, $5, 'purchase')
        ON CONFLICT (student_id, test_series_id) DO UPDATE
-         SET enrollment_status = 'active', order_id = EXCLUDED.order_id, access_expiry_date = EXCLUDED.access_expiry_date`,
-      [user.id, order.test_series_id, order.id, expiry],
+         SET enrollment_status = 'active',
+             order_id = EXCLUDED.order_id,
+             access_start_date = CASE WHEN test_series_enrollments.access_expiry_date > now() THEN test_series_enrollments.access_start_date ELSE EXCLUDED.access_start_date END,
+             access_expiry_date = EXCLUDED.access_expiry_date`,
+      [user.id, order.test_series_id, order.id, startsAt.toISOString(), expiresAt.toISOString()],
     );
 
-    return { ok: true, status: 'paid', testSeriesId: order.test_series_id };
+    return {
+      ok: true,
+      status: 'paid',
+      testSeriesId: order.test_series_id,
+      validityDays,
+      purchasedAt: now.toISOString(),
+      activatedAt: startsAt.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+    };
   }
 
   @Post('admin/create')

@@ -9,6 +9,7 @@ import { createHash, randomUUID } from 'crypto';
 import { PoolClient } from 'pg';
 import { DbService } from '../../database/db.service';
 import { EntitlementService } from '../../common/entitlement.service';
+import { computeRollingExpiry } from '../../common/validity';
 import { verifyCheckoutSignature, verifyWebhookSignature } from '../payments/razorpay';
 import {
   calcDiscountPercent,
@@ -517,18 +518,20 @@ export class PassService {
 
     await c.query(`UPDATE pass_orders SET status = 'paid', updated_at = now() WHERE id = $1`, [orderId]);
 
-    // Respect configured renewal rule: stack_after_expiry (default) vs immediate
-    let start = new Date();
-    if (this.getRenewalMode() === 'stack_after_expiry') {
-      const { rows: [currentSub] } = await c.query(
-        `SELECT ends_at FROM subscriptions
-         WHERE user_id = $1 AND status = 'active' AND ends_at > now()
-         ORDER BY ends_at DESC LIMIT 1`,
-        [userId],
-      );
-      if (currentSub) start = new Date(currentSub.ends_at);
-    }
-    const end = new Date(start.getTime() + Number(o.validity_days) * 86400_000);
+    // Respect configured renewal rule with exact validityDays × 24h UTC calculation
+    const now = new Date();
+    const { rows: [currentSub] } = await c.query(
+      `SELECT ends_at FROM subscriptions
+       WHERE user_id = $1 AND status = 'active' AND ends_at > now()
+       ORDER BY ends_at DESC LIMIT 1`,
+      [userId],
+    );
+    const { startsAt: start, expiresAt: end } = computeRollingExpiry(
+      now,
+      Number(o.validity_days),
+      currentSub?.ends_at || null,
+      this.getRenewalMode(),
+    );
 
     const { rows: [sub] } = await c.query(
       `INSERT INTO subscriptions (user_id, plan_version_id, pass_order_id, status, starts_at, ends_at, channel)

@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard, AuthUser, CurrentUser } from '../../common/auth';
+import { computeRollingExpiry, getDefaultValiditySettings } from '../../common/validity';
 import { DbService } from '../../database/db.service';
 import { getPaymentProvider } from './payment-provider';
 
@@ -178,20 +179,29 @@ export class PaymentsController {
     );
     const paymentId = payRows[0]?.id || null;
 
-    const expiryDate =
-      order.validity_days && order.validity_days > 0
-        ? new Date(Date.now() + order.validity_days * 86400000).toISOString()
-        : null;
+    const settings = await getDefaultValiditySettings(this.db);
+    const [existingEnr] = await this.db.query(
+      `SELECT access_expiry_date FROM course_enrollments WHERE user_id = $1 AND course_id = $2`,
+      [user.id, order.course_id],
+    );
+    const now = new Date();
+    const { startsAt, expiresAt, validityDays } = computeRollingExpiry(
+      now,
+      order.validity_days && order.validity_days > 0 ? order.validity_days : settings.defaultValidityDays,
+      existingEnr?.access_expiry_date,
+      settings.renewalPolicy,
+    );
 
     await this.db.query(
       `INSERT INTO course_enrollments (user_id, course_id, order_id, payment_id, enrollment_status, access_start_date, access_expiry_date, access_source)
-       VALUES ($1, $2, $3, $4, 'active', now(), $5, 'purchase')
+       VALUES ($1, $2, $3, $4, 'active', $5, $6, 'purchase')
        ON CONFLICT (user_id, course_id) DO UPDATE
          SET enrollment_status = 'active',
              order_id = EXCLUDED.order_id,
              payment_id = EXCLUDED.payment_id,
+             access_start_date = CASE WHEN course_enrollments.access_expiry_date > now() THEN course_enrollments.access_start_date ELSE EXCLUDED.access_start_date END,
              access_expiry_date = EXCLUDED.access_expiry_date`,
-      [user.id, order.course_id, order.id, paymentId, expiryDate],
+      [user.id, order.course_id, order.id, paymentId, startsAt.toISOString(), expiresAt.toISOString()],
     );
 
     return {
@@ -202,6 +212,10 @@ export class PaymentsController {
       courseId: order.course_id,
       courseTitle: order.title,
       amountPaise: order.amount_paise,
+      validityDays,
+      purchasedAt: now.toISOString(),
+      activatedAt: startsAt.toISOString(),
+      expiresAt: expiresAt.toISOString(),
     };
   }
 

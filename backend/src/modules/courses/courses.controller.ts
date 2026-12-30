@@ -25,7 +25,10 @@ export class CoursesController {
   @Get('mine') @UseGuards(AuthGuard) @Roles('student')
   mine(@CurrentUser() u: AuthUser) {
     return this.db.query(
-      `SELECT c.id, c.title FROM course_enrollments e JOIN courses c ON c.id=e.course_id WHERE e.user_id=$1`, [u.id]);
+      `SELECT c.id, c.title, e.access_start_date AS "activatedAt", e.access_expiry_date AS "expiresAt"
+       FROM course_enrollments e JOIN courses c ON c.id = e.course_id
+       WHERE e.user_id = $1 AND e.enrollment_status = 'active'
+         AND (e.access_expiry_date IS NULL OR e.access_expiry_date > now())`, [u.id]);
   }
 
   @Get(':id') async one(@Param('id', ParseUUIDPipe) id: string) {

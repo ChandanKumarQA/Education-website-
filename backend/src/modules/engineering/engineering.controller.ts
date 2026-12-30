@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { DbService } from '../../database/db.service';
 import { AuthGuard, AuthUser, CurrentUser, OptionalAuthGuard } from '../../common/auth';
+import { computeAccessStatus } from '../../common/validity';
 import { EntitlementService } from '../../common/entitlement.service';
 
 @Controller('engineering')
@@ -614,7 +615,9 @@ export class EngineeringController {
     const [courses, packages, series, continueWatching] = await Promise.all([
       this.db.query(
         `SELECT c.id, c.title, c.thumbnail_url AS "thumbnailUrl", c.total_lectures AS "totalLectures",
+                c.validity_days AS "validityDays",
                 e.short_name AS "examShort", b.code AS "branchCode",
+                ce.enrolled_at AS "purchasedAt", ce.access_start_date AS "activatedAt",
                 ce.access_expiry_date AS "expiresAt", ce.enrollment_status AS status,
                 (SELECT count(*)::int FROM video_watch_history wh JOIN course_lectures l ON l.id = wh.lecture_id
                  WHERE wh.user_id = $1 AND l.course_id = c.id AND wh.completed) AS "completedLectures"
@@ -626,13 +629,17 @@ export class EngineeringController {
         [u.id],
       ),
       this.db.query(
-        `SELECT p.id, p.name, p.validity_days AS "validityDays", pe.status, pe.starts_at AS "startsAt", pe.expires_at AS "expiresAt"
+        `SELECT p.id, p.name, p.validity_days AS "validityDays", pe.status,
+                pe.created_at AS "purchasedAt", pe.starts_at AS "activatedAt", pe.starts_at AS "startsAt", pe.expires_at AS "expiresAt"
          FROM package_enrollments pe JOIN course_packages p ON p.id = pe.package_id
          WHERE pe.user_id = $1 ORDER BY pe.expires_at DESC`,
         [u.id],
       ),
       this.db.query(
-        `SELECT ts.id, ts.title, tse.enrollment_status AS status, tse.access_expiry_date AS "expiresAt"
+        `SELECT ts.id, ts.title, ts.validity_days AS "validityDays",
+                tse.enrollment_status AS status,
+                tse.access_start_date AS "purchasedAt", tse.access_start_date AS "activatedAt",
+                tse.access_expiry_date AS "expiresAt"
          FROM test_series_enrollments tse JOIN test_series ts ON ts.id = tse.test_series_id
          WHERE tse.student_id = $1 ORDER BY tse.access_start_date DESC`,
         [u.id],
@@ -648,7 +655,16 @@ export class EngineeringController {
         [u.id],
       ),
     ]);
-    return { courses, packages, testSeries: series, continueWatching };
+    const enrich = (r: any) => ({
+      ...r,
+      ...computeAccessStatus(r.expiresAt, r.status),
+    });
+    return {
+      courses: courses.map(enrich),
+      packages: packages.map(enrich),
+      testSeries: series.map(enrich),
+      continueWatching,
+    };
   }
 
   @Get('my-purchases')
