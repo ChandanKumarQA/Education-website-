@@ -12,6 +12,7 @@ import 'features/live/live_screen.dart';
 import 'features/account/account_screens.dart';
 import 'features/modules/preparena_screens.dart';
 import 'features/engineering/engineering_screens.dart';
+import 'features/exam_selection/exam_selection_screens.dart';
 import 'services/push_service.dart';
 
 void main() => runApp(const LmsApp());
@@ -25,25 +26,45 @@ class LmsApp extends StatefulWidget {
 class _LmsAppState extends State<LmsApp> {
   final api = ApiClient();
   bool? loggedIn;
+  bool? hasExamSelection;
   bool onboarded = false;
+
+  Future<void> _checkSelection() async {
+    try {
+      final r = await api.dio.get('/exam-selection/me');
+      if (mounted) setState(() => hasExamSelection = r.data['hasSelection'] == true);
+    } catch (_) {
+      if (mounted) setState(() => hasExamSelection = true);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     api.hasSession().then((v) {
       setState(() => loggedIn = v);
-      if (v) PushService.init(api);
+      if (v) {
+        PushService.init(api);
+        _checkSelection();
+      }
     });
   }
 
   void _in() {
-    setState(() => loggedIn = true);
+    setState(() {
+      loggedIn = true;
+      hasExamSelection = null;
+    });
     PushService.init(api);
+    _checkSelection();
   }
 
   Future<void> _out() async {
     await api.clear();
-    setState(() => loggedIn = false);
+    setState(() {
+      loggedIn = false;
+      hasExamSelection = null;
+    });
   }
 
   @override
@@ -54,7 +75,15 @@ class _LmsAppState extends State<LmsApp> {
         home: loggedIn == null
             ? Scaffold(body: Center(child: Image.asset('assets/icon/app_icon.png', width: 96, height: 96)))
             : loggedIn!
-                ? HomeShell(api: api, onLogout: _out)
+                ? (hasExamSelection == null
+                    ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+                    : !hasExamSelection!
+                        ? ExamSelectionScreen(
+                            api: api,
+                            isOnboarding: true,
+                            onCompleted: () => setState(() => hasExamSelection = true),
+                          )
+                        : HomeShell(api: api, onLogout: _out))
                 : !onboarded
                     ? Onboarding(onDone: () => setState(() => onboarded = true))
                     : AuthGate(api: api, onDone: _in),
@@ -143,7 +172,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext c) {
     final pages = [
-      HomeDashboardScreen(api: widget.api, onSwitchTab: (idx) => setState(() => i = idx)),
+      PersonalizedDashboardScreen(api: widget.api, onSwitchTab: (idx) => setState(() => i = idx)),
       DefaultTabController(
         length: 3,
         child: Column(
@@ -222,7 +251,9 @@ class _HomeShellState extends State<HomeShell> {
                 ],
               ),
             ),
-            ListTile(leading: const Icon(Icons.home), title: const Text('Home'), onTap: () { Navigator.pop(context); setState(() => i = 0); }),
+            ListTile(leading: const Icon(Icons.home), title: const Text('My Exam Dashboard'), onTap: () { Navigator.pop(context); setState(() => i = 0); }),
+            ListTile(leading: const Icon(Icons.swap_horiz), title: const Text('Select / Change Exam'), onTap: () => _open(ExamSelectionScreen(api: widget.api))),
+            ListTile(leading: const Icon(Icons.explore), title: const Text('All PrepArena Home'), onTap: () => _open(Scaffold(appBar: AppBar(title: const Text('PrepArena Explore')), body: HomeDashboardScreen(api: widget.api, onSwitchTab: (idx) { Navigator.pop(context); setState(() => i = idx); })))),
             ListTile(leading: const Icon(Icons.engineering), title: const Text('Engineering Exams (SSC JE / GATE / RRB JE)'), onTap: () => _open(EngineeringHubScreen(api: widget.api))),
             ListTile(leading: const Icon(Icons.school), title: const Text('Courses'), onTap: () { Navigator.pop(context); setState(() => i = 1); }),
             ListTile(leading: const Icon(Icons.assignment), title: const Text('Test Series'), onTap: () { Navigator.pop(context); setState(() => i = 2); }),

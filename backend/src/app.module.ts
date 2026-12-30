@@ -13,6 +13,7 @@ import { CatalogueModule } from './modules/catalogue/catalogue.module';
 import { EngagementModule } from './modules/engagement/engagement.module';
 import { CmsModule } from './modules/cms/cms.module';
 import { EngineeringModule } from './modules/engineering/engineering.module';
+import { ExamSelectionModule } from './modules/exam-selection/exam-selection.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { EngineeringModule } from './modules/engineering/engineering.module';
     EngagementModule,
     CmsModule,
     EngineeringModule,
+    ExamSelectionModule,
     TestsModule,
     AdminModule,
     PlatformModule,

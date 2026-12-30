@@ -51,6 +51,8 @@ const NAV_GROUPS: NavGroup[] = [
     title: 'LEARN',
     items: [
       { label: 'Home', href: '/', icon: Home },
+      { label: 'My Dashboard', href: '/dashboard', icon: Target },
+      { label: 'Select / Change Exam', href: '/select-exam', icon: ShieldCheck },
       { label: 'Engineering Hub', href: '/engineering', icon: Target, badge: 'NEW' },
       { label: 'Super Coaching', href: '/courses', icon: GraduationCap },
       { label: 'My Learning', href: '/engineering/my-learning', icon: BookOpen },

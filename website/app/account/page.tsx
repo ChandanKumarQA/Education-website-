@@ -9,20 +9,23 @@ import { authed, clearSession, formatDateIST, formatINR, getAccessToken } from '
 export default function AccountPage() {
   const [me, setMe] = useState<any>(null);
   const [pass, setPass] = useState<any>(null);
+  const [examSel, setExamSel] = useState<any>(null);
   const [txns, setTxns] = useState<any[]>([]);
   const [devices, setDevices] = useState<any[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
 
   async function load() {
     if (!getAccessToken()) return;
-    const [m, p, t, d] = await Promise.all([
+    const [m, p, es, t, d] = await Promise.all([
       authed<any>('/me').catch(() => null),
       authed<any>('/pass/me').catch(() => null),
+      authed<any>('/exam-selection/me').catch(() => null),
       authed<any[]>('/pass/transactions').catch(() => []),
       authed<any[]>('/auth/devices').catch(() => []),
     ]);
     setMe(m);
     setPass(p);
+    setExamSel(es);
     setTxns(t || []);
     setDevices(d || []);
   }
@@ -64,6 +67,49 @@ export default function AccountPage() {
       <div className="mx-auto max-w-4xl space-y-6">
         <h1 className="text-2xl font-extrabold">Account, Devices & Pass History</h1>
         {msg && <p className="rounded-lg bg-amber-50 p-3 text-xs font-semibold text-warning">{msg}</p>}
+
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-5 shadow-card dark:border-indigo-900 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-primary">My Selected Exam</h2>
+              <p className="mt-1 text-lg font-black">
+                {examSel?.primaryExam
+                  ? `${examSel.primaryExam.examName}${examSel.primaryExam.branchCode ? ` (${examSel.primaryExam.branchCode})` : ''}`
+                  : 'No exam selected yet'}
+              </p>
+              {(examSel?.selectedExams || []).length > 1 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {examSel.selectedExams.map((se: any) => (
+                    <button
+                      key={se.id}
+                      type="button"
+                      onClick={async () => {
+                        await authed('/exam-selection/me/switch', {
+                          method: 'PUT',
+                          body: JSON.stringify({ selectionId: se.id }),
+                        });
+                        load();
+                      }}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                        se.isPrimary ? 'bg-primary text-white' : 'border border-primary/30 bg-white text-primary'
+                      }`}
+                    >
+                      {se.examShort || se.examName}{se.branchCode ? ` ${se.branchCode}` : ''}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <Link href="/select-exam" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">
+                Change Exam
+              </Link>
+              <Link href="/select-exam?mode=add" className="rounded-lg border border-primary bg-white px-4 py-2 text-xs font-bold text-primary">
+                Add Another Exam
+              </Link>
+            </div>
+          </div>
+        </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">

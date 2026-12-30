@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
 import '../../core/async_list.dart';
 
+import '../exam_selection/exam_selection_screens.dart';
+
 class SimpleListScreen extends StatelessWidget {
   final ApiClient api; final String path, title; final String Function(Map<String, dynamic>) line1; final String Function(Map<String, dynamic>)? line2;
   const SimpleListScreen({super.key, required this.api, required this.path, required this.title, required this.line1, this.line2});
@@ -14,9 +16,49 @@ class ProfileScreen extends StatefulWidget {
   @override State<ProfileScreen> createState() => _S();
 }
 class _S extends State<ProfileScreen> {
-  final name = TextEditingController(); String? msg;
-  @override void initState() { super.initState(); widget.api.dio.get('/me').then((r) => name.text = r.data['fullName'] ?? ''); }
-  @override Widget build(BuildContext c) => ListView(padding: const EdgeInsets.all(16), children: [
+  final name = TextEditingController();
+  String? msg;
+  String? selectedExamLabel;
+
+  Future<void> _loadExam() async {
+    try {
+      final r = await widget.api.dio.get('/exam-selection/me');
+      final p = r.data['primaryExam'];
+      if (mounted) {
+        setState(() {
+          selectedExamLabel = p == null
+              ? 'Not selected'
+              : '${p['examName']}${p['branchCode'] != null ? ' (${p['branchCode']})' : ''}';
+        });
+      }
+    } catch (_) {}
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.api.dio.get('/me').then((r) => name.text = r.data['fullName'] ?? '');
+    _loadExam();
+  }
+
+  @override
+  Widget build(BuildContext c) => ListView(padding: const EdgeInsets.all(16), children: [
+    Card(
+      color: const Color(0xFFEEF2FF),
+      child: ListTile(
+        leading: const Icon(Icons.track_changes, color: Color(0xFF4338CA)),
+        title: const Text('My Selected Exam', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+        subtitle: Text(selectedExamLabel ?? 'Loading...', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+        trailing: TextButton(
+          onPressed: () async {
+            final ok = await Navigator.push<bool>(c, MaterialPageRoute(builder: (_) => ExamSelectionScreen(api: widget.api)));
+            if (ok == true) _loadExam();
+          },
+          child: const Text('Change'),
+        ),
+      ),
+    ),
+    const SizedBox(height: 10),
     TextField(controller: name, decoration: const InputDecoration(labelText: 'Full name')), const SizedBox(height: 8),
     FilledButton(onPressed: () async { await widget.api.dio.patch('/me', data: {'fullName': name.text}); setState(() => msg = 'Saved'); }, child: const Text('Save')),
     if (msg != null) Text(msg!),

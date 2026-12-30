@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 import * as bcrypt from 'bcrypt';
 import { buildPoolConfig } from './pool-config';
 import { seedEngineeringPlatform } from './engineering-seed';
+import { seedExamSelectionSystem } from './selection-seed';
 
 const pool = new Pool(buildPoolConfig(5));
 
@@ -400,6 +401,7 @@ async function seed() {
     }
 
     await seedEngineeringPlatform(client, { adminId, teacherId, studentId });
+    await seedExamSelectionSystem(client);
 
     await client.query('COMMIT');
     console.log('PrepArena + Engineering seed completed successfully!');

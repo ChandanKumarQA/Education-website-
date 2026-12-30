@@ -33,8 +33,24 @@ export default function LoginForm() {
       sessionStorage.setItem('access', r.accessToken);
       sessionStorage.setItem('user', JSON.stringify(r.user));
       setSuccess(`Welcome back, ${r.user.fullName}! Redirecting...`);
-      const target = `/dashboard/${r.user.role}/${r.user.role === 'admin' ? 'overview' : 'my-courses'}`;
-      window.location.href = target;
+      if (r.user.role === 'admin' || r.user.role === 'super_admin') {
+        window.location.href = '/dashboard/admin/overview';
+        return;
+      }
+      if (r.user.role === 'teacher') {
+        window.location.href = '/dashboard/teacher/my-courses';
+        return;
+      }
+      try {
+        const res = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1'}/exam-selection/me`,
+          { headers: { Authorization: `Bearer ${r.accessToken}` } },
+        );
+        const sel = await res.json();
+        window.location.href = sel?.hasSelection ? '/dashboard' : '/select-exam';
+      } catch {
+        window.location.href = '/select-exam';
+      }
     } catch (err: any) {
       setError(err?.message || 'Invalid credentials. Please try again.');
     } finally {

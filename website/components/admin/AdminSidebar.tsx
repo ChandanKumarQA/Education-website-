@@ -74,6 +74,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   {
     title: 'EXAMS & QUESTION BANK',
     items: [
+      { label: 'Exam Management', href: '/dashboard/admin/exam-management', icon: FolderTree },
       { label: 'Engineering CMS', href: '/dashboard/admin/cms-engineering', icon: Layers },
       { label: 'Test Series CMS', href: '/dashboard/admin/cms-test-series', icon: FileSpreadsheet },
       { label: 'Exams', href: '/dashboard/admin/exams', icon: BookOpen },
