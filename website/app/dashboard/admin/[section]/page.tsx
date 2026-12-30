@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { CheckCircle2, RefreshCw, Upload } from 'lucide-react';
@@ -19,6 +20,7 @@ const ENDPOINT_MAP: Record<string, string> = {
   tests: '/admin/v2/tests',
   courses: '/admin/courses',
   batches: '/admin/batches',
+  'live-classes': '/admin/v2/live-classes',
   'recorded-lectures': '/admin/lectures/pending',
   'study-notes': '/admin/v2/notes',
   books: '/admin/v2/books',
@@ -37,6 +39,18 @@ const ENDPOINT_MAP: Record<string, string> = {
   seo: '/admin/v2/seo',
   'audit-logs': '/admin/v2/audit-logs',
   'general-settings': '/admin/settings',
+};
+
+const SECTION_UPLOAD_CTA: Record<string, { label: string; href: string }> = {
+  'current-affairs': { label: 'Upload / Edit Current Affairs', href: '/dashboard/admin/cms-current-affairs' },
+  jobs: { label: 'Post / Edit Job Updates', href: '/dashboard/admin/cms-jobs' },
+  'live-classes': { label: 'Schedule / Edit Live Classes', href: '/dashboard/admin/cms-live-classes' },
+  'recorded-lectures': { label: 'Upload Recorded Videos', href: '/dashboard/admin/cms-videos' },
+  courses: { label: 'Create Course & Videos', href: '/dashboard/admin/cms-videos' },
+  'study-notes': { label: 'Upload Study Notes', href: '/dashboard/admin/cms-library' },
+  books: { label: 'Upload Books & PDFs', href: '/dashboard/admin/cms-library' },
+  'test-series': { label: 'Upload Test Series & CSV', href: '/dashboard/admin/cms-test-series' },
+  tests: { label: 'Manage Tests & Questions', href: '/dashboard/admin/cms-test-series' },
 };
 
 export default function AdminSectionPage() {
@@ -147,13 +161,23 @@ export default function AdminSectionPage() {
           </h2>
           <p className="text-xs text-ink-muted">Live PostgreSQL-backed admin view.</p>
         </div>
-        <button
-          type="button"
-          onClick={load}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {SECTION_UPLOAD_CTA[section] && (
+            <Link
+              href={SECTION_UPLOAD_CTA[section].href}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-primary/90"
+            >
+              <Upload className="h-3.5 w-3.5" /> {SECTION_UPLOAD_CTA[section].label}
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={load}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-900"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+          </button>
+        </div>
       </div>
 
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-danger">{error}</div>}

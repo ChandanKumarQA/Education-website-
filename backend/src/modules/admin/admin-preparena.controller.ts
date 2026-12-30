@@ -392,7 +392,27 @@ export class AdminPreparenaController {
     return row;
   }
 
-  // Content CRUD: Notes, Books, Current Affairs, Jobs, Banners, CMS, Selections, Support Tickets, Doubts, Audit Logs
+  // Upload Center Summary (live DB counts across every content studio)
+  @Get('upload-summary')
+  async uploadSummary() {
+    const [row] = await this.db.query(
+      `SELECT
+         (SELECT count(*)::int FROM test_series WHERE deleted_at IS NULL) AS "testSeries",
+         (SELECT count(*)::int FROM tests WHERE deleted_at IS NULL) AS "tests",
+         (SELECT count(*)::int FROM courses WHERE deleted_at IS NULL) AS "courses",
+         (SELECT count(*)::int FROM course_lectures WHERE deleted_at IS NULL) AS "recordedLectures",
+         (SELECT count(*)::int FROM video_assets WHERE deleted_at IS NULL) AS "videoAssets",
+         (SELECT count(*)::int FROM live_classes) AS "liveClasses",
+         (SELECT count(*)::int FROM study_notes WHERE deleted_at IS NULL) AS "studyNotes",
+         (SELECT count(*)::int FROM books WHERE deleted_at IS NULL) AS "books",
+         (SELECT count(*)::int FROM current_affairs) AS "currentAffairs",
+         (SELECT count(*)::int FROM job_notifications) AS "jobs",
+         (SELECT count(*)::int FROM question_bank WHERE deleted_at IS NULL) AS "questions"`,
+    );
+    return row;
+  }
+
+  // Content CRUD: Notes, Books, Current Affairs, Jobs, Live Classes, Banners, CMS, Selections, Support Tickets, Doubts, Audit Logs
   @Get('notes') adminNotes() { return this.db.query(`SELECT id, title, note_type AS "noteType", access_type AS "accessType", status, revised_at AS "revisedAt" FROM study_notes WHERE deleted_at IS NULL ORDER BY updated_at DESC LIMIT 200`); }
   @Post('notes') async addNote(@Body() d: any, @CurrentUser() u: AuthUser) {
     const [row] = await this.db.query(`INSERT INTO study_notes (exam_id, subject_id, title, note_type, language, summary, body, access_type, status, author_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'published',$9) RETURNING id, title`, [d.examId ?? null, d.subjectId ?? null, d.title, d.noteType || 'notes', d.language || 'en', d.summary ?? null, d.body || '', d.accessType || 'free', u.id]);
@@ -405,16 +425,303 @@ export class AdminPreparenaController {
     await this.audit(u, 'book.create', 'books', row.id, { title: d.title }); return row;
   }
 
-  @Get('current-affairs') adminCA() { return this.db.query(`SELECT id, category, title, published_on AS "publishedOn", status FROM current_affairs ORDER BY published_on DESC LIMIT 200`); }
-  @Post('current-affairs') async addCA(@Body() d: any, @CurrentUser() u: AuthUser) {
-    const [row] = await this.db.query(`INSERT INTO current_affairs (category, title, summary, body, language, source_url, published_on, status) VALUES ($1,$2,$3,$4,$5,$6,coalesce($7::date, CURRENT_DATE),'published') RETURNING id, title`, [d.category, d.title, d.summary ?? null, d.body, d.language || 'en', d.sourceUrl ?? null, d.publishedOn ?? null]);
-    await this.audit(u, 'current_affairs.create', 'current_affairs', row.id, { title: d.title }); return row;
+  // Current Affairs — Full CRUD
+  @Get('current-affairs')
+  adminCA(@Query('category') category?: string, @Query('status') status?: string, @Query('search') search?: string) {
+    return this.db.query(
+      `SELECT id, category, title, summary, body, trim(language) AS language, source_url AS "sourceUrl",
+              tags, published_on AS "publishedOn", correction_note AS "correctionNote",
+              corrected_at AS "correctedAt", related_quiz_id AS "relatedQuizId",
+              status, created_at AS "createdAt", updated_at AS "updatedAt"
+       FROM current_affairs
+       WHERE ($1::text IS NULL OR category = $1)
+         AND ($2::text IS NULL OR status = $2)
+         AND ($3::text IS NULL OR title ILIKE '%' || $3 || '%' OR coalesce(summary,'') ILIKE '%' || $3 || '%')
+       ORDER BY published_on DESC, created_at DESC LIMIT 250`,
+      [category || null, status || null, search?.trim() || null],
+    );
+  }
+  @Post('current-affairs')
+  async addCA(@Body() d: any, @CurrentUser() u: AuthUser) {
+    const title = String(d.title || '').trim();
+    const body = String(d.body || '').trim();
+    if (!title) throw new BadRequestException('Title is required');
+    if (!body) throw new BadRequestException('Article content / body is required');
+    const lang = d.language === 'hi' ? 'hi' : 'en';
+    const status = ['draft', 'published', 'archived'].includes(d.status) ? d.status : 'published';
+    const tags = Array.isArray(d.tags)
+      ? d.tags.map((t: any) => String(t).trim()).filter(Boolean)
+      : String(d.tags || '').split(',').map((t) => t.trim()).filter(Boolean);
+    const [row] = await this.db.query(
+      `INSERT INTO current_affairs (category, title, summary, body, language, source_url, tags, published_on, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::text[],coalesce($8::date, CURRENT_DATE),$9)
+       RETURNING id, category, title, published_on AS "publishedOn", status`,
+      [d.category || 'national', title, d.summary?.trim() || null, body, lang, d.sourceUrl?.trim() || null, tags, d.publishedOn || null, status],
+    );
+    await this.audit(u, 'current_affairs.create', 'current_affairs', row.id, { title, status });
+    return row;
+  }
+  @Patch('current-affairs/:id')
+  async patchCA(@Param('id', ParseUUIDPipe) id: string, @Body() d: any, @CurrentUser() u: AuthUser) {
+    const [existing] = await this.db.query(`SELECT id, title, status, correction_note FROM current_affairs WHERE id = $1`, [id]);
+    if (!existing) throw new NotFoundException('Current affairs article not found');
+    const lang = d.language !== undefined ? (d.language === 'hi' ? 'hi' : 'en') : null;
+    const status = d.status !== undefined && ['draft', 'published', 'archived'].includes(d.status) ? d.status : null;
+    const tags = d.tags !== undefined
+      ? (Array.isArray(d.tags) ? d.tags.map((t: any) => String(t).trim()).filter(Boolean) : String(d.tags || '').split(',').map((t) => t.trim()).filter(Boolean))
+      : null;
+    const correctionChanged = d.correctionNote !== undefined && d.correctionNote !== existing.correction_note;
+    const [row] = await this.db.query(
+      `UPDATE current_affairs SET
+         category = coalesce($2, category),
+         title = coalesce($3, title),
+         summary = CASE WHEN $4::boolean THEN $5 ELSE summary END,
+         body = coalesce($6, body),
+         language = coalesce($7, language),
+         source_url = CASE WHEN $8::boolean THEN $9 ELSE source_url END,
+         tags = coalesce($10::text[], tags),
+         published_on = coalesce($11::date, published_on),
+         status = coalesce($12, status),
+         correction_note = CASE WHEN $13::boolean THEN $14 ELSE correction_note END,
+         corrected_at = CASE WHEN $15::boolean THEN now() ELSE corrected_at END,
+         updated_at = now()
+       WHERE id = $1
+       RETURNING id, title, category, published_on AS "publishedOn", status`,
+      [
+        id,
+        d.category ?? null,
+        d.title !== undefined ? String(d.title).trim() : null,
+        d.summary !== undefined,
+        d.summary?.trim() || null,
+        d.body !== undefined ? String(d.body).trim() : null,
+        lang,
+        d.sourceUrl !== undefined,
+        d.sourceUrl?.trim() || null,
+        tags,
+        d.publishedOn || null,
+        status,
+        d.correctionNote !== undefined,
+        d.correctionNote?.trim() || null,
+        correctionChanged,
+      ],
+    );
+    await this.audit(u, 'current_affairs.update', 'current_affairs', id, { status: row.status, title: row.title }, existing);
+    return row;
+  }
+  @Delete('current-affairs/:id')
+  async deleteCA(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    const [row] = await this.db.query(`DELETE FROM current_affairs WHERE id = $1 RETURNING id, title`, [id]);
+    if (!row) throw new NotFoundException('Current affairs article not found');
+    await this.audit(u, 'current_affairs.delete', 'current_affairs', id, undefined, row);
+    return { ok: true, id };
   }
 
-  @Get('jobs') adminJobs() { return this.db.query(`SELECT id, title, organization, vacancies, apply_end AS "applyEnd", status FROM job_notifications ORDER BY created_at DESC LIMIT 200`); }
-  @Post('jobs') async addJob(@Body() d: any, @CurrentUser() u: AuthUser) {
-    const [row] = await this.db.query(`INSERT INTO job_notifications (exam_id, title, organization, vacancies, eligibility, apply_end, official_url, status) VALUES ($1,$2,$3,$4,$5,$6,$7,'open') RETURNING id, title`, [d.examId ?? null, d.title, d.organization, d.vacancies ?? null, d.eligibility ?? null, d.applyEnd ?? null, d.officialUrl ?? null]);
-    await this.audit(u, 'job.create', 'job_notifications', row.id, { title: d.title }); return row;
+  // Government Job Updates — Full CRUD
+  @Get('jobs')
+  adminJobs(@Query('status') status?: string, @Query('search') search?: string) {
+    return this.db.query(
+      `SELECT j.id, j.exam_id AS "examId", e.name AS "examName", j.title, j.organization,
+              j.vacancies, j.eligibility, j.apply_start AS "applyStart", j.apply_end AS "applyEnd",
+              j.official_url AS "officialUrl", j.status, j.created_at AS "createdAt", j.updated_at AS "updatedAt"
+       FROM job_notifications j
+       LEFT JOIN exams e ON e.id = j.exam_id
+       WHERE ($1::text IS NULL OR j.status = $1)
+         AND ($2::text IS NULL OR j.title ILIKE '%' || $2 || '%' OR j.organization ILIKE '%' || $2 || '%')
+       ORDER BY j.created_at DESC LIMIT 250`,
+      [status || null, search?.trim() || null],
+    );
+  }
+  @Post('jobs')
+  async addJob(@Body() d: any, @CurrentUser() u: AuthUser) {
+    const title = String(d.title || '').trim();
+    const org = String(d.organization || '').trim();
+    if (!title || !org) throw new BadRequestException('Title and organization are required');
+    const status = ['open', 'closed', 'draft'].includes(d.status) ? d.status : 'open';
+    const [row] = await this.db.query(
+      `INSERT INTO job_notifications (exam_id, title, organization, vacancies, eligibility, apply_start, apply_end, official_url, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       RETURNING id, title, organization, status`,
+      [d.examId || null, title, org, d.vacancies?.trim() || null, d.eligibility?.trim() || null, d.applyStart || null, d.applyEnd || null, d.officialUrl?.trim() || null, status],
+    );
+    await this.audit(u, 'job.create', 'job_notifications', row.id, { title, org, status });
+    return row;
+  }
+  @Patch('jobs/:id')
+  async patchJob(@Param('id', ParseUUIDPipe) id: string, @Body() d: any, @CurrentUser() u: AuthUser) {
+    const [existing] = await this.db.query(`SELECT id, title, status FROM job_notifications WHERE id = $1`, [id]);
+    if (!existing) throw new NotFoundException('Job notification not found');
+    const status = d.status !== undefined && ['open', 'closed', 'draft'].includes(d.status) ? d.status : null;
+    const [row] = await this.db.query(
+      `UPDATE job_notifications SET
+         exam_id = CASE WHEN $2::boolean THEN $3 ELSE exam_id END,
+         title = coalesce($4, title),
+         organization = coalesce($5, organization),
+         vacancies = CASE WHEN $6::boolean THEN $7 ELSE vacancies END,
+         eligibility = CASE WHEN $8::boolean THEN $9 ELSE eligibility END,
+         apply_start = CASE WHEN $10::boolean THEN $11::date ELSE apply_start END,
+         apply_end = CASE WHEN $12::boolean THEN $13::date ELSE apply_end END,
+         official_url = CASE WHEN $14::boolean THEN $15 ELSE official_url END,
+         status = coalesce($16, status),
+         updated_at = now()
+       WHERE id = $1
+       RETURNING id, title, organization, status`,
+      [
+        id,
+        d.examId !== undefined, d.examId || null,
+        d.title !== undefined ? String(d.title).trim() : null,
+        d.organization !== undefined ? String(d.organization).trim() : null,
+        d.vacancies !== undefined, d.vacancies?.trim() || null,
+        d.eligibility !== undefined, d.eligibility?.trim() || null,
+        d.applyStart !== undefined, d.applyStart || null,
+        d.applyEnd !== undefined, d.applyEnd || null,
+        d.officialUrl !== undefined, d.officialUrl?.trim() || null,
+        status,
+      ],
+    );
+    await this.audit(u, 'job.update', 'job_notifications', id, row, existing);
+    return row;
+  }
+  @Delete('jobs/:id')
+  async deleteJob(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    const [row] = await this.db.query(`DELETE FROM job_notifications WHERE id = $1 RETURNING id, title`, [id]);
+    if (!row) throw new NotFoundException('Job notification not found');
+    await this.audit(u, 'job.delete', 'job_notifications', id, undefined, row);
+    return { ok: true, id };
+  }
+
+  // Live Classes — Full Admin CRUD (Schedule, Stream Link, Recording Replay Link)
+  @Get('live-classes')
+  adminLiveClasses(@Query('status') status?: string, @Query('search') search?: string) {
+    return this.db.query(
+      `SELECT lc.id, lc.title, lc.description,
+              lc.batch_id AS "batchId", b.name AS "batchName",
+              coalesce(lc.course_id, b.course_id) AS "courseId", c.title AS "courseTitle",
+              lc.teacher_id AS "teacherId", t.full_name AS "teacherName",
+              lc.provider, lc.room_name AS "roomName", lc.meeting_reference AS "meetingReference",
+              lc.starts_at AS "startsAt", lc.ends_at AS "endsAt",
+              lc.recording_url_key AS "recordingUrlKey", lc.recording_enabled AS "recordingEnabled",
+              lc.status, lc.created_at AS "createdAt"
+       FROM live_classes lc
+       JOIN batches b ON b.id = lc.batch_id
+       LEFT JOIN courses c ON c.id = coalesce(lc.course_id, b.course_id)
+       LEFT JOIN users t ON t.id = lc.teacher_id
+       WHERE ($1::text IS NULL OR lc.status = $1)
+         AND ($2::text IS NULL OR lc.title ILIKE '%' || $2 || '%' OR coalesce(c.title,'') ILIKE '%' || $2 || '%')
+       ORDER BY lc.starts_at DESC LIMIT 250`,
+      [status || null, search?.trim() || null],
+    );
+  }
+  @Post('live-classes')
+  async addLiveClass(@Body() d: any, @CurrentUser() u: AuthUser) {
+    const title = String(d.title || '').trim();
+    if (!title) throw new BadRequestException('Live class title is required');
+    if (!d.startsAt) throw new BadRequestException('Start date & time is required');
+    const startsAtDate = new Date(d.startsAt);
+    if (Number.isNaN(startsAtDate.getTime())) throw new BadRequestException('Invalid start date & time');
+
+    let batchId: string | null = d.batchId || null;
+    let courseId: string | null = d.courseId || null;
+    if (!batchId && courseId) {
+      const [existingBatch] = await this.db.query(
+        `SELECT id FROM batches WHERE course_id = $1 ORDER BY created_at DESC LIMIT 1`,
+        [courseId],
+      );
+      if (existingBatch) {
+        batchId = existingBatch.id;
+      } else {
+        const [course] = await this.db.query(`SELECT title FROM courses WHERE id = $1`, [courseId]);
+        if (!course) throw new BadRequestException('Selected course not found');
+        const [newBatch] = await this.db.query(
+          `INSERT INTO batches (course_id, teacher_id, name) VALUES ($1,$2,$3) RETURNING id`,
+          [courseId, d.teacherId || u.id, `${course.title} — Live Batch`],
+        );
+        batchId = newBatch.id;
+      }
+    }
+    if (!batchId) {
+      throw new BadRequestException('Please select a Course or Batch to schedule this live class.');
+    }
+    if (!courseId) {
+      const [b] = await this.db.query(`SELECT course_id FROM batches WHERE id = $1`, [batchId]);
+      courseId = b?.course_id || null;
+    }
+
+    const status = ['scheduled', 'live', 'completed', 'cancelled'].includes(d.status) ? d.status : 'scheduled';
+    const provider = ['livekit', 'youtube', 'zoom', 'external'].includes(d.provider) ? d.provider : 'livekit';
+    const endsAtIso = d.endsAt && !Number.isNaN(new Date(d.endsAt).getTime()) ? new Date(d.endsAt).toISOString() : null;
+    const [row] = await this.db.query(
+      `INSERT INTO live_classes
+         (batch_id, course_id, teacher_id, title, description, provider, room_name, meeting_reference,
+          starts_at, ends_at, recording_url_key, recording_enabled, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       RETURNING id, title, status, starts_at AS "startsAt"`,
+      [
+        batchId,
+        courseId,
+        d.teacherId || u.id,
+        title,
+        d.description?.trim() || null,
+        provider,
+        d.roomName?.trim() || `class-${Date.now().toString(36)}`,
+        d.meetingReference?.trim() || null,
+        startsAtDate.toISOString(),
+        endsAtIso,
+        d.recordingUrlKey?.trim() || null,
+        Boolean(d.recordingEnabled),
+        status,
+      ],
+    );
+    await this.audit(u, 'live_class.create', 'live_classes', row.id, { title, status, provider });
+    return row;
+  }
+  @Patch('live-classes/:id')
+  async patchLiveClass(@Param('id', ParseUUIDPipe) id: string, @Body() d: any, @CurrentUser() u: AuthUser) {
+    const [existing] = await this.db.query(`SELECT id, title, status FROM live_classes WHERE id = $1`, [id]);
+    if (!existing) throw new NotFoundException('Live class not found');
+    const status = d.status !== undefined && ['scheduled', 'live', 'completed', 'cancelled'].includes(d.status) ? d.status : null;
+    const provider = d.provider !== undefined && ['livekit', 'youtube', 'zoom', 'external'].includes(d.provider) ? d.provider : null;
+    const startsAtIso = d.startsAt && !Number.isNaN(new Date(d.startsAt).getTime()) ? new Date(d.startsAt).toISOString() : null;
+    const endsAtIso = d.endsAt && !Number.isNaN(new Date(d.endsAt).getTime()) ? new Date(d.endsAt).toISOString() : null;
+    const [row] = await this.db.query(
+      `UPDATE live_classes SET
+         title = coalesce($2, title),
+         description = CASE WHEN $3::boolean THEN $4 ELSE description END,
+         teacher_id = coalesce($5, teacher_id),
+         provider = coalesce($6, provider),
+         room_name = CASE WHEN $7::boolean THEN $8 ELSE room_name END,
+         meeting_reference = CASE WHEN $9::boolean THEN $10 ELSE meeting_reference END,
+         starts_at = coalesce($11::timestamptz, starts_at),
+         ends_at = CASE WHEN $12::boolean THEN $13::timestamptz ELSE ends_at END,
+         recording_url_key = CASE WHEN $14::boolean THEN $15 ELSE recording_url_key END,
+         recording_enabled = coalesce($16, recording_enabled),
+         status = coalesce($17, status),
+         updated_at = now()
+       WHERE id = $1
+       RETURNING id, title, status, starts_at AS "startsAt"`,
+      [
+        id,
+        d.title !== undefined ? String(d.title).trim() : null,
+        d.description !== undefined, d.description?.trim() || null,
+        d.teacherId || null,
+        provider,
+        d.roomName !== undefined, d.roomName?.trim() || null,
+        d.meetingReference !== undefined, d.meetingReference?.trim() || null,
+        startsAtIso,
+        d.endsAt !== undefined, endsAtIso,
+        d.recordingUrlKey !== undefined, d.recordingUrlKey?.trim() || null,
+        d.recordingEnabled !== undefined ? Boolean(d.recordingEnabled) : null,
+        status,
+      ],
+    );
+    await this.audit(u, 'live_class.update', 'live_classes', id, row, existing);
+    return row;
+  }
+  @Delete('live-classes/:id')
+  async deleteLiveClass(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    const [row] = await this.db.query(`DELETE FROM live_classes WHERE id = $1 RETURNING id, title`, [id]);
+    if (!row) throw new NotFoundException('Live class not found');
+    await this.audit(u, 'live_class.delete', 'live_classes', id, undefined, row);
+    return { ok: true, id };
   }
 
   @Get('doubts') adminDoubts() {
