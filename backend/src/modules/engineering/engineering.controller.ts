@@ -501,6 +501,54 @@ export class EngineeringController {
     );
   }
 
+  /** Live published tests across all published test series (custom admin tests shown first). */
+  @Get('tests')
+  async listPublishedTests(
+    @Query('examId') examId?: string,
+    @Query('access') access?: string,
+    @Query('q') q?: string,
+    @Query('hideDemo') hideDemo?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const cap = Math.min(Math.max(Number(limit) || 200, 1), 500);
+    const accessFilter = access && access.toUpperCase() !== 'ALL' ? access.toUpperCase() : null;
+    const hideDemoBool = hideDemo === 'true' || hideDemo === '1';
+    const rows = await this.db.query(
+      `SELECT t.id, t.title, t.duration_min AS "durationMin",
+              t.marks_per_question AS "marksPerQuestion", t.negative_marks AS "negativeMarks",
+              UPPER(COALESCE(t.access_type, ts.access_type, 'FREE')) AS "accessType",
+              t.paper_stage AS "paperStage",
+              ts.id AS "seriesId", ts.title AS "seriesTitle",
+              e.id AS "examId", e.name AS "examName", e.short_name AS "examShort",
+              ec.name AS "categoryName",
+              b.code AS "branchCode", b.name AS "branchName",
+              (SELECT count(*)::int FROM questions q WHERE q.test_id = t.id) AS "questionCount",
+              (SELECT coalesce(sum(COALESCE(q.marks, t.marks_per_question)), 0)::numeric FROM questions q WHERE q.test_id = t.id) AS "totalMarks"
+       FROM tests t
+       JOIN test_series ts ON ts.id = t.series_id
+       LEFT JOIN exams e ON e.id = COALESCE(t.exam_id, ts.exam_id)
+       LEFT JOIN exam_categories ec ON ec.id = e.category_id
+       LEFT JOIN exam_branches b ON b.id = COALESCE(t.branch_id, ts.branch_id)
+       WHERE t.is_published = true AND t.deleted_at IS NULL
+         AND ts.is_published = true AND ts.deleted_at IS NULL
+         AND ($1::uuid IS NULL OR COALESCE(t.exam_id, ts.exam_id) = $1::uuid)
+         AND ($2::text IS NULL OR UPPER(COALESCE(t.access_type, ts.access_type, 'FREE')) = $2)
+         AND ($3::text IS NULL OR t.title ILIKE '%' || $3 || '%' OR ts.title ILIKE '%' || $3 || '%' OR COALESCE(e.name, '') ILIKE '%' || $3 || '%' OR COALESCE(b.code, '') ILIKE '%' || $3 || '%')
+         AND ($4::boolean = false OR ts.title NOT ILIKE '[DEMO]%')
+       ORDER BY (CASE WHEN ts.title ILIKE '[DEMO]%' THEN 1 ELSE 0 END) ASC, t.created_at DESC
+       LIMIT $5`,
+      [examId || null, accessFilter, q?.trim() || null, hideDemoBool, cap],
+    );
+    return rows.map((r: any) => ({
+      ...r,
+      durationMin: Number(r.durationMin || 0),
+      marksPerQuestion: Number(r.marksPerQuestion || 0),
+      negativeMarks: Number(r.negativeMarks || 0),
+      questionCount: Number(r.questionCount || 0),
+      totalMarks: Number(r.totalMarks || 0) || Number(r.questionCount || 0) * Number(r.marksPerQuestion || 0),
+    }));
+  }
+
   @Get('packages')
   async listPackages(@Query('examId') examId?: string, @Query('branchId') branchId?: string) {
     const pkgs = await this.db.query(

@@ -102,6 +102,11 @@ export default function ExamPage() {
 
   useEffect(() => {
     if (!testId) return;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(testId)) {
+      setError(`This test link ("${testId}") is outdated or invalid. Please open a live test from Test Series.`);
+      setPhase('error');
+      return;
+    }
     (async () => {
       try {
         const res = await api<Instructions>(`/tests/${testId}/instructions`, {
@@ -276,9 +281,14 @@ export default function ExamPage() {
           <AlertTriangle className="mx-auto h-10 w-10 text-danger" />
           <h1 className="mt-3 text-lg font-bold">Could not open test</h1>
           <p className="mt-1 text-sm text-ink-muted">{error}</p>
-          <Link href="/engineering" className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">
-            <ArrowLeft className="h-4 w-4" /> Back to Engineering Hub
-          </Link>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <Link href="/test-series" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">
+              Browse Test Series
+            </Link>
+            <Link href="/engineering" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-ink dark:border-slate-700 dark:text-white">
+              <ArrowLeft className="h-4 w-4" /> Engineering Hub
+            </Link>
+          </div>
         </div>
       </div>
     );
