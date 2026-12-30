@@ -1,274 +1,347 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
-  BookOpen,
   Bell,
-  Copy,
-  Check,
+  BookOpen,
+  Calendar,
+  ExternalLink,
   HelpCircle,
   MessageCircleQuestion,
+  PlayCircle,
+  Radio,
+  Share2,
   ShoppingBag,
-  Send,
-  FileText,
+  User,
 } from 'lucide-react';
-import Sidebar from '@/components/Sidebar';
-import Navbar from '@/components/Navbar';
-import LiveClassCard from '@/components/LiveClassCard';
+import AppShell from '@/components/AppShell';
+import { api, authed, formatDateTimeUserTZ, formatINR, getAccessToken } from '@/services/api';
+
+interface LiveClassRow {
+  id: string;
+  title: string;
+  startsAt?: string;
+  endsAt?: string | null;
+  teacherName?: string | null;
+  courseId?: string | null;
+  courseTitle?: string | null;
+  status?: string | null;
+}
 
 export default function StudentSectionPage() {
   const params = useParams<{ section: string }>();
   const section = params?.section || 'live-classes';
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [userName, setUserName] = useState('Demo Student');
-  const [userRole, setUserRole] = useState('student');
-  const [copied, setCopied] = useState(false);
-  const [doubtText, setDoubtText] = useState('');
-  const [doubtSent, setDoubtSent] = useState(false);
+
+  const [loading, setLoading] = useState(true);
+  const [liveClasses, setLiveClasses] = useState<LiveClassRow[]>([]);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [payments, setPayments] = useState<any[]>([]);
+  const [books, setBooks] = useState<any[]>([]);
 
   useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem('user');
-      if (raw) {
-        const u = JSON.parse(raw);
-        if (u.fullName) setUserName(u.fullName);
-        if (u.role) setUserRole(u.role);
+    let active = true;
+    setLoading(true);
+
+    async function load() {
+      try {
+        if (section === 'live-classes') {
+          const [pubRes, myRes] = await Promise.all([
+            api<{ liveClasses?: LiveClassRow[] }>('/public/overview').catch(() => ({ liveClasses: [] })),
+            getAccessToken()
+              ? authed<LiveClassRow[]>('/live/upcoming').catch(() => [])
+              : Promise.resolve([]),
+          ]);
+          if (!active) return;
+          const map = new Map<string, LiveClassRow>();
+          for (const row of [...(myRes || []), ...(pubRes?.liveClasses || [])]) {
+            if (row?.id && !map.has(row.id)) map.set(row.id, row);
+          }
+          setLiveClasses(Array.from(map.values()));
+        } else if (section === 'notifications' && getAccessToken()) {
+          const rows = await authed<any[]>('/notifications').catch(() => []);
+          if (active) setNotifications(Array.isArray(rows) ? rows : []);
+        } else if (section === 'my-orders' && getAccessToken()) {
+          const rows = await authed<any[]>('/me/payments').catch(() => []);
+          if (active) setPayments(Array.isArray(rows) ? rows : []);
+        } else if (section === 'e-books' || section === 'online-books') {
+          const pubRes = await api<{ books?: any[] }>('/public/overview').catch(() => ({ books: [] }));
+          if (active) setBooks(pubRes?.books || []);
+        }
+      } finally {
+        if (active) setLoading(false);
       }
-    } catch {
-      // ignore
     }
-  }, []);
 
-  function handleLogout() {
-    sessionStorage.removeItem('access');
-    sessionStorage.removeItem('user');
-    window.location.href = '/login';
-  }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [section]);
 
-  function copyReferral() {
-    navigator.clipboard?.writeText('EDUVANTAGE-2026');
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
-  function submitDoubt(e: React.FormEvent) {
-    e.preventDefault();
-    if (!doubtText.trim()) return;
-    setDoubtSent(true);
-    setDoubtText('');
-    setTimeout(() => setDoubtSent(false), 3000);
-  }
+  const nowMs = Date.now();
 
   return (
-    <div className="min-h-screen bg-surface text-ink dark:bg-slate-950 dark:text-slate-100">
-      <Sidebar
-        activePath={`/dashboard/student/${section}`}
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-        onLogout={handleLogout}
-      />
-
-      <div className="lg:pl-64">
-        <Navbar
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          userName={userName}
-          userRole={userRole}
-          onLogout={handleLogout}
-        />
-
-        <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
-          {section === 'live-classes' && (
-            <>
+    <AppShell>
+      <div className="space-y-6">
+        {section === 'live-classes' && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 className="text-2xl font-bold text-ink dark:text-white">Live Classes</h1>
-                <p className="mt-1 text-sm text-ink-muted">Join ongoing sessions or set reminders for upcoming classes.</p>
-              </div>
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-                <LiveClassCard
-                  title="Next.js App Router & Server Actions Deep Dive"
-                  teacherName="Rahul Verma"
-                  batchName="Full Stack Batch"
-                  timeLabel="Live Now • Started 15m ago"
-                  isLive
-                />
-                <LiveClassCard
-                  title="Exploratory Data Analysis with Pandas"
-                  teacherName="Dr. Priya Nair"
-                  batchName="Data Science"
-                  timeLabel="Today, 6:00 PM"
-                />
-                <LiveClassCard
-                  title="Number System & Remainder Theorem"
-                  teacherName="Amitabh Sir"
-                  batchName="Foundation Batch"
-                  timeLabel="Tomorrow, 10:00 AM"
-                />
-              </div>
-            </>
-          )}
-
-          {section === 'doubts' && (
-            <>
-              <div>
-                <h1 className="text-2xl font-bold text-ink dark:text-white">Ask a Doubt</h1>
-                <p className="mt-1 text-sm text-ink-muted">Post your subject or lecture doubts and get answers from faculty.</p>
-              </div>
-              <form onSubmit={submitDoubt} className="space-y-4 rounded-2xl border border-slate-100 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center gap-2 text-sm font-semibold text-ink dark:text-white">
-                  <MessageCircleQuestion className="h-5 w-5 text-primary" />
-                  Submit Your Question
-                </div>
-                <textarea
-                  rows={4}
-                  value={doubtText}
-                  onChange={(e) => setDoubtText(e.target.value)}
-                  placeholder="Describe your doubt clearly (include course/lecture name)..."
-                  className="w-full rounded-xl border border-slate-200 bg-surface p-3 text-sm outline-none focus:border-primary focus:bg-white dark:border-slate-700 dark:bg-slate-800"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark"
-                >
-                  <Send className="h-4 w-4" />
-                  Submit Doubt
-                </button>
-                {doubtSent && (
-                  <p className="text-xs font-semibold text-emerald-600">Doubt submitted! Faculty will respond shortly.</p>
-                )}
-              </form>
-            </>
-          )}
-
-          {(section === 'e-books' || section === 'online-books') && (
-            <>
-              <div>
-                <h1 className="text-2xl font-bold text-ink dark:text-white">
-                  {section === 'e-books' ? 'E-Books Library' : 'Online Books & Study Material'}
+                <h1 className="flex items-center gap-2 text-2xl font-extrabold text-ink dark:text-white">
+                  <Radio className="h-6 w-6 text-red-600" /> Live Classes
                 </h1>
-                <p className="mt-1 text-sm text-ink-muted">Downloadable chapter-wise PDFs and reference guides.</p>
+                <p className="mt-1 text-sm text-ink-muted dark:text-slate-400">
+                  Ongoing &amp; upcoming live sessions scheduled on PrepArena.
+                </p>
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {[
-                  { title: 'TypeScript & Next.js Handbook', pages: '142 Pages', subject: 'Web Development' },
-                  { title: 'Python Data Science Cheat Sheets', pages: '88 Pages', subject: 'Data Science' },
-                  { title: 'Quantitative Aptitude Formula Book', pages: '110 Pages', subject: 'Competitive Exams' },
-                ].map((book) => (
-                  <div key={book.title} className="flex flex-col justify-between rounded-2xl border border-slate-100 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
-                    <div className="space-y-2">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-light text-primary">
-                        <BookOpen className="h-5 w-5" />
-                      </div>
-                      <span className="inline-block text-[11px] font-semibold uppercase text-primary">{book.subject}</span>
-                      <h3 className="text-base font-bold text-ink dark:text-white">{book.title}</h3>
-                      <p className="text-xs text-ink-muted">{book.pages} • PDF</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-2 text-xs font-semibold text-white transition hover:bg-primary-dark"
-                    >
-                      <FileText className="h-4 w-4" /> Read Now
-                    </button>
-                  </div>
+              <Link
+                href="/courses"
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-ink hover:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              >
+                Explore Courses →
+              </Link>
+            </div>
+
+            {loading ? (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-44 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
                 ))}
               </div>
-            </>
-          )}
-
-          {section === 'my-orders' && (
-            <>
-              <div>
-                <h1 className="text-2xl font-bold text-ink dark:text-white">My Orders</h1>
-                <p className="mt-1 text-sm text-ink-muted">Your course purchases and enrollment history.</p>
-              </div>
-              <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-light text-primary">
-                      <ShoppingBag className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-ink dark:text-white">Free Foundation & Aptitude Course</p>
-                      <p className="text-xs text-ink-muted">Order #ORD-2026-001 • Enrolled</p>
-                    </div>
-                  </div>
-                  <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Free</span>
+            ) : liveClasses.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-card dark:border-slate-800 dark:bg-slate-900">
+                <Radio className="mx-auto h-10 w-10 text-slate-300" />
+                <p className="mt-3 text-base font-bold">No live classes scheduled right now</p>
+                <p className="mt-1 text-xs text-ink-muted">
+                  Recorded courses, PDF notes, and mock tests are available anytime.
+                </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  <Link href="/courses" className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white">
+                    Browse Courses
+                  </Link>
+                  <Link href="/test-series" className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold">
+                    Attempt Mock Tests
+                  </Link>
                 </div>
               </div>
-            </>
-          )}
+            ) : (
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                {liveClasses.map((lc) => {
+                  const startMs = lc.startsAt ? new Date(lc.startsAt).getTime() : 0;
+                  const endMs = lc.endsAt ? new Date(lc.endsAt).getTime() : startMs + 3600_000;
+                  const isLive = lc.status === 'live' || (startMs > 0 && nowMs >= startMs && nowMs <= endMs);
+                  const isCompleted = lc.status === 'completed' || (endMs > 0 && nowMs > endMs);
 
-          {section === 'notifications' && (
-            <>
-              <div>
-                <h1 className="text-2xl font-bold text-ink dark:text-white">Notifications</h1>
-                <p className="mt-1 text-sm text-ink-muted">Stay updated with class schedules and announcements.</p>
+                  return (
+                    <div
+                      key={lc.id}
+                      className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-card transition hover:border-primary/40 dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-primary dark:bg-primary/20 dark:text-indigo-200">
+                            {lc.courseTitle || 'PrepArena Live'}
+                          </span>
+                          <span
+                            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                              isLive
+                                ? 'bg-red-600 text-white'
+                                : isCompleted
+                                ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                                : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                            }`}
+                          >
+                            {isLive ? 'LIVE NOW' : isCompleted ? 'Completed' : 'Upcoming'}
+                          </span>
+                        </div>
+                        <h3 className="text-base font-bold leading-snug text-ink dark:text-white">{lc.title}</h3>
+                        <div className="space-y-1 text-xs text-ink-muted dark:text-slate-400">
+                          <p className="flex items-center gap-1.5">
+                            <User className="h-3.5 w-3.5" /> {lc.teacherName || 'PrepArena Faculty'}
+                          </p>
+                          <p className="flex items-center gap-1.5">
+                            <Calendar className="h-3.5 w-3.5" /> {lc.startsAt ? formatDateTimeUserTZ(lc.startsAt) : 'Schedule TBA'}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-5">
+                        {isLive ? (
+                          <Link
+                            href={`/live/${lc.id}`}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
+                          >
+                            <Radio className="h-4 w-4" /> Join Live Class
+                          </Link>
+                        ) : lc.courseId ? (
+                          <Link
+                            href={`/courses/${lc.courseId}`}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-xs font-bold text-white hover:bg-primary-dark"
+                          >
+                            <PlayCircle className="h-4 w-4" /> View Course &amp; Details
+                          </Link>
+                        ) : (
+                          <Link
+                            href={`/live/${lc.id}`}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-primary/40 py-2.5 text-xs font-bold text-primary hover:bg-primary/5"
+                          >
+                            <ExternalLink className="h-4 w-4" /> Open Class Room
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-              <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
-                {[
-                  { title: 'Live Class Starting Soon', desc: 'Next.js App Router Deep Dive is live now.', time: '15m ago' },
-                  { title: 'New Test Published', desc: 'JavaScript & TypeScript Basics Test is open for attempts.', time: '2h ago' },
-                ].map((n) => (
-                  <div key={n.title} className="flex items-start gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0 dark:border-slate-800">
+            )}
+          </>
+        )}
+
+        {section === 'notifications' && (
+          <>
+            <div>
+              <h1 className="flex items-center gap-2 text-2xl font-extrabold text-ink dark:text-white">
+                <Bell className="h-6 w-6 text-primary" /> Notifications
+              </h1>
+              <p className="mt-1 text-sm text-ink-muted">Live updates, test releases, and announcements.</p>
+            </div>
+            <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
+              {loading ? (
+                <p className="text-xs text-ink-muted">Loading notifications...</p>
+              ) : notifications.length === 0 ? (
+                <p className="py-6 text-center text-xs text-ink-muted">No notifications yet.</p>
+              ) : (
+                notifications.map((n, i) => (
+                  <div key={n.id || i} className="flex items-start gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0 dark:border-slate-800">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
                       <Bell className="h-4 w-4" />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-ink dark:text-white">{n.title}</p>
-                      <p className="text-xs text-ink-muted">{n.desc}</p>
-                      <p className="mt-1 text-[11px] font-medium text-primary">{n.time}</p>
+                      <p className="text-sm font-semibold">{n.title}</p>
+                      {n.body && <p className="text-xs text-ink-muted">{n.body}</p>}
+                      {n.createdAt && <p className="mt-1 text-[11px] font-medium text-primary">{formatDateTimeUserTZ(n.createdAt)}</p>}
                     </div>
                   </div>
-                ))}
-              </div>
-            </>
-          )}
-
-          {section === 'faqs' && (
-            <>
-              <div>
-                <h1 className="text-2xl font-bold text-ink dark:text-white">Frequently Asked Questions</h1>
-                <p className="mt-1 text-sm text-ink-muted">Quick answers to common student questions.</p>
-              </div>
-              <div className="space-y-3">
-                {[
-                  { q: 'How do I watch recorded lectures?', a: 'Go to Home -> My Courses and click Resume Lecture on any enrolled course.' },
-                  { q: 'Can I attempt a test series multiple times?', a: 'Practice tests allow multiple attempts; mock tests record your best score.' },
-                ].map((f) => (
-                  <div key={f.q} className="rounded-2xl border border-slate-100 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
-                    <p className="flex items-center gap-2 text-sm font-bold text-ink dark:text-white">
-                      <HelpCircle className="h-4 w-4 text-primary" /> {f.q}
-                    </p>
-                    <p className="mt-1.5 text-xs text-ink-muted">{f.a}</p>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-
-          {section === 'refer' && (
-            <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900">
-              <h1 className="text-2xl font-bold text-ink dark:text-white">Refer & Share</h1>
-              <p className="mt-1 text-sm text-ink-muted">Invite friends to EduVantage and earn ₹500 course credits on their first enrollment.</p>
-              <div className="mt-5 flex max-w-md items-center gap-2">
-                <input
-                  readOnly
-                  value="EDUVANTAGE-2026"
-                  className="flex-1 rounded-xl border border-slate-200 bg-surface px-4 py-2.5 text-sm font-bold text-ink dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
-                <button
-                  type="button"
-                  onClick={copyReferral}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark"
-                >
-                  {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  {copied ? 'Copied' : 'Copy'}
-                </button>
-              </div>
+                ))
+              )}
             </div>
-          )}
-        </main>
+          </>
+        )}
+
+        {section === 'my-orders' && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="flex items-center gap-2 text-2xl font-extrabold text-ink dark:text-white">
+                  <ShoppingBag className="h-6 w-6 text-primary" /> My Orders &amp; Purchases
+                </h1>
+                <p className="mt-1 text-sm text-ink-muted">Course, test series, and Pass purchase history.</p>
+              </div>
+              <Link href="/engineering/my-learning" className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white">
+                View Active Validity →
+              </Link>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
+              {loading ? (
+                <p className="text-xs text-ink-muted">Loading payments...</p>
+              ) : payments.length === 0 ? (
+                <p className="py-6 text-center text-xs text-ink-muted">No completed payments yet.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {payments.map((p, i) => (
+                    <div key={p.id || i} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
+                      <div>
+                        <p className="font-bold">{p.courseTitle || p.description || 'PrepArena Purchase'}</p>
+                        <p className="text-ink-muted">{p.createdAt ? formatDateTimeUserTZ(p.createdAt) : '—'}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-extrabold">{formatINR(p.amountPaise || 0)}</span>
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                          {p.status || 'paid'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {(section === 'e-books' || section === 'online-books') && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="flex items-center gap-2 text-2xl font-extrabold text-ink dark:text-white">
+                  <BookOpen className="h-6 w-6 text-primary" /> Digital Books Library
+                </h1>
+                <p className="mt-1 text-sm text-ink-muted">Published PrepArena handbooks &amp; PDFs.</p>
+              </div>
+              <Link href="/books" className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white">
+                Open Full Library →
+              </Link>
+            </div>
+            {books.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-ink-muted dark:border-slate-800 dark:bg-slate-900">
+                {loading ? 'Loading books...' : 'No published books found.'}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {books.map((b) => (
+                  <Link
+                    key={b.id}
+                    href="/books"
+                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card hover:border-primary/40 dark:border-slate-800 dark:bg-slate-900"
+                  >
+                    <p className="text-sm font-bold">{b.title}</p>
+                    <p className="mt-1 text-xs text-ink-muted">{b.author || 'PrepArena'} · {b.pages || 0} pages</p>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {section === 'doubts' && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-card dark:border-slate-800 dark:bg-slate-900">
+            <MessageCircleQuestion className="mx-auto h-10 w-10 text-primary" />
+            <h1 className="mt-3 text-xl font-extrabold">Ask &amp; Track Doubts</h1>
+            <p className="mt-1 text-xs text-ink-muted">Submit questions with subject &amp; images in the live PrepArena Doubt Portal.</p>
+            <Link href="/doubts" className="mt-4 inline-flex rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white">
+              Open Doubt Support →
+            </Link>
+          </div>
+        )}
+
+        {section === 'refer' && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-card dark:border-slate-800 dark:bg-slate-900">
+            <Share2 className="mx-auto h-10 w-10 text-primary" />
+            <h1 className="mt-3 text-xl font-extrabold">Refer &amp; Earn</h1>
+            <p className="mt-1 text-xs text-ink-muted">Invite friends to PrepArena using your personal referral code.</p>
+            <Link href="/refer" className="mt-4 inline-flex rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white">
+              View My Referral Code →
+            </Link>
+          </div>
+        )}
+
+        {section === 'faqs' && (
+          <>
+            <h1 className="text-2xl font-extrabold">Frequently Asked Questions</h1>
+            <div className="space-y-3">
+              {[
+                { q: 'How does content purchase validity work?', a: 'Purchases grant exact 365 × 24 hours rolling UTC validity starting from successful payment confirmation.' },
+                { q: 'Do I keep my progress after expiry?', a: 'Yes. Watch history, scores, and test attempts are preserved even after access expires.' },
+              ].map((f) => (
+                <div key={f.q} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
+                  <p className="flex items-center gap-2 text-sm font-bold"><HelpCircle className="h-4 w-4 text-primary" /> {f.q}</p>
+                  <p className="mt-1.5 text-xs text-ink-muted">{f.a}</p>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
-    </div>
+    </AppShell>
   );
 }

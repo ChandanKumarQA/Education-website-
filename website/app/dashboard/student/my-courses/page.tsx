@@ -3,8 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { PlayCircle, Megaphone, ArrowRight, Sparkles } from 'lucide-react';
-import Sidebar from '@/components/Sidebar';
-import Navbar from '@/components/Navbar';
+import AppShell from '@/components/AppShell';
 import BannerCarousel from '@/components/BannerCarousel';
 import DashboardStats from '@/components/DashboardStats';
 import CourseCard from '@/components/CourseCard';
@@ -49,25 +48,8 @@ export default function StudentDashboardPage() {
   );
 
   return (
-    <div className="min-h-screen bg-surface text-ink dark:bg-slate-950 dark:text-slate-100">
-      <Sidebar
-        activePath="/dashboard/student/my-courses"
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-        onLogout={handleLogout}
-      />
-
-      <div className="lg:pl-64">
-        <Navbar
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          userName={userName}
-          userRole={userRole}
-          onLogout={handleLogout}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-        />
-
-        <main className="mx-auto max-w-7xl space-y-8 p-4 sm:p-6 lg:p-8">
+    <AppShell>
+      <div className="space-y-8">
           {/* 1. Welcome Message */}
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
@@ -260,8 +242,7 @@ export default function StudentDashboardPage() {
               </div>
             </section>
           </div>
-        </main>
       </div>
-    </div>
+    </AppShell>
   );
 }
