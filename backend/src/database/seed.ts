@@ -4,6 +4,7 @@ loadEnv();
 import { Pool } from 'pg';
 import * as bcrypt from 'bcrypt';
 import { buildPoolConfig } from './pool-config';
+import { seedEngineeringPlatform } from './engineering-seed';
 
 const pool = new Pool(buildPoolConfig(5));
 
@@ -398,8 +399,10 @@ async function seed() {
       );
     }
 
+    await seedEngineeringPlatform(client, { adminId, teacherId, studentId });
+
     await client.query('COMMIT');
-    console.log('PrepArena seed completed successfully!');
+    console.log('PrepArena + Engineering seed completed successfully!');
     console.log('Admin:   admin@preparena.in / Admin@123  (also admin@lms.test / Admin@123)');
     console.log('Teacher: teacher@preparena.in / Teacher@123');
     console.log('Student: student@preparena.in / Student@123');

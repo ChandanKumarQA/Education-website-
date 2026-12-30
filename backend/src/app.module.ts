@@ -12,6 +12,7 @@ import { PassModule } from './modules/pass/pass.module';
 import { CatalogueModule } from './modules/catalogue/catalogue.module';
 import { EngagementModule } from './modules/engagement/engagement.module';
 import { CmsModule } from './modules/cms/cms.module';
+import { EngineeringModule } from './modules/engineering/engineering.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { CmsModule } from './modules/cms/cms.module';
     CatalogueModule,
     EngagementModule,
     CmsModule,
+    EngineeringModule,
     TestsModule,
     AdminModule,
     PlatformModule,

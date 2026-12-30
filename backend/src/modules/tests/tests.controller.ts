@@ -26,11 +26,13 @@ import {
 import { DbService } from '../../database/db.service';
 import { AuthGuard, AuthUser, CurrentUser, OptionalAuthGuard, Roles } from '../../common/auth';
 import { EntitlementService } from '../../common/entitlement.service';
-import { computeRankAndPercentile, grade, seededShuffle } from './grading';
+import { computeRankAndPercentile, gradeAdvanced, QuestionType, seededShuffle } from './grading';
 
 class AnswerDto {
   @IsUUID() questionId: string;
   @IsOptional() @IsUUID() optionId?: string;
+  @IsOptional() @IsArray() @IsUUID('4', { each: true }) selectedOptionIds?: string[];
+  @IsOptional() @IsString() numericalValue?: string;
   @IsOptional() @IsBoolean() markedForReview?: boolean;
   @IsOptional() @IsInt() @Min(0) timeMs?: number;
   @IsOptional() @IsInt() @Min(0) clientSeq?: number;
@@ -67,6 +69,14 @@ export class TestsController {
         [u.id, t.course_id],
       );
       if (enrolled.length) return true;
+      const pkgCourse = await this.db.query(
+        `SELECT 1 FROM package_enrollments pe
+         JOIN course_package_items pi ON pi.package_id = pe.package_id
+         WHERE pe.user_id = $1 AND pe.status = 'active' AND pe.expires_at > now()
+           AND pi.item_type = 'course' AND pi.item_id = $2`,
+        [u.id, t.course_id],
+      );
+      if (pkgCourse.length) return true;
     }
     if (t.series_id) {
       const tsEnrolled = await this.db.query(
@@ -76,6 +86,14 @@ export class TestsController {
         [u.id, t.series_id],
       );
       if (tsEnrolled.length) return true;
+      const pkgTs = await this.db.query(
+        `SELECT 1 FROM package_enrollments pe
+         JOIN course_package_items pi ON pi.package_id = pe.package_id
+         WHERE pe.user_id = $1 AND pe.status = 'active' AND pe.expires_at > now()
+           AND pi.item_type = 'test_series' AND pi.item_id = $2`,
+        [u.id, t.series_id],
+      );
+      if (pkgTs.length) return true;
     }
     return false;
   }
@@ -87,22 +105,31 @@ export class TestsController {
     const [t] = await this.db.query(
       `SELECT t.id, t.title, t.duration_min AS "durationMin", t.marks_per_question AS "marksPerQuestion",
               t.negative_marks AS "negativeMarks", t.max_attempts AS "maxAttempts",
-              t.is_pausable AS "isPausable", t.languages, t.instructions,
+              t.is_pausable AS "isPausable", t.languages, t.instructions, t.paper_stage AS "paperStage",
+              t.section_wise_timing AS "sectionWiseTiming",
               t.starts_at AS "startsAt", t.ends_at AS "endsAt", t.late_cutoff_at AS "lateCutoffAt",
               t.access_type AS "accessType", t.exam_id AS "examId", t.series_id AS "seriesId",
               s.category, s.title AS "seriesTitle", s.course_id AS "courseId",
-              (SELECT count(*)::int FROM questions q WHERE q.test_id = t.id) AS "questionCount"
+              (SELECT count(*)::int FROM questions q WHERE q.test_id = t.id) AS "questionCount",
+              (SELECT coalesce(sum(COALESCE(q.marks, t.marks_per_question)), 0)::numeric FROM questions q WHERE q.test_id = t.id) AS "totalMarks",
+              (SELECT coalesce(json_agg(DISTINCT q.question_type), '[]'::json) FROM questions q WHERE q.test_id = t.id) AS "questionTypes"
        FROM tests t JOIN test_series s ON s.id = t.series_id
        WHERE t.id = $1 AND t.is_published`,
       [id],
     );
     if (!t) throw new NotFoundException('Test not found');
+    const sections = await this.db.query(
+      `SELECT id, name, duration_sec AS "durationSec", cutoff_marks AS "cutoffMarks", sort_order AS "sortOrder"
+       FROM test_sections WHERE test_id = $1 ORDER BY sort_order ASC`,
+      [id],
+    );
     const canStart = u
       ? await this.hasTestAccess(u, { ...t, access_type: t.accessType, exam_id: t.examId, course_id: t.courseId, series_id: t.seriesId })
       : t.accessType === 'free' || t.category === 'free' || t.category === 'practice';
     return {
       ...t,
-      totalMarks: Number(t.questionCount) * Number(t.marksPerQuestion),
+      totalMarks: Number(t.totalMarks || Number(t.questionCount) * Number(t.marksPerQuestion)),
+      sections,
       canStart,
     };
   }
@@ -115,8 +142,10 @@ export class TestsController {
               a.status, a.attempt_no AS "attemptNo", a.score, a.correct_count AS "correctCount",
               a.wrong_count AS "wrongCount", a.unattempted_count AS "unattemptedCount",
               a.accuracy, a.time_spent_sec AS "timeSpentSec", a.rank, a.percentile,
+              a.subject_breakdown AS "subjectBreakdown",
               a.started_at AS "startedAt", a.submitted_at AS "submittedAt",
               a.deadline, (SELECT count(*)::int FROM questions q WHERE q.test_id = t.id) AS "totalQuestions",
+              (SELECT coalesce(sum(COALESCE(q.marks, t.marks_per_question)), 0)::numeric FROM questions q WHERE q.test_id = t.id) AS "totalMarks",
               t.marks_per_question AS "marksPerQuestion"
        FROM test_attempts a
        JOIN tests t ON t.id = a.test_id
@@ -128,7 +157,7 @@ export class TestsController {
     );
   }
 
-  /** Starts (or resumes) an attempt. Correct answers are never sent (ENG-004). */
+  /** Starts (or resumes) an attempt. Correct answers & NAT values are NEVER sent before submit. */
   @Post(':id/start')
   @UseGuards(AuthGuard)
   @Roles('student', 'admin')
@@ -141,7 +170,6 @@ export class TestsController {
     );
     if (!t) throw new NotFoundException('Test not found');
 
-    // Live test schedule checks (LQ-002 / LQ-003)
     const now = Date.now();
     if (t.starts_at && new Date(t.starts_at).getTime() > now) {
       throw new ForbiddenException('This live test has not started yet');
@@ -162,7 +190,7 @@ export class TestsController {
 
     if (!a) {
       if (!(await this.hasTestAccess(u, t))) {
-        throw new ForbiddenException('Active Pass or test series purchase required');
+        throw new ForbiddenException('Active Pass, course package, or test series purchase required');
       }
       const [cnt] = await this.db.query<{ n: number }>(
         `SELECT count(*)::int AS n FROM test_attempts WHERE test_id = $1 AND user_id = $2`,
@@ -174,7 +202,10 @@ export class TestsController {
       }
 
       let qids: string[] = (
-        await this.db.query<{ id: string }>('SELECT id FROM questions WHERE test_id = $1 ORDER BY created_at', [id])
+        await this.db.query<{ id: string }>(
+          'SELECT id FROM questions WHERE test_id = $1 ORDER BY sort_order ASC, created_at ASC',
+          [id],
+        )
       ).map((r) => r.id);
       if (!qids.length) throw new BadRequestException('Test has no questions yet');
 
@@ -194,23 +225,39 @@ export class TestsController {
     }
 
     const qs = await this.db.query(
-      `SELECT q.id, q.body,
-              (SELECT json_agg(json_build_object('id', o.id, 'body', o.body) ORDER BY o.id)
+      `SELECT q.id, q.body, COALESCE(q.question_type, 'single_mcq') AS "questionType",
+              q.section_id AS "sectionId", sec.name AS "sectionName",
+              q.exam_subject_id AS "subjectId", es.name AS "subjectName",
+              COALESCE(q.marks, $2::numeric) AS marks,
+              COALESCE(q.negative_marks, $3::numeric) AS "negativeMarks",
+              (SELECT coalesce(json_agg(json_build_object('id', o.id, 'body', o.body) ORDER BY o.id), '[]'::json)
                FROM question_options o WHERE o.question_id = q.id) AS options
-       FROM questions q WHERE q.id = ANY($1::uuid[])`,
-      [a.question_ids],
+       FROM questions q
+       LEFT JOIN test_sections sec ON sec.id = q.section_id
+       LEFT JOIN exam_subjects es ON es.id = q.exam_subject_id
+       WHERE q.id = ANY($1::uuid[])`,
+      [a.question_ids, Number(t.marks_per_question), Number(t.negative_marks)],
     );
 
     const order = new Map<string, number>(a.question_ids.map((q: string, i: number) => [q, i]));
     qs.sort((x, y) => order.get(x.id)! - order.get(y.id)!);
     if (t.shuffle_options) {
       qs.forEach((q, idx) => {
-        q.options = seededShuffle(q.options || [], Number(a.seed || 1) + idx + 1);
+        if (q.questionType !== 'numerical') {
+          q.options = seededShuffle(q.options || [], Number(a.seed || 1) + idx + 1);
+        }
       });
     }
 
+    const sections = await this.db.query(
+      `SELECT id, name, duration_sec AS "durationSec", sort_order AS "sortOrder"
+       FROM test_sections WHERE test_id = $1 ORDER BY sort_order ASC`,
+      [id],
+    );
+
     const saved = await this.db.query(
       `SELECT question_id AS "questionId", option_id AS "optionId",
+              selected_option_ids AS "selectedOptionIds", numerical_value AS "numericalValue",
               marked_for_review AS "markedForReview", client_seq AS "clientSeq", time_ms AS "timeMs"
        FROM student_answers WHERE attempt_id = $1`,
       [a.id],
@@ -222,6 +269,8 @@ export class TestsController {
       marksPerQuestion: Number(t.marks_per_question),
       negativeMarks: Number(t.negative_marks),
       durationMin: Number(t.duration_min),
+      sectionWiseTiming: Boolean(t.section_wise_timing),
+      sections,
       deadline: a.deadline,
       serverNow: new Date().toISOString(),
       questions: qs,
@@ -229,10 +278,7 @@ export class TestsController {
     };
   }
 
-  /**
-   * Idempotent answer auto-save (ENG-003, ENG-005).
-   * Older clientSeq updates are safely ignored. Server returns remaining time sync.
-   */
+  /** Idempotent auto-save supporting MCQ, MSQ (selectedOptionIds), and NAT (numericalValue). */
   @Put('attempts/:id/answer')
   @UseGuards(AuthGuard)
   async saveAnswer(
@@ -249,21 +295,33 @@ export class TestsController {
       throw new BadRequestException('Attempt is already submitted');
     }
 
-    // 10s network grace window using server receipt time (ENG-005)
     const late = new Date(a.deadline).getTime() + 10_000 < Date.now();
     const seq = Number(d.clientSeq ?? 0);
 
     await this.db.query(
-      `INSERT INTO student_answers (attempt_id, question_id, option_id, marked_for_review, client_seq, time_ms, is_late, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+      `INSERT INTO student_answers
+       (attempt_id, question_id, option_id, selected_option_ids, numerical_value, marked_for_review, client_seq, time_ms, is_late, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
        ON CONFLICT (attempt_id, question_id) DO UPDATE
          SET option_id = CASE WHEN EXCLUDED.client_seq >= student_answers.client_seq THEN EXCLUDED.option_id ELSE student_answers.option_id END,
+             selected_option_ids = CASE WHEN EXCLUDED.client_seq >= student_answers.client_seq THEN EXCLUDED.selected_option_ids ELSE student_answers.selected_option_ids END,
+             numerical_value = CASE WHEN EXCLUDED.client_seq >= student_answers.client_seq THEN EXCLUDED.numerical_value ELSE student_answers.numerical_value END,
              marked_for_review = CASE WHEN EXCLUDED.client_seq >= student_answers.client_seq THEN EXCLUDED.marked_for_review ELSE student_answers.marked_for_review END,
              time_ms = GREATEST(student_answers.time_ms, EXCLUDED.time_ms),
              client_seq = GREATEST(student_answers.client_seq, EXCLUDED.client_seq),
              is_late = student_answers.is_late OR EXCLUDED.is_late,
              updated_at = now()`,
-      [id, d.questionId, d.optionId ?? null, !!d.markedForReview, seq, Number(d.timeMs ?? 0), late],
+      [
+        id,
+        d.questionId,
+        d.optionId ?? null,
+        d.selectedOptionIds && d.selectedOptionIds.length ? d.selectedOptionIds : null,
+        d.numericalValue !== undefined ? d.numericalValue : null,
+        !!d.markedForReview,
+        seq,
+        Number(d.timeMs ?? 0),
+        late,
+      ],
     );
 
     return { ok: true, acceptedOnTime: !late, serverNow: new Date().toISOString(), deadline: a.deadline };
@@ -278,7 +336,7 @@ export class TestsController {
   ) {
     return this.db.tx(async (c) => {
       const { rows: [a] } = await c.query(
-        `SELECT a.*, t.marks_per_question, t.negative_marks, t.floor_score_zero
+        `SELECT a.*, t.marks_per_question, t.negative_marks, t.floor_score_zero, t.evaluate_marked_answered
          FROM test_attempts a JOIN tests t ON t.id = a.test_id
          WHERE a.id = $1 AND a.user_id = $2 FOR UPDATE OF a`,
         [id, u.id],
@@ -292,57 +350,172 @@ export class TestsController {
           wrong: Number(a.wrong_count ?? 0),
           unattempted: Number(a.unattempted_count ?? 0),
           accuracy: Number(a.accuracy ?? 0),
+          timeSpentSec: a.time_spent_sec ?? 0,
           rank: a.rank,
           percentile: a.percentile != null ? Number(a.percentile) : null,
+          subjectBreakdown: a.subject_breakdown || [],
           autoSubmitted: a.status === 'auto_submitted',
         };
       }
 
-      // 10s network grace window (ENG-005)
       const late = new Date(a.deadline).getTime() + 10_000 < Date.now();
       const timeSpentSec = Math.max(1, Math.round((Date.now() - new Date(a.started_at).getTime()) / 1000));
 
-      // Merge persisted auto-saves with submitted batch (incoming takes precedence if seq >= saved)
       const savedRows = (
-        await c.query(`SELECT question_id, option_id, marked_for_review, is_late FROM student_answers WHERE attempt_id = $1`, [id])
+        await c.query(
+          `SELECT question_id, option_id, selected_option_ids, numerical_value, marked_for_review, is_late
+           FROM student_answers WHERE attempt_id = $1`,
+          [id],
+        )
       ).rows;
-      const chosen = new Map<string, { optionId?: string | null; markedForReview?: boolean; isLate?: boolean }>();
+      const chosen = new Map<
+        string,
+        { optionId?: string | null; selectedOptionIds?: string[] | null; numericalValue?: string | null; markedForReview?: boolean; isLate?: boolean }
+      >();
       for (const r of savedRows) {
-        chosen.set(r.question_id, { optionId: r.option_id, markedForReview: r.marked_for_review, isLate: r.is_late });
+        chosen.set(r.question_id, {
+          optionId: r.option_id,
+          selectedOptionIds: r.selected_option_ids,
+          numericalValue: r.numerical_value,
+          markedForReview: r.marked_for_review,
+          isLate: r.is_late,
+        });
       }
       for (const x of d.answers || []) {
-        chosen.set(x.questionId, { optionId: x.optionId ?? null, markedForReview: !!x.markedForReview, isLate: late });
+        chosen.set(x.questionId, {
+          optionId: x.optionId ?? null,
+          selectedOptionIds: x.selectedOptionIds ?? null,
+          numericalValue: x.numericalValue ?? null,
+          markedForReview: !!x.markedForReview,
+          isLate: late,
+        });
       }
 
-      const { rows: keys } = await c.query(
-        `SELECT q.id AS qid, o.id AS correct FROM questions q
-         JOIN question_options o ON o.question_id = q.id AND o.is_correct
+      const { rows: qRows } = await c.query(
+        `SELECT q.id AS qid, COALESCE(q.question_type, 'single_mcq') AS qtype,
+                COALESCE(q.marks, $2::numeric) AS marks,
+                COALESCE(q.negative_marks, $3::numeric) AS neg,
+                q.numerical_answer, q.numerical_tolerance, q.partial_credit,
+                q.exam_subject_id, COALESCE(es.name, 'General') AS subject_name,
+                (SELECT coalesce(array_agg(o.id), ARRAY[]::uuid[]) FROM question_options o WHERE o.question_id = q.id AND o.is_correct) AS correct_ids
+         FROM questions q
+         LEFT JOIN exam_subjects es ON es.id = q.exam_subject_id
          WHERE q.id = ANY($1::uuid[])`,
-        [a.question_ids],
+        [a.question_ids, Number(a.marks_per_question), Number(a.negative_marks)],
       );
-      const items = keys.map((k) => {
-        const entry = chosen.get(k.qid);
-        const sel = entry && !entry.isLate ? entry.optionId : null;
-        return { questionId: k.qid, correctOptionId: k.correct, selectedOptionId: sel };
+
+      const gradeItems = qRows.map((q) => {
+        const entry = chosen.get(q.qid);
+        const type = (q.qtype || 'single_mcq') as QuestionType;
+        const marks = Number(q.marks);
+        const negativeMarks = Number(q.neg);
+
+        if (type === 'numerical') {
+          return {
+            questionId: q.qid,
+            type,
+            correctAnswer: Number(q.numerical_answer),
+            submittedAnswer: entry && !entry.isLate ? entry.numericalValue : null,
+            marks,
+            negativeMarks,
+            tolerance: Number(q.numerical_tolerance ?? 0.01),
+            markedForReview: !!entry?.markedForReview,
+          };
+        }
+        if (type === 'multiple_correct') {
+          return {
+            questionId: q.qid,
+            type,
+            correctAnswer: (q.correct_ids || []).map(String),
+            submittedAnswer: entry && !entry.isLate ? (entry.selectedOptionIds || []) : [],
+            marks,
+            negativeMarks,
+            partialCredit: Boolean(q.partial_credit),
+            markedForReview: !!entry?.markedForReview,
+          };
+        }
+        return {
+          questionId: q.qid,
+          type: 'single_mcq' as QuestionType,
+          correctAnswer: q.correct_ids?.[0] ? String(q.correct_ids[0]) : '',
+          submittedAnswer: entry && !entry.isLate ? entry.optionId : null,
+          marks,
+          negativeMarks,
+          markedForReview: !!entry?.markedForReview,
+        };
       });
 
-      const res = grade(items, Number(a.marks_per_question), Number(a.negative_marks));
-      if (a.floor_score_zero && res.score < 0) res.score = 0;
+      const res = gradeAdvanced(gradeItems, {
+        floorZero: Boolean(a.floor_score_zero),
+        evaluateMarkedAnswered: a.evaluate_marked_answered !== false,
+        timeSpentSec,
+      });
 
-      for (const i of items) {
-        const sel = chosen.get(i.questionId);
-        if (!sel?.optionId && !sel?.markedForReview) continue;
-        await c.query(
-          `INSERT INTO student_answers (attempt_id, question_id, option_id, marked_for_review, is_correct, updated_at)
-           VALUES ($1,$2,$3,$4,$5,now())
-           ON CONFLICT (attempt_id, question_id) DO UPDATE
-             SET option_id = COALESCE(EXCLUDED.option_id, student_answers.option_id),
-                 marked_for_review = EXCLUDED.marked_for_review,
-                 is_correct = EXCLUDED.is_correct,
-                 updated_at = now()`,
-          [id, i.questionId, sel?.optionId ?? null, !!sel?.markedForReview, sel?.optionId ? sel.optionId === i.correctOptionId : null],
-        );
+      // Persist answers & build subject-wise performance breakdown
+      const outcomeMap = new Map(res.itemOutcomes.map((o) => [o.questionId, o]));
+      const subjStats = new Map<
+        string,
+        { subjectId: string | null; subjectName: string; total: number; attempted: number; correct: number; wrong: number; unattempted: number; score: number; maxMarks: number }
+      >();
+
+      for (const q of qRows) {
+        const entry = chosen.get(q.qid);
+        const out = outcomeMap.get(q.qid)!;
+        const sKey = q.exam_subject_id || 'general';
+        const cur = subjStats.get(sKey) || {
+          subjectId: q.exam_subject_id || null,
+          subjectName: q.subject_name,
+          total: 0,
+          attempted: 0,
+          correct: 0,
+          wrong: 0,
+          unattempted: 0,
+          score: 0,
+          maxMarks: 0,
+        };
+        cur.total += 1;
+        cur.maxMarks += Number(q.marks);
+        if (out.isCorrect === null) {
+          cur.unattempted += 1;
+        } else {
+          cur.attempted += 1;
+          if (out.isCorrect) cur.correct += 1;
+          else cur.wrong += 1;
+        }
+        cur.score = Math.round((cur.score + out.marksAwarded) * 100) / 100;
+        subjStats.set(sKey, cur);
+
+        if (entry?.optionId || (entry?.selectedOptionIds && entry.selectedOptionIds.length) || entry?.numericalValue || entry?.markedForReview) {
+          await c.query(
+            `INSERT INTO student_answers
+             (attempt_id, question_id, option_id, selected_option_ids, numerical_value, marked_for_review, is_correct, marks_awarded, updated_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now())
+             ON CONFLICT (attempt_id, question_id) DO UPDATE
+               SET option_id = EXCLUDED.option_id,
+                   selected_option_ids = EXCLUDED.selected_option_ids,
+                   numerical_value = EXCLUDED.numerical_value,
+                   marked_for_review = EXCLUDED.marked_for_review,
+                   is_correct = EXCLUDED.is_correct,
+                   marks_awarded = EXCLUDED.marks_awarded,
+                   updated_at = now()`,
+            [
+              id,
+              q.qid,
+              entry?.optionId ?? null,
+              entry?.selectedOptionIds && entry.selectedOptionIds.length ? entry.selectedOptionIds : null,
+              entry?.numericalValue ?? null,
+              !!entry?.markedForReview,
+              out.isCorrect,
+              out.marksAwarded,
+            ],
+          );
+        }
       }
+
+      const subjectBreakdown = [...subjStats.values()].map((s) => ({
+        ...s,
+        accuracy: s.attempted ? Math.round((s.correct / s.attempted) * 10000) / 100 : 0,
+      }));
 
       const submittedAtMs = Date.now();
       const { rows: cohortRows } = await c.query(
@@ -369,7 +542,8 @@ export class TestsController {
       await c.query(
         `UPDATE test_attempts
          SET status = $2, submitted_at = now(), score = $3, correct_count = $4, wrong_count = $5,
-             unattempted_count = $6, accuracy = $7, time_spent_sec = $8, rank = $9, percentile = $10
+             unattempted_count = $6, accuracy = $7, time_spent_sec = $8, rank = $9, percentile = $10,
+             subject_breakdown = $11::jsonb
          WHERE id = $1`,
         [
           id,
@@ -382,14 +556,23 @@ export class TestsController {
           timeSpentSec,
           rank,
           percentile,
+          JSON.stringify(subjectBreakdown),
         ],
       );
 
-      return { ...res, timeSpentSec, rank, percentile, totalCandidates, autoSubmitted: late };
+      return {
+        ...res,
+        timeSpentSec,
+        rank,
+        percentile,
+        totalCandidates,
+        subjectBreakdown,
+        autoSubmitted: late,
+      };
     });
   }
 
-  /** Review with explanations: only after submission (ENG-004, ATT-005). */
+  /** Review with correct answers, solutions, and subject-wise breakdown (only after submit). */
   @Get('attempts/:id/review')
   @UseGuards(AuthGuard)
   async review(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
@@ -399,16 +582,26 @@ export class TestsController {
     );
     if (!a) throw new NotFoundException('Submitted attempt not found');
     const questions = await this.db.query(
-      `SELECT q.id, q.body, q.explanation, sa.option_id AS "selectedOptionId",
-              sa.is_correct AS "isCorrect", sa.time_ms AS "timeMs",
-              (SELECT json_agg(json_build_object('id', o.id, 'body', o.body, 'isCorrect', o.is_correct))
+      `SELECT q.id, q.body, q.explanation, COALESCE(q.question_type, 'single_mcq') AS "questionType",
+              q.numerical_answer AS "numericalAnswer", q.numerical_tolerance AS "numericalTolerance",
+              es.name AS "subjectName",
+              sa.option_id AS "selectedOptionId",
+              sa.selected_option_ids AS "selectedOptionIds",
+              sa.numerical_value AS "numericalValue",
+              sa.is_correct AS "isCorrect", sa.marks_awarded AS "marksAwarded", sa.time_ms AS "timeMs",
+              (SELECT coalesce(json_agg(json_build_object('id', o.id, 'body', o.body, 'isCorrect', o.is_correct) ORDER BY o.id), '[]'::json)
                FROM question_options o WHERE o.question_id = q.id) AS options,
-              (SELECT id FROM question_options WHERE question_id = q.id AND is_correct LIMIT 1) AS "correctOptionId"
+              (SELECT id FROM question_options WHERE question_id = q.id AND is_correct LIMIT 1) AS "correctOptionId",
+              (SELECT coalesce(array_agg(id), ARRAY[]::uuid[]) FROM question_options WHERE question_id = q.id AND is_correct) AS "correctOptionIds"
        FROM questions q
+       LEFT JOIN exam_subjects es ON es.id = q.exam_subject_id
        LEFT JOIN student_answers sa ON sa.question_id = q.id AND sa.attempt_id = $1
        WHERE q.id = ANY($2::uuid[])`,
       [id, a.question_ids],
     );
+    const order = new Map<string, number>(a.question_ids.map((q: string, i: number) => [q, i]));
+    questions.sort((x, y) => order.get(x.id)! - order.get(y.id)!);
+
     return {
       attempt: {
         id: a.id,
@@ -420,6 +613,7 @@ export class TestsController {
         wrong: a.wrong_count,
         unattempted: a.unattempted_count,
         timeSpentSec: a.time_spent_sec,
+        subjectBreakdown: a.subject_breakdown || [],
       },
       questions,
     };

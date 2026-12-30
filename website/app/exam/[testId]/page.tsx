@@ -29,7 +29,18 @@ interface Option {
 interface Question {
   id: string;
   body: string;
+  questionType?: 'single_mcq' | 'multiple_correct' | 'numerical';
+  sectionName?: string | null;
+  subjectName?: string | null;
+  marks?: number;
+  negativeMarks?: number;
   options: Option[];
+}
+
+interface AnswerState {
+  optionId?: string;
+  selectedOptionIds?: string[];
+  numericalValue?: string;
 }
 
 interface Instructions {
@@ -41,8 +52,25 @@ interface Instructions {
   negativeMarks: number;
   questionCount: number;
   totalMarks: number;
+  paperStage?: string;
+  questionTypes?: string[];
   instructions?: string;
   canStart: boolean;
+}
+
+function hasAnswer(a?: AnswerState): boolean {
+  if (!a) return false;
+  if (a.optionId) return true;
+  if (a.selectedOptionIds && a.selectedOptionIds.length > 0) return true;
+  if (a.numericalValue !== undefined && a.numericalValue !== '') return true;
+  return false;
+}
+
+function fmtDuration(sec?: number) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}m ${String(r).padStart(2, '0')}s`;
 }
 
 export default function ExamPage() {
@@ -60,7 +88,7 @@ export default function ExamPage() {
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [visited, setVisited] = useState<Record<string, boolean>>({});
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [answers, setAnswers] = useState<Record<string, AnswerState>>({});
   const [marked, setMarked] = useState<Record<string, boolean>>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [offlineWarn, setOfflineWarn] = useState(false);
@@ -70,7 +98,7 @@ export default function ExamPage() {
   const [result, setResult] = useState<any>(null);
   const [solutions, setSolutions] = useState<any[]>([]);
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
-  const [showSolutions, setShowSolutions] = useState(false);
+  const [showSolutions, setShowSolutions] = useState(true);
 
   useEffect(() => {
     if (!testId) return;
@@ -93,12 +121,17 @@ export default function ExamPage() {
     setBusy(true);
     setConfirmOpen(false);
     try {
-      const payload = questions.map((q) => ({
-        questionId: q.id,
-        optionId: answers[q.id] || undefined,
-        markedForReview: !!marked[q.id],
-        clientSeq: seqRef.current[q.id] || 0,
-      }));
+      const payload = questions.map((q) => {
+        const a = answers[q.id];
+        return {
+          questionId: q.id,
+          optionId: a?.optionId || undefined,
+          selectedOptionIds: a?.selectedOptionIds?.length ? a.selectedOptionIds : undefined,
+          numericalValue: a?.numericalValue !== undefined && a.numericalValue !== '' ? a.numericalValue : undefined,
+          markedForReview: !!marked[q.id],
+          clientSeq: seqRef.current[q.id] || 0,
+        };
+      });
       const res = await authed<any>(`/tests/attempts/${attemptId}/submit`, {
         method: 'POST',
         body: JSON.stringify({ answers: payload }),
@@ -119,7 +152,6 @@ export default function ExamPage() {
     }
   }, [attemptId, answers, marked, questions, testId, busy]);
 
-  // Countdown synced to server deadline
   useEffect(() => {
     if (phase !== 'running' || !deadlineMs) return;
     const tick = () => {
@@ -132,7 +164,6 @@ export default function ExamPage() {
     return () => clearInterval(t);
   }, [phase, deadlineMs, submitAttempt]);
 
-  // Warn before accidentally leaving during active exam
   useEffect(() => {
     if (phase !== 'running') return;
     const handler = (e: BeforeUnloadEvent) => {
@@ -159,14 +190,17 @@ export default function ExamPage() {
       setQuestions(res.questions || []);
       const serverOffset = new Date(res.serverNow).getTime() - Date.now();
       setDeadlineMs(new Date(res.deadline).getTime() - serverOffset);
-      const ansMap: Record<string, string> = {};
+      const ansMap: Record<string, AnswerState> = {};
       const markMap: Record<string, boolean> = {};
       for (const s of res.savedAnswers || []) {
-        if (s.optionId) ansMap[s.questionId] = s.optionId;
+        ansMap[s.questionId] = {
+          optionId: s.optionId || undefined,
+          selectedOptionIds: s.selectedOptionIds || undefined,
+          numericalValue: s.numericalValue ?? undefined,
+        };
         if (s.markedForReview) markMap[s.questionId] = true;
         seqRef.current[s.questionId] = Number(s.clientSeq || 0);
       }
-      // Recover any unsynced localStorage backup
       try {
         const local = JSON.parse(localStorage.getItem(`preparena_attempt_${res.attemptId}`) || '{}');
         if (local.answers) Object.assign(ansMap, local.answers);
@@ -185,11 +219,11 @@ export default function ExamPage() {
     }
   }
 
-  async function persistAnswer(questionId: string, optionId: string | undefined, isMarked: boolean) {
+  async function persistAnswer(questionId: string, nextState: AnswerState | undefined, isMarked: boolean) {
     const nextSeq = (seqRef.current[questionId] || 0) + 1;
     seqRef.current[questionId] = nextSeq;
     const nextAnswers = { ...answers };
-    if (optionId) nextAnswers[questionId] = optionId;
+    if (nextState && hasAnswer(nextState)) nextAnswers[questionId] = nextState;
     else delete nextAnswers[questionId];
     const nextMarked = { ...marked, [questionId]: isMarked };
 
@@ -205,7 +239,9 @@ export default function ExamPage() {
         method: 'PUT',
         body: JSON.stringify({
           questionId,
-          optionId: optionId || undefined,
+          optionId: nextState?.optionId || undefined,
+          selectedOptionIds: nextState?.selectedOptionIds?.length ? nextState.selectedOptionIds : undefined,
+          numericalValue: nextState?.numericalValue !== undefined && nextState.numericalValue !== '' ? nextState.numericalValue : undefined,
           markedForReview: isMarked,
           clientSeq: nextSeq,
         }),
@@ -240,8 +276,8 @@ export default function ExamPage() {
           <AlertTriangle className="mx-auto h-10 w-10 text-danger" />
           <h1 className="mt-3 text-lg font-bold">Could not open test</h1>
           <p className="mt-1 text-sm text-ink-muted">{error}</p>
-          <Link href="/test-series" className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">
-            <ArrowLeft className="h-4 w-4" /> Back to Test Series
+          <Link href="/engineering" className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">
+            <ArrowLeft className="h-4 w-4" /> Back to Engineering Hub
           </Link>
         </div>
       </div>
@@ -253,7 +289,7 @@ export default function ExamPage() {
       <div className="min-h-screen bg-surface p-4 py-10 dark:bg-slate-950">
         <div className="mx-auto max-w-2xl space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900 sm:p-8">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-primary">{info.seriesTitle}</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-primary">{info.seriesTitle}{info.paperStage ? ` · ${info.paperStage}` : ''}</p>
             <h1 className="mt-1 text-2xl font-extrabold">{info.title}</h1>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -261,7 +297,7 @@ export default function ExamPage() {
               ['Duration', `${info.durationMin} min`],
               ['Questions', info.questionCount],
               ['Total Marks', info.totalMarks],
-              ['Marking', `+${info.marksPerQuestion} / -${info.negativeMarks}`],
+              ['Default Marking', `+${info.marksPerQuestion} / -${info.negativeMarks}`],
             ].map(([k, v]) => (
               <div key={String(k)} className="rounded-lg bg-slate-50 p-3 text-center dark:bg-slate-800">
                 <p className="text-[11px] text-ink-muted dark:text-slate-400">{k}</p>
@@ -269,19 +305,28 @@ export default function ExamPage() {
               </div>
             ))}
           </div>
+          {(info.questionTypes || []).length > 0 && (
+            <div className="flex flex-wrap gap-2 text-xs font-bold">
+              {(info.questionTypes || []).map((qt) => (
+                <span key={qt} className="rounded-full bg-indigo-100 px-3 py-1 text-primary">
+                  {qt === 'multiple_correct' ? 'MSQ (Multiple Select)' : qt === 'numerical' ? 'NAT (Numerical Answer)' : 'MCQ (Single Choice)'}
+                </span>
+              ))}
+            </div>
+          )}
           <div className="space-y-2 rounded-lg border border-slate-200 p-4 text-xs text-ink-muted dark:border-slate-700 dark:text-slate-300">
             <p className="font-bold text-ink dark:text-white">General Instructions</p>
             <p>{info.instructions || 'Timer runs server-side and auto-submits when time expires. Every answer auto-saves with offline retry.'}</p>
             <ul className="list-disc space-y-1 pl-4">
-              <li>Answer keys are never sent to your device before submission.</li>
-              <li>Answered questions marked for review are evaluated unless configured otherwise.</li>
-              <li>Only your first attempt counts toward the official leaderboard rank.</li>
+              <li>Answer keys & NAT numerical answers are never sent before submission.</li>
+              <li>MSQ questions require selecting ALL correct options unless partial credit is enabled.</li>
+              <li>NAT questions accept integer/decimal numeric values within the specified tolerance.</li>
             </ul>
           </div>
           {error && <p className="rounded-lg bg-red-50 p-3 text-xs font-semibold text-danger">{error}</p>}
           {!info.canStart ? (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
-              <p className="font-semibold text-warning">Active PrepArena Pass or Test Series purchase required.</p>
+              <p className="font-semibold text-warning">Active PrepArena Pass, package, or Test Series purchase required.</p>
               <Link href="/pass" className="mt-2 inline-block rounded-lg bg-accent px-4 py-2 text-xs font-bold text-white">
                 View Pass Plans
               </Link>
@@ -301,7 +346,7 @@ export default function ExamPage() {
                 >
                   {busy ? 'Starting...' : 'Start / Resume Test'}
                 </button>
-                <Link href="/test-series" className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold">
+                <Link href="/engineering" className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold">
                   Cancel
                 </Link>
               </div>
@@ -313,6 +358,7 @@ export default function ExamPage() {
   }
 
   if (phase === 'result' && result) {
+    const subj = result.subjectBreakdown || [];
     return (
       <div className="min-h-screen bg-surface p-4 py-8 dark:bg-slate-950">
         <div className="mx-auto max-w-4xl space-y-6">
@@ -325,24 +371,29 @@ export default function ExamPage() {
               <div className="flex items-center gap-2 rounded-xl bg-primary-light px-4 py-2 text-primary dark:bg-primary/20 dark:text-primary-soft">
                 <Award className="h-6 w-6" />
                 <div>
-                  <p className="text-[10px] font-bold uppercase">Score</p>
-                  <p className="text-xl font-extrabold">{result.score} / {info?.totalMarks ?? '—'}</p>
+                  <p className="text-[10px] font-bold uppercase">Marks Obtained</p>
+                  <p className="text-xl font-extrabold">{result.score} / {result.totalMarks ?? info?.totalMarks ?? '—'}</p>
                 </div>
               </div>
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-6">
               {[
+                ['Attempted', (result.correct || 0) + (result.wrong || 0), 'text-ink dark:text-white'],
                 ['Correct', result.correct, 'text-success'],
                 ['Incorrect', result.wrong, 'text-danger'],
                 ['Skipped', result.unattempted, 'text-ink-muted'],
                 ['Accuracy', `${result.accuracy}%`, 'text-primary'],
-                ['Rank / %ile', result.rank ? `#${result.rank} (${result.percentile ?? 0}%)` : '—', 'text-accent'],
+                ['Time Taken', fmtDuration(result.timeSpentSec), 'text-accent'],
               ].map(([k, v, cls]) => (
                 <div key={String(k)} className="rounded-lg bg-slate-50 p-3 text-center dark:bg-slate-800">
                   <p className="text-[11px] text-ink-muted dark:text-slate-400">{k}</p>
-                  <p className={`text-lg font-extrabold ${cls}`}>{v}</p>
+                  <p className={`text-base font-extrabold ${cls}`}>{v}</p>
                 </div>
               ))}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
+              {result.rank != null && <span className="rounded-full bg-amber-100 px-3 py-1 text-warning">Rank #{result.rank}</span>}
+              {result.percentile != null && <span className="rounded-full bg-indigo-100 px-3 py-1 text-primary">Percentile {result.percentile}%</span>}
             </div>
             <div className="mt-5 flex flex-wrap gap-3">
               <button
@@ -355,19 +406,57 @@ export default function ExamPage() {
               <Link href="/attempted-tests" className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold">
                 Attempt History
               </Link>
-              <Link href="/test-series" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold">
-                <RotateCcw className="h-3.5 w-3.5" /> Test Series
+              <Link href="/engineering" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold">
+                <RotateCcw className="h-3.5 w-3.5" /> Engineering Hub
               </Link>
             </div>
           </div>
+
+          {subj.length > 0 && (
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
+              <h2 className="mb-3 text-base font-extrabold">Subject-Wise Performance</h2>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-800">
+                    <tr>
+                      <th className="px-3 py-2">Subject</th>
+                      <th className="px-3 py-2">Attempted</th>
+                      <th className="px-3 py-2">Correct</th>
+                      <th className="px-3 py-2">Wrong</th>
+                      <th className="px-3 py-2">Marks</th>
+                      <th className="px-3 py-2">Accuracy</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y dark:divide-slate-800">
+                    {subj.map((s: any, i: number) => (
+                      <tr key={i}>
+                        <td className="px-3 py-2 font-bold">{s.subjectName}</td>
+                        <td className="px-3 py-2">{s.attempted}/{s.total}</td>
+                        <td className="px-3 py-2 text-success font-semibold">{s.correct}</td>
+                        <td className="px-3 py-2 text-danger font-semibold">{s.wrong}</td>
+                        <td className="px-3 py-2 font-bold">{s.score}/{s.maxMarks}</td>
+                        <td className="px-3 py-2">{s.accuracy}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           {showSolutions && (
             <div className="space-y-3">
               {solutions.map((q, idx) => (
                 <div key={q.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-bold">Q{idx + 1}. {q.body}</p>
-                    {!q.selectedOptionId ? (
+                    <div>
+                      <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase dark:bg-slate-800">
+                        {q.questionType === 'multiple_correct' ? 'MSQ' : q.questionType === 'numerical' ? 'NAT' : 'MCQ'}
+                      </span>
+                      {q.subjectName && <span className="text-[10px] font-semibold text-primary">{q.subjectName}</span>}
+                      <p className="mt-1 text-sm font-bold">Q{idx + 1}. {q.body}</p>
+                    </div>
+                    {q.isCorrect === null ? (
                       <span className="text-xs text-ink-muted">Skipped</span>
                     ) : q.isCorrect ? (
                       <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
@@ -375,7 +464,23 @@ export default function ExamPage() {
                       <XCircle className="h-5 w-5 shrink-0 text-danger" />
                     )}
                   </div>
-                  <p className="mt-2 text-xs text-ink-muted dark:text-slate-300">
+                  {q.questionType === 'numerical' ? (
+                    <p className="mt-2 text-xs">
+                      Your answer: <strong>{q.numericalValue ?? '—'}</strong> · Correct: <strong className="text-success">{q.numericalAnswer} (±{q.numericalTolerance})</strong>
+                    </p>
+                  ) : (
+                    <ul className="mt-2 space-y-1 text-xs">
+                      {(q.options || []).map((o: any) => {
+                        const picked = q.selectedOptionId === o.id || (q.selectedOptionIds || []).includes(o.id);
+                        return (
+                          <li key={o.id} className={o.isCorrect ? 'font-bold text-success' : picked ? 'font-bold text-danger' : 'text-ink-muted'}>
+                            {o.isCorrect ? '✓ ' : picked ? '✗ ' : '• '} {o.body}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  <p className="mt-2 rounded bg-slate-50 p-2.5 text-xs text-ink-muted dark:bg-slate-800 dark:text-slate-300">
                     <strong>Explanation:</strong> {q.explanation || 'No explanation provided.'}
                   </p>
                 </div>
@@ -418,7 +523,9 @@ export default function ExamPage() {
   }
 
   const q = questions[currentIdx];
-  const answeredCount = Object.keys(answers).length;
+  const qType = q?.questionType || 'single_mcq';
+  const curAns = q ? answers[q.id] : undefined;
+  const answeredCount = questions.filter((item) => hasAnswer(answers[item.id])).length;
   const markedCount = Object.values(marked).filter(Boolean).length;
 
   return (
@@ -448,41 +555,91 @@ export default function ExamPage() {
         <section className="flex flex-col justify-between space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
           {q && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="rounded bg-slate-100 px-2.5 py-1 text-xs font-bold dark:bg-slate-800">
-                  Question {currentIdx + 1} of {questions.length}
-                </span>
-                <span className="text-xs text-ink-muted">
-                  +{info?.marksPerQuestion} / -{info?.negativeMarks}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="rounded bg-slate-100 px-2.5 py-1 text-xs font-bold dark:bg-slate-800">
+                    Q{currentIdx + 1} / {questions.length}
+                  </span>
+                  <span className="rounded bg-indigo-100 px-2 py-0.5 text-[11px] font-bold uppercase text-primary">
+                    {qType === 'multiple_correct' ? 'MSQ · Multi Select' : qType === 'numerical' ? 'NAT · Numerical' : 'MCQ · Single'}
+                  </span>
+                  {q.sectionName && <span className="text-xs font-semibold text-accent">{q.sectionName}</span>}
+                </div>
+                <span className="text-xs font-semibold text-ink-muted">
+                  +{q.marks ?? info?.marksPerQuestion} / -{q.negativeMarks ?? info?.negativeMarks}
                 </span>
               </div>
               <h2 className="text-base font-bold sm:text-lg">{q.body}</h2>
-              <div className="space-y-2.5">
-                {q.options?.map((opt, oIdx) => {
-                  const sel = answers[q.id] === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => persistAnswer(q.id, opt.id, !!marked[q.id])}
-                      className={`flex w-full items-center gap-3 rounded-xl border p-3.5 text-left text-sm transition ${
-                        sel
-                          ? 'border-primary bg-primary-light/60 font-semibold dark:border-primary-soft dark:bg-primary/20'
-                          : 'border-slate-200 hover:border-primary/40 dark:border-slate-700'
-                      }`}
-                    >
-                      <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                          sel ? 'bg-primary text-white' : 'bg-slate-100 text-ink-muted dark:bg-slate-800'
+
+              {qType === 'numerical' ? (
+                <div className="space-y-2">
+                  <label className="block text-xs font-bold text-ink-muted">Enter your numerical answer (integer or decimal):</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={curAns?.numericalValue ?? ''}
+                    onChange={(e) => persistAnswer(q.id, { numericalValue: e.target.value }, !!marked[q.id])}
+                    placeholder="e.g. 3.14"
+                    className="w-full max-w-xs rounded-xl border-2 border-primary/40 bg-slate-50 px-4 py-3 font-mono text-lg font-bold focus:border-primary dark:bg-slate-800"
+                  />
+                </div>
+              ) : qType === 'multiple_correct' ? (
+                <div className="space-y-2.5">
+                  <p className="text-[11px] font-semibold text-ink-muted">Select one or more correct options:</p>
+                  {q.options?.map((opt, oIdx) => {
+                    const selectedList = curAns?.selectedOptionIds || [];
+                    const checked = selectedList.includes(opt.id);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          const nextList = checked
+                            ? selectedList.filter((id) => id !== opt.id)
+                            : [...selectedList, opt.id];
+                          persistAnswer(q.id, { selectedOptionIds: nextList }, !!marked[q.id]);
+                        }}
+                        className={`flex w-full items-center gap-3 rounded-xl border p-3.5 text-left text-sm transition ${
+                          checked
+                            ? 'border-primary bg-primary-light/60 font-semibold dark:border-primary-soft dark:bg-primary/20'
+                            : 'border-slate-200 hover:border-primary/40 dark:border-slate-700'
                         }`}
                       >
-                        {String.fromCharCode(65 + oIdx)}
-                      </span>
-                      <span>{opt.body}</span>
-                    </button>
-                  );
-                })}
-              </div>
+                        <input type="checkbox" readOnly checked={checked} className="h-4 w-4 accent-primary" />
+                        <span className="font-bold text-primary">{String.fromCharCode(65 + oIdx)}.</span>
+                        <span>{opt.body}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {q.options?.map((opt, oIdx) => {
+                    const sel = curAns?.optionId === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => persistAnswer(q.id, { optionId: opt.id }, !!marked[q.id])}
+                        className={`flex w-full items-center gap-3 rounded-xl border p-3.5 text-left text-sm transition ${
+                          sel
+                            ? 'border-primary bg-primary-light/60 font-semibold dark:border-primary-soft dark:bg-primary/20'
+                            : 'border-slate-200 hover:border-primary/40 dark:border-slate-700'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                            sel ? 'bg-primary text-white' : 'bg-slate-100 text-ink-muted dark:bg-slate-800'
+                          }`}
+                        >
+                          {String.fromCharCode(65 + oIdx)}
+                        </span>
+                        <span>{opt.body}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -490,7 +647,7 @@ export default function ExamPage() {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => q && persistAnswer(q.id, answers[q.id], !marked[q.id])}
+                onClick={() => q && persistAnswer(q.id, curAns, !marked[q.id])}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
                   q && marked[q.id] ? 'border-amber-400 bg-amber-50 text-warning' : 'border-slate-200 dark:border-slate-700'
                 }`}
@@ -502,7 +659,7 @@ export default function ExamPage() {
                 onClick={() => q && persistAnswer(q.id, undefined, !!marked[q.id])}
                 className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold dark:border-slate-700"
               >
-                Clear
+                Clear Response
               </button>
             </div>
             <div className="flex gap-2">
@@ -520,9 +677,7 @@ export default function ExamPage() {
                 className="inline-flex items-center gap-1 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-dark"
               >
                 {currentIdx < questions.length - 1 ? (
-                  <>
-                    Save & Next <ChevronRight className="h-4 w-4" />
-                  </>
+                  <>Save & Next <ChevronRight className="h-4 w-4" /></>
                 ) : (
                   'Submit Test'
                 )}
@@ -535,7 +690,7 @@ export default function ExamPage() {
           <h3 className="text-sm font-bold">Question Palette</h3>
           <div className="grid grid-cols-5 gap-2">
             {questions.map((item, idx) => {
-              const isAns = !!answers[item.id];
+              const isAns = hasAnswer(answers[item.id]);
               const isRev = !!marked[item.id];
               const isVis = !!visited[item.id];
               return (

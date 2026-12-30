@@ -11,6 +11,7 @@ import 'features/learn/my_courses_screen.dart';
 import 'features/live/live_screen.dart';
 import 'features/account/account_screens.dart';
 import 'features/modules/preparena_screens.dart';
+import 'features/engineering/engineering_screens.dart';
 import 'services/push_service.dart';
 
 void main() => runApp(const LmsApp());
@@ -221,7 +222,17 @@ class _HomeShellState extends State<HomeShell> {
                 ],
               ),
             ),
-            ListTile(leading: const Icon(Icons.track_changes), title: const Text('Practice Question Bank'), onTap: () => _open(PracticeScreen(api: widget.api))),
+            ListTile(leading: const Icon(Icons.home), title: const Text('Home'), onTap: () { Navigator.pop(context); setState(() => i = 0); }),
+            ListTile(leading: const Icon(Icons.engineering), title: const Text('Engineering Exams (SSC JE / GATE / RRB JE)'), onTap: () => _open(EngineeringHubScreen(api: widget.api))),
+            ListTile(leading: const Icon(Icons.school), title: const Text('Courses'), onTap: () { Navigator.pop(context); setState(() => i = 1); }),
+            ListTile(leading: const Icon(Icons.assignment), title: const Text('Test Series'), onTap: () { Navigator.pop(context); setState(() => i = 2); }),
+            ListTile(leading: const Icon(Icons.track_changes), title: const Text('Practice'), onTap: () => _open(PracticeScreen(api: widget.api))),
+            ListTile(leading: const Icon(Icons.live_tv), title: const Text('Live Classes'), onTap: () => _open(Scaffold(appBar: AppBar(title: const Text('Live Classes')), body: LiveScreen(api: widget.api)))),
+            ListTile(leading: const Icon(Icons.play_lesson), title: const Text('My Learning'), onTap: () => _open(MyLearningScreen(api: widget.api))),
+            ListTile(leading: const Icon(Icons.download_for_offline), title: const Text('Downloads'), onTap: () => _open(DownloadsScreen(api: widget.api))),
+            ListTile(leading: const Icon(Icons.receipt_long), title: const Text('My Purchases'), onTap: () => _open(MyPurchasesScreen(api: widget.api))),
+            ListTile(leading: const Icon(Icons.person), title: const Text('Profile'), onTap: () { Navigator.pop(context); setState(() => i = 4); }),
+            const Divider(),
             ListTile(leading: const Icon(Icons.local_fire_department), title: const Text('Free & Daily Quizzes'), onTap: () => _open(QuizzesScreen(api: widget.api))),
             ListTile(leading: const Icon(Icons.history_edu), title: const Text('Previous Year Papers'), onTap: () => _open(PypScreen(api: widget.api))),
             ListTile(leading: const Icon(Icons.description), title: const Text('Study Notes & Formulas'), onTap: () => _open(StudyNotesScreen(api: widget.api))),

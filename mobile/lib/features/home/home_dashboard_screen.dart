@@ -4,6 +4,7 @@ import '../../core/api_client.dart';
 import '../../core/theme.dart';
 import '../courses/course_list_screen.dart';
 import '../modules/preparena_screens.dart';
+import '../engineering/engineering_screens.dart';
 import '../tests/exam_screen.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
@@ -335,6 +336,29 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               ),
             const SizedBox(height: 12),
           ],
+
+          // Engineering Exam Prep Highlight Card
+          Card(
+            color: const Color(0xFFEEF2FF),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: Color(0xFFC7D2FE)),
+            ),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              leading: const CircleAvatar(
+                backgroundColor: primaryIndigo,
+                child: Icon(Icons.engineering, color: Colors.white),
+              ),
+              title: const Text('Engineering Hub · SSC JE, GATE & RRB JE',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: navy)),
+              subtitle: const Text('CE · ME · EE · EC · CS · IN · MCQ / MSQ / NAT mocks',
+                  style: TextStyle(fontSize: 11.5)),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: primaryIndigo),
+              onTap: () => _open(EngineeringHubScreen(api: widget.api)),
+            ),
+          ),
+          const SizedBox(height: 12),
 
           // All Modules Grid
           const Text('All Prep Modules', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),

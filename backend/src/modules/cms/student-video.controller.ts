@@ -31,7 +31,15 @@ export class StudentVideoController {
          AND (access_expiry_date IS NULL OR access_expiry_date > now())`,
       [u.id, courseId],
     );
-    return enrolled.length > 0;
+    if (enrolled.length > 0) return true;
+    const viaPackage = await this.db.query(
+      `SELECT 1 FROM package_enrollments pe
+       JOIN course_package_items pi ON pi.package_id = pe.package_id
+       WHERE pe.user_id = $1 AND pe.status = 'active' AND pe.expires_at > now()
+         AND pi.item_type = 'course' AND pi.item_id = $2`,
+      [u.id, courseId],
+    );
+    return viaPackage.length > 0;
   }
 
   @Get('courses/:courseId/curriculum')
