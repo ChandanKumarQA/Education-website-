@@ -83,7 +83,7 @@ function CheckoutContent() {
 
             <div className="mt-5 flex flex-col gap-4 rounded-xl border border-slate-100 bg-surface p-4 sm:flex-row sm:items-center">
               <div className="flex h-20 w-full shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-secondary to-primary text-xs font-bold text-white sm:w-32">
-                EduVantage
+                PrepArena
               </div>
               <div>
                 <h2 className="text-base font-bold text-ink">{course.title}</h2>

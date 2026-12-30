@@ -44,7 +44,7 @@ export default function LoginPage() {
               <GraduationCap className="h-6 w-6" />
             </div>
             <div>
-              <span className="text-lg font-bold tracking-tight text-secondary">EduVantage</span>
+              <span className="text-lg font-bold tracking-tight text-secondary">PrepArena</span>
               <span className="block text-[10px] font-semibold uppercase tracking-widest text-primary">
                 Coaching LMS
               </span>
@@ -91,7 +91,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-xs text-ink-muted">
-          © {new Date().getFullYear()} EduVantage Learning. All rights reserved.
+          © {new Date().getFullYear()} PrepArena. All rights reserved.
         </p>
       </div>
 

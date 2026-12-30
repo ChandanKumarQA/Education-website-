@@ -74,7 +74,7 @@ export default function PaymentPage() {
     <div className="min-h-screen bg-surface py-10 px-4">
       <div className="mx-auto max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
         <div className="bg-secondary px-6 py-5 text-white">
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-primary-light">EduVantage Payments</p>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-primary-light">PrepArena Payments</p>
           <h1 className="mt-1 text-lg font-bold">{order.courseTitle}</h1>
           <p className="mt-0.5 font-mono text-xs text-slate-300">Order ID: {order.orderId.slice(0, 12)}</p>
         </div>
@@ -107,7 +107,7 @@ export default function PaymentPage() {
               <ShieldAlert className="h-3 w-3" />
               DEMO PAYMENT – NOT A REAL PAYMENT QR
             </p>
-            <p className="mt-1 text-[11px] text-ink-muted">UPI ID: eduvantage@demobank</p>
+            <p className="mt-1 text-[11px] text-ink-muted">UPI ID: preparena@demobank</p>
           </div>
 
           {/* Dev-only Mock Simulator */}
