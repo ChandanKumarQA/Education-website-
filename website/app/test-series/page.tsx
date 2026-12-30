@@ -12,6 +12,7 @@ import {
   Search,
 } from 'lucide-react';
 import { api } from '@/services/api';
+import AppShell from '@/components/AppShell';
 
 interface LiveTest {
   id: string;
@@ -101,20 +102,21 @@ export default function TestSeriesPage() {
   }, [tests, examFilter, accessFilter, searchQuery, hideDemo]);
 
   return (
-    <div className="min-h-screen bg-surface pb-16">
-      <div className="bg-gradient-to-r from-secondary via-secondary-light to-primary-dark px-6 py-10 text-white">
-        <div className="mx-auto max-w-7xl space-y-2">
-          <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
-            ONLINE EXAMINATION PORTAL
-          </span>
-          <h1 className="text-3xl font-extrabold">Test Series &amp; Mock Tests</h1>
-          <p className="max-w-2xl text-sm text-slate-200">
-            Attempt live database-backed topic tests, PYQs and full-length mock exams with real-time countdown timer, negative marking, and instant solutions.
-          </p>
+    <AppShell>
+      <div className="space-y-6 pb-8">
+        <div className="rounded-2xl bg-gradient-to-r from-secondary via-secondary-light to-primary-dark p-6 text-white shadow-card sm:p-8">
+          <div className="space-y-2">
+            <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider">
+              ONLINE EXAMINATION PORTAL
+            </span>
+            <h1 className="text-2xl font-extrabold sm:text-3xl">Test Series &amp; Mock Tests</h1>
+            <p className="max-w-2xl text-sm text-slate-200">
+              Attempt live database-backed topic tests, PYQs and full-length mock exams with real-time countdown timer, negative marking, and instant solutions.
+            </p>
+          </div>
         </div>
-      </div>
 
-      <div className="mx-auto max-w-7xl space-y-6 px-4 pt-8 sm:px-6">
+        <div className="space-y-6">
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-card dark:border-slate-800 dark:bg-slate-900">
           <div className="relative min-w-[220px] flex-1">
@@ -249,6 +251,7 @@ export default function TestSeriesPage() {
           </div>
         )}
       </div>
-    </div>
+      </div>
+    </AppShell>
   );
 }

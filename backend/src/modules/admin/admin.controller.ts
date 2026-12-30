@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, ConflictException, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, Min, MinLength, IsEmail } from 'class-validator';
 import { Type } from 'class-transformer';
 import * as bcrypt from 'bcrypt';
@@ -6,7 +6,7 @@ import { DbService } from '../../database/db.service';
 import { AuthGuard, AuthUser, CurrentUser, Roles } from '../../common/auth';
 import { NotifyService } from '../platform/notify.service';
 
-class TeacherDto { @IsEmail() email: string; @IsString() @MinLength(8) password: string; @IsString() fullName: string; @IsOptional() @IsString() bio?: string }
+class TeacherDto { @IsEmail() email: string; @IsString() @MinLength(8) password: string; @IsString() fullName: string; @IsOptional() @IsString() mobile?: string; @IsOptional() @IsString() bio?: string }
 class NameDto { @IsString() @MinLength(2) name: string; @IsOptional() @IsUUID() courseId?: string; @IsOptional() @IsUUID() subjectId?: string }
 class TitleDto { @IsString() @MinLength(2) title: string; @IsUUID() parentId: string; @IsOptional() @Type(() => Number) @IsInt() position?: number }
 class CoursePatch { @IsOptional() @IsInt() @Min(0) pricePaise?: number; @IsOptional() @IsBoolean() isPublished?: boolean; @IsOptional() @IsString() title?: string; @IsOptional() @IsString() description?: string }
@@ -46,10 +46,33 @@ export class AdminController {
       WHERE ($1::user_role IS NULL OR role=$1::user_role) ORDER BY created_at DESC LIMIT ${PAGE} OFFSET $2`, [q.role ?? null, (q.page - 1) * PAGE]);
   }
   @Post('teachers') async teacher(@Body() d: TeacherDto, @CurrentUser() u: AuthUser) {
+    const email = d.email.trim().toLowerCase();
+    const mobile = d.mobile?.trim() || null;
     const pw = await bcrypt.hash(d.password, 12);
-    const [t] = await this.db.query(`INSERT INTO users(email, password_hash, full_name, role) VALUES($1,$2,$3,'teacher') RETURNING id`, [d.email.toLowerCase(), pw, d.fullName]);
-    await this.db.query('INSERT INTO teacher_profiles(user_id, bio) VALUES($1,$2)', [t.id, d.bio ?? null]);
-    await this.audit(u, 'teacher.create', 'user', t.id); return t;
+    try {
+      return await this.db.tx(async (c) => {
+        const { rows: [t] } = await c.query(
+          `INSERT INTO users(email, mobile, password_hash, full_name, role)
+           VALUES($1,$2,$3,$4,'teacher')
+           RETURNING id, email, mobile, full_name AS "fullName", role, is_active AS "isActive", created_at AS "createdAt"`,
+          [email, mobile, pw, d.fullName.trim()],
+        );
+        await c.query(
+          `INSERT INTO teacher_profiles(user_id, bio) VALUES($1,$2) ON CONFLICT (user_id) DO UPDATE SET bio = EXCLUDED.bio`,
+          [t.id, d.bio?.trim() || null],
+        );
+        await c.query(
+          `INSERT INTO audit_logs(actor_id, action, entity, entity_id, meta) VALUES($1,$2,$3,$4,$5)`,
+          [u.id, 'teacher.create', 'user', t.id, { email }],
+        );
+        return t;
+      });
+    } catch (e: any) {
+      if (e?.code === '23505') {
+        throw new ConflictException('A user with this email or mobile number already exists.');
+      }
+      throw e;
+    }
   }
   @Patch('users/:id/active') async active(@Param('id', ParseUUIDPipe) id: string, @Body() d: { isActive: boolean }, @CurrentUser() u: AuthUser) {
     await this.db.query('UPDATE users SET is_active=$2, updated_at=now() WHERE id=$1', [id, !!d.isActive]);
