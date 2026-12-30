@@ -20,6 +20,49 @@ import {
 import { api, clearSession, getStoredUser, SessionUser } from '@/services/api';
 import SiteFooter from '@/components/SiteFooter';
 
+declare global {
+  interface Window {
+    google?: any;
+    googleTranslateElementInit?: () => void;
+  }
+}
+
+function setGoogTransCookie(lang: 'EN' | 'HI') {
+  const host = window.location.hostname;
+  const domainPart = host && host !== 'localhost' ? `;domain=.${host.replace(/^www\./, '')}` : '';
+  if (lang === 'HI') {
+    document.cookie = 'googtrans=/en/hi;path=/';
+    if (domainPart) document.cookie = `googtrans=/en/hi;path=/${domainPart}`;
+  } else {
+    document.cookie = 'googtrans=/en/en;path=/';
+    if (domainPart) document.cookie = `googtrans=/en/en;path=/${domainPart}`;
+    document.cookie = 'googtrans=;path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    if (domainPart) {
+      document.cookie = `googtrans=;path=/${domainPart};expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+    }
+  }
+}
+
+function applyGoogleTranslate(lang: 'EN' | 'HI', attempts = 0) {
+  const select = document.querySelector('.goog-te-combo') as HTMLSelectElement | null;
+  if (select) {
+    const target =
+      lang === 'HI'
+        ? 'hi'
+        : select.querySelector('option[value="en"]')
+          ? 'en'
+          : '';
+    if (select.value !== target) {
+      select.value = target;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    return;
+  }
+  if (attempts < 12) {
+    setTimeout(() => applyGoogleTranslate(lang, attempts + 1), 250);
+  }
+}
+
 const EXAMS_MENU = [
   {
     title: 'Engineering & GATE',
@@ -86,8 +129,42 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       document.documentElement.classList.add('dark');
       setDark(true);
     }
+
+    // Load Google Translate widget once for seamless EN <-> HI translation
+    window.googleTranslateElementInit = () => {
+      try {
+        const el = document.getElementById('google_translate_element');
+        if (el && window.google?.translate?.TranslateElement && !el.hasChildNodes()) {
+          new window.google.translate.TranslateElement(
+            {
+              pageLanguage: 'en',
+              includedLanguages: 'en,hi',
+              autoDisplay: false,
+            },
+            'google_translate_element',
+          );
+        }
+      } catch {
+        // ignore widget init errors
+      }
+    };
+
+    if (!document.getElementById('google-translate-script')) {
+      const s = document.createElement('script');
+      s.id = 'google-translate-script';
+      s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      s.async = true;
+      document.body.appendChild(s);
+    }
+
     const savedLang = localStorage.getItem('preparena_lang');
-    if (savedLang === 'HI' || savedLang === 'EN') setLang(savedLang);
+    if (savedLang === 'HI') {
+      setLang('HI');
+      setGoogTransCookie('HI');
+      applyGoogleTranslate('HI');
+    } else if (savedLang === 'EN') {
+      setLang('EN');
+    }
   }, []);
 
   useEffect(() => {
@@ -131,6 +208,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     const next = lang === 'EN' ? 'HI' : 'EN';
     setLang(next);
     localStorage.setItem('preparena_lang', next);
+    setGoogTransCookie(next);
+    applyGoogleTranslate(next);
   }
 
   function handleLogout() {
@@ -194,7 +273,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
 
-            <Link href="/" className="flex shrink-0 items-center gap-2">
+            <Link href="/" className="notranslate flex shrink-0 items-center gap-2" translate="no">
               <img
                 src="/app-icon.png"
                 alt="PrepArena"
@@ -316,11 +395,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={toggleLang}
-              className="hidden items-center gap-1 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] font-bold text-slate-700 hover:border-primary dark:border-slate-700 dark:text-slate-200 xl:inline-flex"
-              aria-label="Switch language"
-              title="Toggle language preference"
+              translate="no"
+              className={`notranslate inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${
+                lang === 'HI'
+                  ? 'border-primary bg-primary text-white'
+                  : 'border-slate-200 text-slate-700 hover:border-primary dark:border-slate-700 dark:text-slate-200'
+              }`}
+              aria-label={lang === 'EN' ? 'Translate page to Hindi' : 'Switch page back to English'}
+              title={lang === 'EN' ? 'Switch to Hindi (Google Translate)' : 'Switch to English'}
             >
-              <Globe className="h-3.5 w-3.5" /> {lang}
+              <Globe className="h-3.5 w-3.5" /> {lang === 'EN' ? 'हिंदी' : 'EN'}
             </button>
 
             <button
@@ -492,6 +576,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6">{children}</main>
+
+      {/* Hidden Google Translate mount */}
+      <div id="google_translate_element" className="hidden" aria-hidden="true" />
 
       {/* Complete Dark-Navy Testbook-Style Footer */}
       <SiteFooter />

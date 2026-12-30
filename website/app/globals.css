@@ -17,3 +17,21 @@
     @apply outline-none ring-2 ring-primary ring-offset-2 dark:ring-primary-soft dark:ring-offset-slate-950;
   }
 }
+
+/* Google Translate cleanup — keep custom EN/HI toggle without pushing layout down */
+.goog-te-banner-frame.skiptranslate,
+iframe.goog-te-banner-frame,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+#goog-gt-tt,
+.goog-te-balloon-frame,
+.goog-te-gadget {
+  display: none !important;
+}
+body {
+  top: 0px !important;
+  position: static !important;
+}
+.goog-text-highlight {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
