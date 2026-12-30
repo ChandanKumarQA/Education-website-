@@ -1,3 +1,21 @@
-export default function Page() {
-  return (<div className="space-y-3"><h1 className="text-3xl font-bold text-navy-900">About Us</h1><p>We are an online learning platform offering live classes, recorded lectures and mock tests.</p></div>);
+import InfoPage from '@/components/InfoPage';
+
+export default function AboutPage() {
+  return (
+    <InfoPage
+      eyebrow="Company"
+      title="About PrepArena"
+      subtitle="Structured, affordable preparation for India’s competitive government & engineering exams."
+      sections={[
+        {
+          heading: 'Our Mission',
+          body: 'PrepArena helps students prepare for SSC, Railway, GATE, Engineering, PSU, State Government, Banking, Teaching, Defence & Police examinations with live mock tests, topic-wise courses, study notes, and performance analytics.',
+        },
+        {
+          heading: 'One Platform Across Web, Android & iOS',
+          body: 'All courses, test series, practice progress, and subscriptions synchronize across website and mobile applications through a single unified backend.',
+        },
+      ]}
+    />
+  );
 }

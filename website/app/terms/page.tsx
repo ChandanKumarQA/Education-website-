@@ -1,3 +1,21 @@
-export default function Page() {
-  return (<div className="space-y-3"><h1 className="text-3xl font-bold text-navy-900">Terms and Conditions</h1><p>TEMPLATE - have a lawyer review. Describe account use, content licensing, prohibited sharing of paid content, and liability.</p></div>);
+import InfoPage from '@/components/InfoPage';
+
+export default function TermsPage() {
+  return (
+    <InfoPage
+      eyebrow="Legal"
+      title="Terms & Conditions"
+      subtitle="Terms governing access to PrepArena website, mobile apps, courses, and test series."
+      sections={[
+        {
+          heading: 'Platform License',
+          body: 'Course videos, test series, mock papers, PDFs, and study notes are licensed for personal, non-commercial exam preparation only.',
+        },
+        {
+          heading: 'Access & Subscriptions',
+          body: 'Premium content access is verified server-side against active enrollments, package validity, or verified Pass subscriptions.',
+        },
+      ]}
+    />
+  );
 }

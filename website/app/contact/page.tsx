@@ -1,3 +1,21 @@
-export default function Page() {
-  return (<div className="space-y-3"><h1 className="text-3xl font-bold text-navy-900">Contact Us</h1><p>Email: support@example.com. Replace with your real contact details before launch.</p></div>);
+import InfoPage from '@/components/InfoPage';
+
+export default function ContactPage() {
+  return (
+    <InfoPage
+      eyebrow="Support"
+      title="Contact Us"
+      subtitle="Need help with your account, courses, test series, or Pass subscription? Reach our support team."
+      sections={[
+        {
+          heading: 'Direct Support Channels',
+          body: 'Use the official support email, clickable phone number, registered office address, and office hours displayed in the site footer below (configurable live by Admin).',
+        },
+        {
+          heading: 'Registered Students',
+          body: 'For faster resolution on payment orders, mock test issues, or doubt support, sign in and include your registered email or Order ID when contacting us.',
+        },
+      ]}
+    />
+  );
 }

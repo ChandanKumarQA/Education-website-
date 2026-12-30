@@ -22,6 +22,28 @@ export const DEFAULT_PUBLIC_VISIBILITY = {
   showPassPlans: true,
 };
 
+export const DEFAULT_FOOTER_CONFIG = {
+  platformName: 'PrepArena',
+  addressLine1: '',
+  cityStatePin: 'India',
+  supportEmail: 'support@preparena.in',
+  supportPhone: '',
+  officeHours: '10 AM to 7 PM (Monday to Sunday)',
+  copyrightYear: '2026',
+  androidAppUrl: '',
+  iosAppUrl: '',
+  socialLinks: {
+    instagram: '',
+    youtube: '',
+    facebook: '',
+    telegram: '',
+    whatsapp: '',
+    linkedin: '',
+    x: '',
+  },
+  customLinks: [] as Array<{ section: 'company' | 'products' | 'exams' | 'legal'; label: string; href: string }>,
+};
+
 @Controller('public')
 export class PublicController {
   constructor(private db: DbService) {}
@@ -35,6 +57,29 @@ export class PublicController {
       return { ...DEFAULT_PUBLIC_VISIBILITY, ...JSON.parse(row.value) };
     } catch {
       return { ...DEFAULT_PUBLIC_VISIBILITY };
+    }
+  }
+
+  /** Public admin-configurable footer data (company info, store URLs, social links, custom links). */
+  @Get('footer')
+  async footerConfig() {
+    const [row] = await this.db.query(
+      `SELECT value FROM system_settings WHERE key = 'footer_config' LIMIT 1`,
+    );
+    if (!row?.value) return { ...DEFAULT_FOOTER_CONFIG };
+    try {
+      const parsed = JSON.parse(row.value);
+      return {
+        ...DEFAULT_FOOTER_CONFIG,
+        ...parsed,
+        socialLinks: {
+          ...DEFAULT_FOOTER_CONFIG.socialLinks,
+          ...(parsed.socialLinks || {}),
+        },
+        customLinks: Array.isArray(parsed.customLinks) ? parsed.customLinks : [],
+      };
+    } catch {
+      return { ...DEFAULT_FOOTER_CONFIG };
     }
   }
 

@@ -1,3 +1,21 @@
-export default function Page() {
-  return (<div className="space-y-3"><h1 className="text-3xl font-bold text-navy-900">Privacy Policy</h1><p>TEMPLATE - have a lawyer review. Describe what personal data you collect, why, retention, and user rights (access, deletion).</p></div>);
+import InfoPage from '@/components/InfoPage';
+
+export default function PrivacyPage() {
+  return (
+    <InfoPage
+      eyebrow="Legal"
+      title="Privacy Policy"
+      subtitle="How PrepArena collects, protects, and uses your personal information."
+      sections={[
+        {
+          heading: 'Data Protection',
+          body: 'We do not store payment card numbers directly. Passwords are hashed securely, private student progress is protected behind authentication, and guest browsing never exposes private user or payment data.',
+        },
+        {
+          heading: 'Your Controls',
+          body: 'Logged-in students can manage their profile, exam preferences, and account deletion requests from the Account section.',
+        },
+      ]}
+    />
+  );
 }

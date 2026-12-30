@@ -1,7 +1,14 @@
 import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Query, UseGuards } from '@nestjs/common';
 import { DbService } from '../../database/db.service';
 import { AuthGuard, AuthUser, CurrentUser, Roles } from '../../common/auth';
-import { DEFAULT_PUBLIC_VISIBILITY } from './public.controller';
+import { DEFAULT_FOOTER_CONFIG, DEFAULT_PUBLIC_VISIBILITY } from './public.controller';
+
+function cleanUrl(raw: unknown): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s) || (s.startsWith('/') && !s.startsWith('//'))) return s;
+  return '';
+}
 
 @Controller('admin/public-visibility')
 @UseGuards(AuthGuard)
@@ -19,8 +26,9 @@ export class PublicAdminController {
   @Get()
   async overview(@Query('q') q?: string) {
     const like = q?.trim() ? `%${q.trim()}%` : null;
-    const [settingsRow, exams, courses, testSeries, lectures, tests, plans] = await Promise.all([
+    const [settingsRow, footerRow, exams, courses, testSeries, lectures, tests, plans] = await Promise.all([
       this.db.query(`SELECT value FROM system_settings WHERE key = 'public_visibility' LIMIT 1`),
+      this.db.query(`SELECT value FROM system_settings WHERE key = 'footer_config' LIMIT 1`),
       this.db.query(
         `SELECT e.id, e.name, e.slug, e.is_popular AS "isPopular", e.is_upcoming AS "isUpcoming", e.status,
                 ec.name AS "categoryName"
@@ -77,8 +85,27 @@ export class PublicAdminController {
       }
     }
 
+    let footerConfig = { ...DEFAULT_FOOTER_CONFIG };
+    if (footerRow[0]?.value) {
+      try {
+        const parsed = JSON.parse(footerRow[0].value);
+        footerConfig = {
+          ...DEFAULT_FOOTER_CONFIG,
+          ...parsed,
+          socialLinks: {
+            ...DEFAULT_FOOTER_CONFIG.socialLinks,
+            ...(parsed.socialLinks || {}),
+          },
+          customLinks: Array.isArray(parsed.customLinks) ? parsed.customLinks : [],
+        };
+      } catch {
+        // fallback defaults
+      }
+    }
+
     return {
       settings,
+      footerConfig,
       exams,
       courses,
       testSeries,
@@ -99,6 +126,51 @@ export class PublicAdminController {
     );
     await this.audit(u, 'public_visibility.settings', 'system_settings', 'public_visibility', merged);
     return merged;
+  }
+
+  @Patch('footer')
+  async updateFooter(@Body() d: Record<string, any>, @CurrentUser() u: AuthUser) {
+    const soc = d.socialLinks || {};
+    const customLinks = Array.isArray(d.customLinks)
+      ? d.customLinks
+          .map((l: any) => ({
+            section: ['company', 'products', 'exams', 'legal'].includes(l?.section) ? l.section : 'company',
+            label: String(l?.label || '').trim().slice(0, 80),
+            href: cleanUrl(l?.href),
+          }))
+          .filter((l: any) => l.label && l.href)
+      : [];
+
+    const sanitized = {
+      platformName: String(d.platformName || DEFAULT_FOOTER_CONFIG.platformName).trim().slice(0, 80),
+      addressLine1: String(d.addressLine1 || '').trim().slice(0, 200),
+      cityStatePin: String(d.cityStatePin || DEFAULT_FOOTER_CONFIG.cityStatePin).trim().slice(0, 120),
+      supportEmail: String(d.supportEmail || DEFAULT_FOOTER_CONFIG.supportEmail).trim().slice(0, 120),
+      supportPhone: String(d.supportPhone || '').trim().slice(0, 40),
+      officeHours: String(d.officeHours || DEFAULT_FOOTER_CONFIG.officeHours).trim().slice(0, 120),
+      copyrightYear: String(d.copyrightYear || DEFAULT_FOOTER_CONFIG.copyrightYear).trim().slice(0, 10),
+      androidAppUrl: cleanUrl(d.androidAppUrl),
+      iosAppUrl: cleanUrl(d.iosAppUrl),
+      socialLinks: {
+        instagram: cleanUrl(soc.instagram),
+        youtube: cleanUrl(soc.youtube),
+        facebook: cleanUrl(soc.facebook),
+        telegram: cleanUrl(soc.telegram),
+        whatsapp: cleanUrl(soc.whatsapp),
+        linkedin: cleanUrl(soc.linkedin),
+        x: cleanUrl(soc.x),
+      },
+      customLinks,
+    };
+
+    await this.db.query(
+      `INSERT INTO system_settings(key, value, updated_at)
+       VALUES('footer_config', $1, now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+      [JSON.stringify(sanitized)],
+    );
+    await this.audit(u, 'public_visibility.footer', 'system_settings', 'footer_config', sanitized);
+    return sanitized;
   }
 
   @Patch('exams/:id')

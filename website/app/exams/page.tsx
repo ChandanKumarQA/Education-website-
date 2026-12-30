@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Compass, Cpu, Search } from 'lucide-react';
 import AppShell from '@/components/AppShell';
@@ -33,10 +34,12 @@ interface CategoryItem {
   examsCount: number;
 }
 
-export default function PublicExamsPage() {
+function PublicExamsInner() {
+  const searchParams = useSearchParams();
+  const initialCategory = searchParams?.get('category') || 'all';
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [exams, setExams] = useState<ExamItem[]>([]);
-  const [activeCat, setActiveCat] = useState('all');
+  const [activeCat, setActiveCat] = useState(initialCategory);
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -210,5 +213,13 @@ export default function PublicExamsPage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function PublicExamsPage() {
+  return (
+    <Suspense fallback={<div className="p-10 text-center text-xs text-ink-muted">Loading exams…</div>}>
+      <PublicExamsInner />
+    </Suspense>
   );
 }

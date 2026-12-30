@@ -36,6 +36,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, clearSession, getStoredUser, SessionUser } from '@/services/api';
+import SiteFooter from '@/components/SiteFooter';
 
 interface NavGroup {
   title: string;
@@ -426,50 +427,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
         <main className="mx-auto w-full max-w-[1280px] flex-1 p-4 pb-8 sm:p-6">{children}</main>
 
-        {/* Public Footer */}
-        <footer className="border-t border-slate-200 bg-white px-6 py-10 pb-24 text-xs text-ink-muted dark:border-slate-800 dark:bg-slate-900 lg:pb-10">
-          <div className="mx-auto grid max-w-[1280px] grid-cols-2 gap-8 md:grid-cols-4">
-            <div className="col-span-2 space-y-2 md:col-span-1">
-              <div className="flex items-center gap-2 text-ink dark:text-white">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-white">
-                  <Award className="h-4 w-4" />
-                </div>
-                <span className="text-sm font-extrabold">PrepArena</span>
-              </div>
-              <p className="leading-relaxed">
-                Complete competitive exam preparation platform for SSC, Railways, GATE, Engineering, PSU, State, Banking, Teaching &amp; Defence exams.
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <p className="font-bold text-ink dark:text-white">Explore</p>
-              <Link href="/exams" className="block hover:text-primary">All Exams</Link>
-              <Link href="/engineering" className="block hover:text-primary">Engineering Hub</Link>
-              <Link href="/courses" className="block hover:text-primary">Courses &amp; SuperCoaching</Link>
-              <Link href="/test-series" className="block hover:text-primary">Test Series</Link>
-              <Link href="/pass" className="block hover:text-primary">PrepArena Pass</Link>
-            </div>
-            <div className="space-y-1.5">
-              <p className="font-bold text-ink dark:text-white">Resources</p>
-              <Link href="/books" className="block hover:text-primary">Books Library</Link>
-              <Link href="/study-notes" className="block hover:text-primary">Study Notes</Link>
-              <Link href="/current-affairs" className="block hover:text-primary">Current Affairs</Link>
-              <Link href="/previous-papers" className="block hover:text-primary">Previous Year Papers</Link>
-              <Link href="/rank-predictor" className="block hover:text-primary">Rank Predictor</Link>
-            </div>
-            <div className="space-y-1.5">
-              <p className="font-bold text-ink dark:text-white">Company &amp; Policies</p>
-              <Link href="/about" className="block hover:text-primary">About Us</Link>
-              <Link href="/contact" className="block hover:text-primary">Contact Support</Link>
-              <Link href="/privacy" className="block hover:text-primary">Privacy Policy</Link>
-              <Link href="/terms" className="block hover:text-primary">Terms of Use</Link>
-              <Link href="/refund" className="block hover:text-primary">Refund Policy</Link>
-            </div>
-          </div>
-          <div className="mx-auto mt-8 flex max-w-[1280px] flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-[11px] dark:border-slate-800">
-            <span>© {new Date().getFullYear()} PrepArena. All rights reserved.</span>
-            <span>Guest browsing enabled · Login required only for personal progress &amp; purchases.</span>
-          </div>
-        </footer>
+        <SiteFooter />
       </div>
 
       {/* Mobile Bottom Navigation */}

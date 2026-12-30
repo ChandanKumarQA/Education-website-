@@ -4,13 +4,26 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Globe, RefreshCw, Search } from 'lucide-react';
 import { authed, formatINR } from '@/services/api';
 
-type Tab = 'homepage' | 'exams' | 'courses' | 'test-series' | 'lectures' | 'tests' | 'plans';
+type Tab = 'homepage' | 'footer' | 'exams' | 'courses' | 'test-series' | 'lectures' | 'tests' | 'plans';
 
 export default function AdminPublicVisibilityPage() {
   const [tab, setTab] = useState<Tab>('homepage');
   const [q, setQ] = useState('');
   const [data, setData] = useState<any>(null);
   const [settings, setSettings] = useState<any>({});
+  const [footerCfg, setFooterCfg] = useState<any>({
+    platformName: 'PrepArena',
+    addressLine1: '',
+    cityStatePin: 'India',
+    supportEmail: 'support@preparena.in',
+    supportPhone: '',
+    officeHours: '10 AM to 7 PM (Monday to Sunday)',
+    copyrightYear: '2026',
+    androidAppUrl: '',
+    iosAppUrl: '',
+    socialLinks: { instagram: '', youtube: '', facebook: '', telegram: '', whatsapp: '', linkedin: '', x: '' },
+    customLinks: [],
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -30,6 +43,7 @@ export default function AdminPublicVisibilityPage() {
       const res = await authed<any>(`/admin/public-visibility${qs}`);
       setData(res);
       setSettings(res.settings || {});
+      if (res.footerConfig) setFooterCfg(res.footerConfig);
     } catch (e: any) {
       setErr(e?.message || 'Failed to load public visibility controls');
     } finally {
@@ -53,6 +67,24 @@ export default function AdminPublicVisibilityPage() {
       notify('Homepage visibility settings saved!');
     } catch (e: any) {
       setErr(e?.message || 'Could not save settings');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveFooter(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setErr(null);
+    try {
+      const saved = await authed<any>('/admin/public-visibility/footer', {
+        method: 'PATCH',
+        body: JSON.stringify(footerCfg),
+      });
+      setFooterCfg(saved);
+      notify('Footer company details, app links & social links saved!');
+    } catch (e: any) {
+      setErr(e?.message || 'Could not save footer settings');
     } finally {
       setSaving(false);
     }
@@ -105,6 +137,7 @@ export default function AdminPublicVisibilityPage() {
         {(
           [
             ['homepage', 'Homepage Sections & Offer'],
+            ['footer', 'Footer & Company Info'],
             ['exams', 'Exams'],
             ['courses', 'Courses'],
             ['test-series', 'Test Series'],
@@ -126,7 +159,7 @@ export default function AdminPublicVisibilityPage() {
         ))}
       </div>
 
-      {tab !== 'homepage' && tab !== 'plans' && (
+      {tab !== 'homepage' && tab !== 'footer' && tab !== 'plans' && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -192,6 +225,129 @@ export default function AdminPublicVisibilityPage() {
             className="rounded-lg bg-primary px-5 py-2 text-xs font-bold text-white hover:bg-primary-dark disabled:opacity-50"
           >
             {saving ? 'Saving…' : 'Save Visibility Settings'}
+          </button>
+        </form>
+      )}
+
+      {tab === 'footer' && (
+        <form onSubmit={saveFooter} className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
+          <h3 className="text-sm font-bold">Company Information &amp; Legal Footer</h3>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <input placeholder="Platform Name (e.g. PrepArena)" value={footerCfg.platformName || ''} onChange={(e) => setFooterCfg({ ...footerCfg, platformName: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <input placeholder="Registered Office Street Address" value={footerCfg.addressLine1 || ''} onChange={(e) => setFooterCfg({ ...footerCfg, addressLine1: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <input placeholder="City, State, India – PIN Code" value={footerCfg.cityStatePin || ''} onChange={(e) => setFooterCfg({ ...footerCfg, cityStatePin: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <input type="email" placeholder="Support Email (mailto:)" value={footerCfg.supportEmail || ''} onChange={(e) => setFooterCfg({ ...footerCfg, supportEmail: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <input placeholder="Contact Number (tel:, e.g. +91 98765 43210)" value={footerCfg.supportPhone || ''} onChange={(e) => setFooterCfg({ ...footerCfg, supportPhone: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <input placeholder="Office Hours" value={footerCfg.officeHours || ''} onChange={(e) => setFooterCfg({ ...footerCfg, officeHours: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <input placeholder="Copyright Year (e.g. 2026)" value={footerCfg.copyrightYear || '2026'} onChange={(e) => setFooterCfg({ ...footerCfg, copyrightYear: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+          </div>
+
+          <h4 className="border-t border-slate-100 pt-4 text-sm font-bold dark:border-slate-800">Mobile App Store Links</h4>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <input placeholder="Google Play Store URL (https://play.google.com/...)" value={footerCfg.androidAppUrl || ''} onChange={(e) => setFooterCfg({ ...footerCfg, androidAppUrl: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <input placeholder="Apple App Store URL (https://apps.apple.com/...)" value={footerCfg.iosAppUrl || ''} onChange={(e) => setFooterCfg({ ...footerCfg, iosAppUrl: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+          </div>
+
+          <h4 className="border-t border-slate-100 pt-4 text-sm font-bold dark:border-slate-800">Social Media Official URLs</h4>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {([
+              ['instagram', 'Instagram URL'],
+              ['youtube', 'YouTube Channel URL'],
+              ['facebook', 'Facebook Page URL'],
+              ['telegram', 'Telegram Channel URL'],
+              ['whatsapp', 'WhatsApp Channel URL'],
+              ['linkedin', 'LinkedIn Company URL'],
+              ['x', 'X (Twitter) Profile URL'],
+            ] as const).map(([key, label]) => (
+              <input
+                key={key}
+                placeholder={label}
+                value={footerCfg.socialLinks?.[key] || ''}
+                onChange={(e) =>
+                  setFooterCfg({
+                    ...footerCfg,
+                    socialLinks: { ...(footerCfg.socialLinks || {}), [key]: e.target.value },
+                  })
+                }
+                className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+              />
+            ))}
+          </div>
+
+          <div className="space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-bold">Extra Custom Footer Links</h4>
+              <button
+                type="button"
+                onClick={() =>
+                  setFooterCfg({
+                    ...footerCfg,
+                    customLinks: [...(footerCfg.customLinks || []), { section: 'company', label: '', href: '/' }],
+                  })
+                }
+                className="rounded border border-primary/40 px-2.5 py-1 text-[11px] font-bold text-primary"
+              >
+                + Add Link
+              </button>
+            </div>
+            {(footerCfg.customLinks || []).map((cl: any, idx: number) => (
+              <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                <select
+                  value={cl.section}
+                  onChange={(e) => {
+                    const copy = [...footerCfg.customLinks];
+                    copy[idx] = { ...cl, section: e.target.value };
+                    setFooterCfg({ ...footerCfg, customLinks: copy });
+                  }}
+                  className="rounded-lg border px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                >
+                  <option value="company">Company</option>
+                  <option value="products">Products</option>
+                  <option value="exams">Popular Exams</option>
+                  <option value="legal">Legal</option>
+                </select>
+                <input
+                  placeholder="Label"
+                  value={cl.label}
+                  onChange={(e) => {
+                    const copy = [...footerCfg.customLinks];
+                    copy[idx] = { ...cl, label: e.target.value };
+                    setFooterCfg({ ...footerCfg, customLinks: copy });
+                  }}
+                  className="rounded-lg border px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                />
+                <input
+                  placeholder="/path or https://..."
+                  value={cl.href}
+                  onChange={(e) => {
+                    const copy = [...footerCfg.customLinks];
+                    copy[idx] = { ...cl, href: e.target.value };
+                    setFooterCfg({ ...footerCfg, customLinks: copy });
+                  }}
+                  className="rounded-lg border px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFooterCfg({
+                      ...footerCfg,
+                      customLinks: footerCfg.customLinks.filter((_: any, i: number) => i !== idx),
+                    })
+                  }
+                  className="rounded-lg border border-red-200 px-2 py-1.5 text-xs font-bold text-danger"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="rounded-lg bg-primary px-5 py-2 text-xs font-bold text-white hover:bg-primary-dark disabled:opacity-50"
+          >
+            {saving ? 'Saving…' : 'Save Footer Settings'}
           </button>
         </form>
       )}
