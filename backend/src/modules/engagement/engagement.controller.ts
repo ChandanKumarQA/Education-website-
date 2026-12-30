@@ -162,9 +162,26 @@ export class EngagementController {
       throw new ForbiddenException('Upgrade to PrepArena Pass to open or download this premium PDF note.');
     }
 
-    // If Admin uploaded an external real PDF URL, redirect directly
-    if (n.pdf_url && /^https?:\/\//i.test(String(n.pdf_url)) && !String(n.pdf_url).includes(`/notes/${id}/pdf`)) {
-      return res.redirect(302, String(n.pdf_url));
+    // If Admin uploaded an external real PDF/DOC URL or internal /api/v1/documents/:id file, serve it directly
+    if (n.pdf_url) {
+      const urlStr = String(n.pdf_url).trim();
+      const docMatch = urlStr.match(/\/documents\/([0-9a-f-]{36})/i);
+      if (docMatch) {
+        const [doc] = await this.db.query(
+          `SELECT original_filename, mime_type, data FROM uploaded_documents WHERE id = $1`,
+          [docMatch[1]],
+        );
+        if (doc) {
+          const disp = download === '1' || doc.mime_type !== 'application/pdf' ? 'attachment' : 'inline';
+          res.setHeader('Content-Type', doc.mime_type);
+          res.setHeader('Content-Disposition', `${disp}; filename="${String(doc.original_filename).replace(/["\r\n]/g, '')}"`);
+          res.setHeader('Content-Length', doc.data.length);
+          return res.status(200).send(doc.data);
+        }
+      }
+      if (/^https?:\/\//i.test(urlStr) && !urlStr.includes(`/notes/${id}/pdf`)) {
+        return res.redirect(302, urlStr);
+      }
     }
 
     const pdfBuffer = buildStudyNotePdfBuffer({
@@ -184,6 +201,34 @@ export class EngagementController {
     res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}.pdf"`);
     res.setHeader('Content-Length', pdfBuffer.length);
     return res.status(200).send(pdfBuffer);
+  }
+
+  @Get('documents/:id')
+  @UseGuards(OptionalAuthGuard)
+  async serveUploadedDocument(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('download') download: string,
+    @CurrentUser() u: AuthUser | undefined,
+    @Res() res: any,
+  ) {
+    const [noteRef] = await this.db.query(
+      `SELECT access_type, exam_id FROM study_notes WHERE pdf_url LIKE '%' || $1 || '%' AND deleted_at IS NULL LIMIT 1`,
+      [id],
+    );
+    if (noteRef && noteRef.access_type !== 'free') {
+      const ok = u && (u.role === 'admin' || u.role === 'super_admin' || u.role === 'teacher' || (await this.entitlements.hasEntitlement(u.id, 'notes', noteRef.exam_id)));
+      if (!ok) throw new ForbiddenException('Upgrade to PrepArena Pass to access this document.');
+    }
+    const [doc] = await this.db.query(
+      `SELECT original_filename, mime_type, data FROM uploaded_documents WHERE id = $1`,
+      [id],
+    );
+    if (!doc) throw new NotFoundException('Document not found');
+    const disp = download === '1' || doc.mime_type !== 'application/pdf' ? 'attachment' : 'inline';
+    res.setHeader('Content-Type', doc.mime_type);
+    res.setHeader('Content-Disposition', `${disp}; filename="${String(doc.original_filename).replace(/["\r\n]/g, '')}"`);
+    res.setHeader('Content-Length', doc.data.length);
+    return res.status(200).send(doc.data);
   }
 
   // Books (BOOK-001..005)

@@ -413,16 +413,84 @@ export class AdminPreparenaController {
   }
 
   // Content CRUD: Notes, Books, Current Affairs, Jobs, Live Classes, Banners, CMS, Selections, Support Tickets, Doubts, Audit Logs
-  @Get('notes') adminNotes() { return this.db.query(`SELECT id, title, note_type AS "noteType", access_type AS "accessType", status, revised_at AS "revisedAt" FROM study_notes WHERE deleted_at IS NULL ORDER BY updated_at DESC LIMIT 200`); }
-  @Post('notes') async addNote(@Body() d: any, @CurrentUser() u: AuthUser) {
-    const [row] = await this.db.query(`INSERT INTO study_notes (exam_id, subject_id, title, note_type, language, summary, body, access_type, status, author_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'published',$9) RETURNING id, title`, [d.examId ?? null, d.subjectId ?? null, d.title, d.noteType || 'notes', d.language || 'en', d.summary ?? null, d.body || '', d.accessType || 'free', u.id]);
-    await this.audit(u, 'note.create', 'study_notes', row.id, { title: d.title }); return row;
+  @Post('documents/upload')
+  async uploadDocument(
+    @Body() d: { filename?: string; mimeType?: string; base64Data?: string },
+    @CurrentUser() u: AuthUser,
+  ) {
+    const filename = String(d.filename || '').trim();
+    const rawB64 = String(d.base64Data || '').replace(/^data:[^;]+;base64,/, '').trim();
+    if (!filename || !rawB64) {
+      throw new BadRequestException('File name and file contents are required.');
+    }
+    const lower = filename.toLowerCase();
+    const allowedExt = lower.endsWith('.pdf') || lower.endsWith('.doc') || lower.endsWith('.docx');
+    if (!allowedExt) {
+      throw new BadRequestException('Only PDF (.pdf) and Word (.doc, .docx) files are allowed.');
+    }
+    const mimeType = lower.endsWith('.pdf')
+      ? 'application/pdf'
+      : lower.endsWith('.docx')
+      ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      : 'application/msword';
+
+    const buf = Buffer.from(rawB64, 'base64');
+    if (buf.length === 0) throw new BadRequestException('Uploaded file is empty.');
+    if (buf.length > 10 * 1024 * 1024) {
+      throw new BadRequestException('Maximum file size is 10 MB.');
+    }
+
+    const [row] = await this.db.query(
+      `INSERT INTO uploaded_documents (original_filename, mime_type, size_bytes, data, uploaded_by)
+       VALUES ($1,$2,$3,$4,$5)
+       RETURNING id, original_filename AS filename, mime_type AS "mimeType", size_bytes AS "sizeBytes"`,
+      [filename.slice(0, 180), mimeType, buf.length, buf, u.id],
+    );
+    await this.audit(u, 'document.upload', 'uploaded_documents', row.id, { filename: row.filename, sizeBytes: row.sizeBytes });
+    const apiBase = (process.env.PUBLIC_API_URL || '').replace(/\/$/, '');
+    const relativeUrl = `/api/v1/documents/${row.id}`;
+    return {
+      ...row,
+      url: apiBase ? `${apiBase}/documents/${row.id}` : relativeUrl,
+      relativePath: `/documents/${row.id}`,
+    };
   }
 
-  @Get('books') adminBooks() { return this.db.query(`SELECT id, title, author, pages, access_type AS "accessType", status FROM books WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 200`); }
+  @Get('notes') adminNotes() {
+    return this.db.query(
+      `SELECT n.id, n.title, n.note_type AS "noteType", n.access_type AS "accessType",
+              n.pdf_url AS "pdfUrl", n.exam_id AS "examId", e.short_name AS "examShort",
+              n.status, n.revised_at AS "revisedAt"
+       FROM study_notes n LEFT JOIN exams e ON e.id = n.exam_id
+       WHERE n.deleted_at IS NULL ORDER BY n.updated_at DESC LIMIT 250`,
+    );
+  }
+  @Post('notes') async addNote(@Body() d: any, @CurrentUser() u: AuthUser) {
+    const [row] = await this.db.query(
+      `INSERT INTO study_notes (exam_id, subject_id, title, note_type, language, summary, body, pdf_url, access_type, status, author_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'published',$10)
+       RETURNING id, title, pdf_url AS "pdfUrl"`,
+      [d.examId || null, d.subjectId || null, d.title, d.noteType || 'notes', d.language || 'en', d.summary ?? null, d.body || '', d.pdfUrl?.trim() || null, d.accessType || 'free', u.id],
+    );
+    await this.audit(u, 'note.create', 'study_notes', row.id, { title: d.title, hasFile: Boolean(d.pdfUrl) });
+    return row;
+  }
+
+  @Get('books') adminBooks() {
+    return this.db.query(
+      `SELECT id, title, author, pages, pdf_url AS "pdfUrl", access_type AS "accessType", status
+       FROM books WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 200`,
+    );
+  }
   @Post('books') async addBook(@Body() d: any, @CurrentUser() u: AuthUser) {
-    const [row] = await this.db.query(`INSERT INTO books (exam_id, subject_id, title, author, description, pages, access_type, price_paise, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'published') RETURNING id, title`, [d.examId ?? null, d.subjectId ?? null, d.title, d.author ?? null, d.description ?? null, Number(d.pages || 0), d.accessType || 'free', Number(d.pricePaise || 0)]);
-    await this.audit(u, 'book.create', 'books', row.id, { title: d.title }); return row;
+    const [row] = await this.db.query(
+      `INSERT INTO books (exam_id, subject_id, title, author, description, pages, pdf_url, access_type, price_paise, status, allow_download)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'published',$10)
+       RETURNING id, title, pdf_url AS "pdfUrl"`,
+      [d.examId || null, d.subjectId || null, d.title, d.author ?? null, d.description ?? null, Number(d.pages || 0), d.pdfUrl?.trim() || null, d.accessType || 'free', Number(d.pricePaise || 0), Boolean(d.allowDownload)],
+    );
+    await this.audit(u, 'book.create', 'books', row.id, { title: d.title, hasFile: Boolean(d.pdfUrl) });
+    return row;
   }
 
   // Current Affairs — Full CRUD
