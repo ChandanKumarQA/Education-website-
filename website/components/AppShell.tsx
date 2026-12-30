@@ -703,7 +703,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6">{children}</main>
 
           <div id="google_translate_element" className="hidden" aria-hidden="true" />
-          <SiteFooter />
         </div>
       </div>
     );
