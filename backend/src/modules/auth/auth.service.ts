@@ -389,6 +389,72 @@ export class AuthService {
     return { ok: true, status: 'active' };
   }
 
+  getProviders() {
+    const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim() || '';
+    return {
+      googleConfigured: Boolean(googleClientId),
+      googleClientId: googleClientId || null,
+      appleConfigured: Boolean(process.env.APPLE_CLIENT_ID?.trim()),
+    };
+  }
+
+  async verifyGoogleLogin(idToken: string, device?: DeviceMeta) {
+    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    if (!clientId) {
+      throw new ServiceUnavailableException(
+        'Google Sign-In is pending external credentials (GOOGLE_CLIENT_ID on Render backend).',
+      );
+    }
+    if (!idToken?.trim()) {
+      throw new BadRequestException('Google ID token is required.');
+    }
+    const verifyRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken.trim())}`,
+    );
+    if (!verifyRes.ok) {
+      throw new UnauthorizedException('Invalid or expired Google Sign-In token.');
+    }
+    const info: any = await verifyRes.json();
+    if (info.aud !== clientId) {
+      throw new UnauthorizedException('Google token audience mismatch.');
+    }
+    if (!(info.email_verified === 'true' || info.email_verified === true) || !info.email) {
+      throw new UnauthorizedException('Google account email must be verified.');
+    }
+
+    const email = String(info.email).trim().toLowerCase();
+    const fullName = String(info.name || info.given_name || email.split('@')[0] || 'Student').trim();
+
+    let [u] = await this.db.query(
+      'SELECT id, role, full_name, email, mobile, status FROM users WHERE lower(email) = $1 AND deleted_at IS NULL',
+      [email],
+    );
+    if (!u) {
+      [u] = await this.db.query(
+        `INSERT INTO users (email, password_hash, full_name, role, email_verified, status, is_active)
+         VALUES ($1, $2, $3, 'student', true, 'active', true)
+         RETURNING id, role, full_name, email, mobile, status`,
+        [email, await bcrypt.hash(randomBytes(24).toString('hex'), 10), fullName],
+      );
+      await this.db.query(
+        'INSERT INTO student_profiles (user_id) VALUES ($1) ON CONFLICT DO NOTHING',
+        [u.id],
+      );
+    } else if (u.status === 'blocked') {
+      throw new ForbiddenException('Account is blocked. Please contact support.');
+    } else {
+      await this.db.query(
+        'UPDATE users SET email_verified = true, last_login_at = now() WHERE id = $1',
+        [u.id],
+      );
+    }
+
+    return {
+      user: { id: u.id, fullName: u.full_name, email: u.email, mobile: u.mobile, role: u.role },
+      ...(await this.issue(u, undefined, device)),
+    };
+  }
+
   async oauthNotConfigured(provider: 'google' | 'apple') {
     const envVar = provider === 'google' ? 'GOOGLE_CLIENT_ID' : 'APPLE_CLIENT_ID';
     if (!process.env[envVar]) {

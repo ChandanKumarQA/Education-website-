@@ -133,7 +133,7 @@ export class PublicController {
          ORDER BY ec.sort_order ASC, ec.name ASC`,
       ),
       this.db.query(
-        `SELECT e.id, e.name, e.slug, e.short_name AS "shortName", e.description,
+        `SELECT e.id, e.name, e.slug, e.short_name AS "shortName", e.description, e.logo_url AS "logoUrl",
                 e.is_popular AS "isPopular", e.is_upcoming AS "isUpcoming", e.exam_date AS "examDate",
                 e.requires_branch AS "requiresBranch",
                 ec.name AS "categoryName", ec.slug AS "categorySlug",
@@ -351,7 +351,7 @@ export class PublicController {
          ORDER BY ec.sort_order ASC, ec.name ASC`,
       ),
       this.db.query(
-        `SELECT e.id, e.name, e.slug, e.short_name AS "shortName", e.description,
+        `SELECT e.id, e.name, e.slug, e.short_name AS "shortName", e.description, e.logo_url AS "logoUrl",
                 e.is_popular AS "isPopular", e.is_upcoming AS "isUpcoming", e.exam_date AS "examDate",
                 e.requires_branch AS "requiresBranch",
                 ec.name AS "categoryName", ec.slug AS "categorySlug",

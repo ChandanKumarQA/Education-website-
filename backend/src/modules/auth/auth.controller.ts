@@ -45,6 +45,10 @@ class ForgotDto {
   @IsEmail() email: string;
 }
 
+class GoogleDto extends DeviceDto {
+  @IsString() idToken: string;
+}
+
 class ResetDto {
   @IsString() token: string;
   @IsString() @MinLength(8) newPassword: string;
@@ -120,9 +124,18 @@ export class AuthController {
     return this.s.resetPassword(d.token, d.newPassword);
   }
 
+  @Get('providers')
+  providers() {
+    return this.s.getProviders();
+  }
+
   @Post('oauth/google')
-  google() {
-    return this.s.oauthNotConfigured('google');
+  google(@Body() d: GoogleDto) {
+    return this.s.verifyGoogleLogin(d?.idToken, {
+      deviceKey: d?.deviceKey,
+      platform: d?.platform,
+      deviceName: d?.deviceName,
+    });
   }
 
   @Post('oauth/apple')

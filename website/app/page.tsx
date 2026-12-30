@@ -30,6 +30,7 @@ import {
   Users,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import ExamIcon from '@/components/ExamIcon';
 import { api, formatDateIST, formatDuration, formatINR, getAccessToken } from '@/services/api';
 import { branchUrlSegment } from '@/lib/seo';
 
@@ -56,6 +57,7 @@ interface OverviewPayload {
     categorySlug: string;
     isPopular: boolean;
     isUpcoming: boolean;
+    logoUrl?: string | null;
   }>;
   engineeringCombos: Array<{
     examId: string;
@@ -259,8 +261,15 @@ export default function HomePage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {filteredExams.map((ex) => (
               <Link key={ex.id} href={`/exams/${ex.slug}`} className="group flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
-                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-white">
-                  <Compass className="h-5 w-5" />
+                <div className="mb-2.5 transition group-hover:scale-105">
+                  <ExamIcon
+                    name={ex.name}
+                    shortName={ex.shortName}
+                    slug={ex.slug}
+                    categorySlug={ex.categorySlug}
+                    logoUrl={ex.logoUrl}
+                    size="md"
+                  />
                 </div>
                 <p className="line-clamp-1 text-sm font-extrabold text-ink dark:text-white">{ex.shortName || ex.name}</p>
                 <p className="mt-0.5 line-clamp-1 text-[11px] text-ink-muted">{ex.categoryName}</p>

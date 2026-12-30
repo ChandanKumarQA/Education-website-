@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { api, clearSession, getStoredUser, SessionUser } from '@/services/api';
 import SiteFooter from '@/components/SiteFooter';
+import AuthModal from '@/components/AuthModal';
 
 declare global {
   interface Window {
@@ -115,6 +116,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [examsOpen, setExamsOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [authModal, setAuthModal] = useState<'login' | 'signup' | null>(null);
   const [dark, setDark] = useState(false);
   const [lang, setLang] = useState<'EN' | 'HI'>('EN');
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -466,18 +468,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             ) : (
               <div className="flex items-center gap-1.5">
-                <Link
-                  href={loginHref}
+                <button
+                  type="button"
+                  onClick={() => setAuthModal('login')}
                   className="rounded-lg border border-primary/40 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/5 dark:text-primary-soft"
                 >
                   Login
-                </Link>
-                <Link
-                  href={signupHref}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuthModal('signup')}
                   className="hidden rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white hover:bg-primary-dark sm:inline-flex"
                 >
                   Sign Up
-                </Link>
+                </button>
               </div>
             )}
           </div>
@@ -579,6 +583,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Hidden Google Translate mount */}
       <div id="google_translate_element" className="hidden" aria-hidden="true" />
+
+      {/* Testbook-style Login / Sign Up Popup with Google & Mobile OTP */}
+      <AuthModal
+        open={authModal !== null}
+        initialMode={authModal || 'login'}
+        nextPath={pathname && pathname !== '/' && pathname !== '/login' && pathname !== '/register' ? pathname : null}
+        onClose={() => setAuthModal(null)}
+      />
 
       {/* Complete Dark-Navy Testbook-Style Footer */}
       <SiteFooter />

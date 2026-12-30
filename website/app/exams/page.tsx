@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Compass, Cpu, Search } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import ExamIcon from '@/components/ExamIcon';
 import { api } from '@/services/api';
 import { branchUrlSegment } from '@/lib/seo';
 
@@ -25,6 +26,7 @@ interface ExamItem {
   requiresBranch?: boolean;
   isPopular?: boolean;
   isUpcoming?: boolean;
+  logoUrl?: string | null;
   branches: ExamBranch[];
 }
 
@@ -186,8 +188,20 @@ function PublicExamsInner() {
                       </span>
                     )}
                   </div>
-                  <h3 className="text-base font-extrabold text-ink dark:text-white">{ex.name}</h3>
-                  {ex.description && <p className="line-clamp-2 text-xs text-ink-muted">{ex.description}</p>}
+                  <div className="flex items-start gap-3">
+                    <ExamIcon
+                      name={ex.name}
+                      shortName={ex.shortName}
+                      slug={ex.slug}
+                      categorySlug={ex.categorySlug}
+                      logoUrl={ex.logoUrl}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <h3 className="text-base font-extrabold text-ink dark:text-white">{ex.name}</h3>
+                      {ex.description && <p className="line-clamp-2 text-xs text-ink-muted">{ex.description}</p>}
+                    </div>
+                  </div>
                   {ex.branches.length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-1">
                       {ex.branches.map((b) => (
