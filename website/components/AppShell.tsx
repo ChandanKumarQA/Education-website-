@@ -217,8 +217,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     localStorage.setItem('preparena_theme', next ? 'dark' : 'light');
   }
 
-  function toggleLang() {
-    if (lang === 'EN') {
+  function selectLang(target: 'EN' | 'HI') {
+    if (target === lang) return;
+    if (target === 'HI') {
       setLang('HI');
       localStorage.setItem('preparena_lang', 'HI');
       setGoogTransCookie('HI');
@@ -412,20 +413,37 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Right: Language + Theme + Get Pass + Auth */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={toggleLang}
+            <div
               translate="no"
-              className={`notranslate inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${
-                lang === 'HI'
-                  ? 'border-primary bg-primary text-white'
-                  : 'border-slate-200 text-slate-700 hover:border-primary dark:border-slate-700 dark:text-slate-200'
-              }`}
-              aria-label={lang === 'EN' ? 'Translate page to Hindi' : 'Switch page back to English'}
-              title={lang === 'EN' ? 'Switch to Hindi (Google Translate)' : 'Switch to English'}
+              role="group"
+              aria-label="Language switcher"
+              className="notranslate inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-bold dark:border-slate-700 dark:bg-slate-800"
             >
-              <Globe className="h-3.5 w-3.5" /> {lang === 'EN' ? 'हिंदी' : 'EN'}
-            </button>
+              <button
+                type="button"
+                onClick={() => selectLang('EN')}
+                aria-pressed={lang === 'EN'}
+                className={`rounded-md px-2 py-1 transition ${
+                  lang === 'EN'
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-slate-600 hover:text-primary dark:text-slate-300'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => selectLang('HI')}
+                aria-pressed={lang === 'HI'}
+                className={`rounded-md px-2 py-1 transition ${
+                  lang === 'HI'
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-slate-600 hover:text-primary dark:text-slate-300'
+                }`}
+              >
+                हिंदी
+              </button>
+            </div>
 
             <button
               type="button"
