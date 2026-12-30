@@ -67,6 +67,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     title: 'UPLOAD & CREATE',
     items: [
       { label: 'Test Series Upload', href: '/dashboard/admin/cms-test-series', icon: FileSpreadsheet },
+      { label: 'Practice Questions CMS', href: '/dashboard/admin/cms-practice', icon: HelpCircle },
       { label: 'Recorded Lectures', href: '/dashboard/admin/cms-videos', icon: Film },
       { label: 'Live Classes', href: '/dashboard/admin/cms-live-classes', icon: Video },
       { label: 'Current Affairs', href: '/dashboard/admin/cms-current-affairs', icon: Newspaper },

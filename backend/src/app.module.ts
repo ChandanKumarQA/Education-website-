@@ -15,6 +15,7 @@ import { CmsModule } from './modules/cms/cms.module';
 import { EngineeringModule } from './modules/engineering/engineering.module';
 import { ExamSelectionModule } from './modules/exam-selection/exam-selection.module';
 import { PublicModule } from './modules/public/public.module';
+import { PracticeModule } from './modules/practice/practice.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { PublicModule } from './modules/public/public.module';
     EngineeringModule,
     ExamSelectionModule,
     PublicModule,
+    PracticeModule,
     TestsModule,
     AdminModule,
     PlatformModule,

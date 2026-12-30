@@ -117,8 +117,8 @@ export default function UploadCenterPage() {
     {
       title: 'Question Bank (Bulk CSV)',
       desc: 'Import reusable bilingual questions in bulk via CSV, approve/reject reviewer queue, and attach to any test.',
-      href: '/dashboard/admin/question-bank',
-      cta: 'Upload Questions CSV',
+      href: '/dashboard/admin/cms-practice',
+      cta: 'Open Practice CMS',
       icon: HelpCircle,
       accent: 'bg-cyan-50 text-cyan-700 border-cyan-200',
       stat: summary ? `${summary.questions} Questions` : '—',
