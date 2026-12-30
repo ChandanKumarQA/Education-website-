@@ -22,22 +22,58 @@ class _S extends State<ExamScreen> {
         if (l <= Duration.zero) { _submit(); } else { setState(() => left = l); }
       });
       setState(() {});
-    } catch (_) { setState(() => err = 'Cannot start test (purchase required or no questions)'); }
+    } catch (e) { setState(() => err = formatApiError(e)); }
   }
   Future<void> _submit() async {
     if (submitting) return; submitting = true; timer?.cancel();
     try {
       final r = await widget.api.dio.post('/tests/attempts/$attempt/submit', data: {'answers': [for (final q in qs) {'questionId': q['id'], if (ans[q['id']] != null) 'optionId': ans[q['id']], 'markedForReview': review[q['id']] ?? false}]});
       setState(() => result = Map<String, dynamic>.from(r.data));
-    } catch (_) { setState(() => err = 'Submit failed. Check connection and retry.'); submitting = false; }
+    } catch (e) { setState(() => err = formatApiError(e)); submitting = false; }
   }
   @override void dispose() { timer?.cancel(); super.dispose(); }
   String get clock => '${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')}';
   @override Widget build(BuildContext c) {
-    if (err != null) return Scaffold(appBar: AppBar(), body: Center(child: Text(err!)));
-    if (result != null) return Scaffold(appBar: AppBar(title: const Text('Result')), body: Padding(padding: const EdgeInsets.all(24), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Score: ${result!['score']}', style: Theme.of(c).textTheme.headlineMedium), Text('Correct ${result!['correct']} · Wrong ${result!['wrong']} · Skipped ${result!['unattempted']}'), Text('Accuracy ${result!['accuracy']}%'),
-      const Spacer(), FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Done'))])));
+    if (err != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Exam')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(err!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Go back')),
+            ]),
+          ),
+        ),
+      );
+    }
+    if (result != null) {
+      final rank = result!['rank'];
+      final percentile = result!['percentile'];
+      return Scaffold(
+        appBar: AppBar(title: const Text('Result')),
+        body: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Score: ${result!['score']}', style: Theme.of(c).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text('Correct ${result!['correct']} · Wrong ${result!['wrong']} · Skipped ${result!['unattempted']}'),
+            Text('Accuracy ${result!['accuracy']}%'),
+            if (rank != null || percentile != null) ...[
+              const SizedBox(height: 12),
+              Wrap(spacing: 12, children: [
+                if (rank != null) Chip(avatar: const Icon(Icons.emoji_events, size: 18), label: Text('Rank #$rank')),
+                if (percentile != null) Chip(avatar: const Icon(Icons.trending_up, size: 18), label: Text('Percentile $percentile')),
+              ]),
+            ],
+            const Spacer(),
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Done'))),
+          ]),
+        ),
+      );
+    }
     if (qs.isEmpty) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final q = qs[i]; final id = q['id'] as String;
     return PopScope(canPop: false, child: Scaffold(
