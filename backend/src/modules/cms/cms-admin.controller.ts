@@ -60,24 +60,29 @@ export class CmsAdminController {
   // =========================================================
 
   @Get('test-series')
-  listTestSeries(@Query('search') search?: string) {
+  listTestSeries(@Query('search') search?: string, @Query('examId') examId?: string) {
     return this.db.query(
       `SELECT ts.id, ts.title, ts.description, ts.category, ts.access_type AS "accessType",
               ts.original_price_paise AS "originalPricePaise", ts.discount_price_paise AS "discountPricePaise",
-              ts.thumbnail_url AS "thumbnailUrl", ts.exam_id AS "examId", ts.subject_id AS "subjectId",
-              ts.category_id AS "categoryId", ts.validity_days AS "validityDays",
+              ts.thumbnail_url AS "thumbnailUrl", ts.exam_id AS "examId", ts.branch_id AS "branchId",
+              ts.subject_id AS "subjectId", ts.category_id AS "categoryId", ts.validity_days AS "validityDays",
               ts.is_published AS "isPublished", ts.status,
               ts.scheduled_publish_at AS "scheduledPublishAt", ts.created_at AS "createdAt",
-              e.name AS "examName", s.name AS "subjectName",
+              e.name AS "examName", ec.name AS "categoryName",
+              b.code AS "branchCode", b.name AS "branchName",
+              s.name AS "subjectName",
               (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.deleted_at IS NULL) AS "testsCount",
               (SELECT count(*)::int FROM test_attempts a JOIN tests t ON t.id = a.test_id WHERE t.series_id = ts.id) AS "attemptsCount"
        FROM test_series ts
        LEFT JOIN exams e ON e.id = ts.exam_id
+       LEFT JOIN exam_categories ec ON ec.id = e.category_id
+       LEFT JOIN exam_branches b ON b.id = ts.branch_id
        LEFT JOIN exam_subjects s ON s.id = ts.subject_id
        WHERE ts.deleted_at IS NULL
-         AND ($1::text IS NULL OR ts.title ILIKE '%' || $1 || '%')
-       ORDER BY ts.created_at DESC`,
-      [search || null],
+         AND ($1::text IS NULL OR ts.title ILIKE '%' || $1 || '%' OR COALESCE(e.name, '') ILIKE '%' || $1 || '%')
+         AND ($2::uuid IS NULL OR ts.exam_id = $2::uuid)
+       ORDER BY (CASE WHEN ts.title ILIKE '[DEMO]%' THEN 1 ELSE 0 END) ASC, ts.created_at DESC`,
+      [search?.trim() || null, examId || null],
     );
   }
 
@@ -85,31 +90,45 @@ export class CmsAdminController {
   async createTestSeries(@Body() d: any, @CurrentUser() u: AuthUser) {
     if (!d.title?.trim()) throw new BadRequestException('Title is required');
     const isPub = d.status === 'published' || Boolean(d.isPublished);
-    const [row] = await this.db.query(
-      `INSERT INTO test_series
-       (title, description, exam_id, subject_id, category_id, category, access_type,
-        original_price_paise, discount_price_paise, thumbnail_url, validity_days,
-        is_published, status, scheduled_publish_at, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-       RETURNING id, title, status, is_published AS "isPublished"`,
-      [
-        d.title.trim(),
-        d.description || '',
-        d.examId || null,
-        d.subjectId || null,
-        d.categoryId || null,
-        d.category || (d.accessType === 'FREE' ? 'free' : 'paid'),
-        d.accessType || 'FREE',
-        Number(d.originalPricePaise || 0),
-        Number(d.discountPricePaise ?? d.originalPricePaise ?? 0),
-        d.thumbnailUrl || null,
-        d.validityDays ? Number(d.validityDays) : 365,
-        isPub,
-        d.status || (isPub ? 'published' : 'draft'),
-        d.scheduledPublishAt || null,
-        u.id,
-      ],
-    );
+    const examId = d.examId || null;
+    const branchId = examId ? (d.branchId || null) : null;
+    const row = await this.db.tx(async (c) => {
+      const { rows: [created] } = await c.query(
+        `INSERT INTO test_series
+         (title, description, exam_id, branch_id, subject_id, category_id, category, access_type,
+          original_price_paise, discount_price_paise, thumbnail_url, validity_days,
+          is_published, status, scheduled_publish_at, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+         RETURNING id, title, exam_id AS "examId", branch_id AS "branchId", status, is_published AS "isPublished"`,
+        [
+          d.title.trim(),
+          d.description || '',
+          examId,
+          branchId,
+          d.subjectId || null,
+          d.categoryId || null,
+          d.category || (d.accessType === 'FREE' ? 'free' : 'paid'),
+          d.accessType || 'FREE',
+          Number(d.originalPricePaise || 0),
+          Number(d.discountPricePaise ?? d.originalPricePaise ?? 0),
+          d.thumbnailUrl || null,
+          d.validityDays ? Number(d.validityDays) : 365,
+          isPub,
+          d.status || (isPub ? 'published' : 'draft'),
+          d.scheduledPublishAt || null,
+          u.id,
+        ],
+      );
+      if (examId) {
+        await c.query(
+          `INSERT INTO content_exam_mappings (content_type, content_id, exam_id, branch_id)
+           VALUES ('test_series', $1, $2, $3)
+           ON CONFLICT DO NOTHING`,
+          [created.id, examId, branchId],
+        );
+      }
+      return created;
+    });
     await this.audit(u, 'test_series.create', 'test_series', row.id, d);
     return row;
   }
@@ -119,39 +138,76 @@ export class CmsAdminController {
     const [before] = await this.db.query(`SELECT * FROM test_series WHERE id = $1 AND deleted_at IS NULL`, [id]);
     if (!before) throw new NotFoundException('Test series not found');
     const isPub = d.status === 'published' ? true : d.status === 'draft' || d.status === 'unpublished' || d.status === 'scheduled' ? false : d.isPublished ?? before.is_published;
-    const [row] = await this.db.query(
-      `UPDATE test_series SET
-         title = COALESCE($2, title),
-         description = COALESCE($3, description),
-         exam_id = COALESCE($4, exam_id),
-         subject_id = COALESCE($5, subject_id),
-         category_id = COALESCE($6, category_id),
-         access_type = COALESCE($7, access_type),
-         original_price_paise = COALESCE($8, original_price_paise),
-         discount_price_paise = COALESCE($9, discount_price_paise),
-         thumbnail_url = COALESCE($10, thumbnail_url),
-         status = COALESCE($11, status),
-         is_published = $12,
-         scheduled_publish_at = COALESCE($13, scheduled_publish_at),
-         updated_at = now()
-       WHERE id = $1
-       RETURNING id, title, status, is_published AS "isPublished"`,
-      [
-        id,
-        d.title ?? null,
-        d.description ?? null,
-        d.examId ?? null,
-        d.subjectId ?? null,
-        d.categoryId ?? null,
-        d.accessType ?? null,
-        d.originalPricePaise != null ? Number(d.originalPricePaise) : null,
-        d.discountPricePaise != null ? Number(d.discountPricePaise) : null,
-        d.thumbnailUrl ?? null,
-        d.status ?? null,
-        isPub,
-        d.scheduledPublishAt ?? null,
-      ],
-    );
+    const hasExamChange = 'examId' in d;
+    const hasBranchChange = 'branchId' in d;
+    const nextExamId = hasExamChange ? (d.examId || null) : before.exam_id;
+    const nextBranchId = !nextExamId
+      ? null
+      : hasBranchChange
+        ? (d.branchId || null)
+        : (hasExamChange && d.examId !== before.exam_id ? null : before.branch_id);
+
+    const row = await this.db.tx(async (c) => {
+      const { rows: [updated] } = await c.query(
+        `UPDATE test_series SET
+           title = COALESCE($2, title),
+           description = COALESCE($3, description),
+           exam_id = $4,
+           branch_id = $5,
+           subject_id = COALESCE($6, subject_id),
+           category_id = COALESCE($7, category_id),
+           access_type = COALESCE($8, access_type),
+           original_price_paise = COALESCE($9, original_price_paise),
+           discount_price_paise = COALESCE($10, discount_price_paise),
+           thumbnail_url = COALESCE($11, thumbnail_url),
+           status = COALESCE($12, status),
+           is_published = $13,
+           scheduled_publish_at = COALESCE($14, scheduled_publish_at),
+           updated_at = now()
+         WHERE id = $1
+         RETURNING id, title, exam_id AS "examId", branch_id AS "branchId", status, is_published AS "isPublished"`,
+        [
+          id,
+          d.title ?? null,
+          d.description ?? null,
+          nextExamId,
+          nextBranchId,
+          d.subjectId ?? null,
+          d.categoryId ?? null,
+          d.accessType ?? null,
+          d.originalPricePaise != null ? Number(d.originalPricePaise) : null,
+          d.discountPricePaise != null ? Number(d.discountPricePaise) : null,
+          d.thumbnailUrl ?? null,
+          d.status ?? null,
+          isPub,
+          d.scheduledPublishAt ?? null,
+        ],
+      );
+
+      if (hasExamChange || hasBranchChange) {
+        if (before.exam_id && (before.exam_id !== nextExamId || before.branch_id !== nextBranchId)) {
+          await c.query(
+            `DELETE FROM content_exam_mappings
+             WHERE content_type = 'test_series' AND content_id = $1
+               AND exam_id = $2 AND branch_id IS NOT DISTINCT FROM $3`,
+            [id, before.exam_id, before.branch_id],
+          );
+        }
+        if (nextExamId) {
+          await c.query(
+            `INSERT INTO content_exam_mappings (content_type, content_id, exam_id, branch_id)
+             VALUES ('test_series', $1, $2, $3)
+             ON CONFLICT DO NOTHING`,
+            [id, nextExamId, nextBranchId],
+          );
+        }
+        await c.query(
+          `UPDATE tests SET exam_id = $2, branch_id = $3 WHERE series_id = $1 AND deleted_at IS NULL`,
+          [id, nextExamId, nextBranchId],
+        );
+      }
+      return updated;
+    });
     await this.audit(u, 'test_series.update', 'test_series', id, row, before);
     return row;
   }
@@ -163,14 +219,15 @@ export class CmsAdminController {
       if (!src) throw new NotFoundException('Test series not found');
       const { rows: [copy] } = await c.query(
         `INSERT INTO test_series
-         (title, description, exam_id, subject_id, category_id, category, access_type,
+         (title, description, exam_id, branch_id, subject_id, category_id, category, access_type,
           original_price_paise, discount_price_paise, thumbnail_url, validity_days, is_published, status, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,false,'draft',$12)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,false,'draft',$13)
          RETURNING id, title, status`,
         [
           `${src.title} (Copy)`,
           src.description,
           src.exam_id,
+          src.branch_id,
           src.subject_id,
           src.category_id,
           src.category,
@@ -182,20 +239,28 @@ export class CmsAdminController {
           u.id,
         ],
       );
+      if (src.exam_id) {
+        await c.query(
+          `INSERT INTO content_exam_mappings (content_type, content_id, exam_id, branch_id)
+           VALUES ('test_series', $1, $2, $3)
+           ON CONFLICT DO NOTHING`,
+          [copy.id, src.exam_id, src.branch_id || null],
+        );
+      }
       const { rows: tests } = await c.query(`SELECT * FROM tests WHERE series_id = $1 AND deleted_at IS NULL`, [id]);
       for (const t of tests) {
         const { rows: [tc] } = await c.query(
           `INSERT INTO tests
-           (series_id, exam_id, title, duration_min, marks_per_question, negative_marks, access_type, test_type, instructions, is_published, status)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,false,'draft') RETURNING id`,
-          [copy.id, t.exam_id, t.title, t.duration_min, t.marks_per_question, t.negative_marks, t.access_type, t.test_type, t.instructions],
+           (series_id, exam_id, branch_id, title, duration_min, marks_per_question, negative_marks, access_type, test_type, instructions, is_published, status)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,false,'draft') RETURNING id`,
+          [copy.id, t.exam_id, t.branch_id, t.title, t.duration_min, t.marks_per_question, t.negative_marks, t.access_type, t.test_type, t.instructions],
         );
         const { rows: qs } = await c.query(`SELECT * FROM questions WHERE test_id = $1`, [t.id]);
         for (const q of qs) {
           const { rows: [qc] } = await c.query(
-            `INSERT INTO questions (test_id, subject_id, chapter_id, body, explanation, created_by)
-             VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-            [tc.id, q.subject_id, q.chapter_id, q.body, q.explanation, u.id],
+            `INSERT INTO questions (test_id, subject_id, chapter_id, body, explanation, question_type, marks, negative_marks, numerical_answer, numerical_tolerance, partial_credit, created_by)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+            [tc.id, q.subject_id, q.chapter_id, q.body, q.explanation, q.question_type || 'single_mcq', q.marks, q.negative_marks, q.numerical_answer, q.numerical_tolerance ?? 0.01, q.partial_credit ?? false, u.id],
           );
           const { rows: opts } = await c.query(`SELECT body, is_correct FROM question_options WHERE question_id = $1`, [q.id]);
           for (const o of opts) {
@@ -234,15 +299,23 @@ export class CmsAdminController {
 
   @Post('test-series/:id/tests')
   async createTestInSeries(@Param('id', ParseUUIDPipe) seriesId: string, @Body() d: any, @CurrentUser() u: AuthUser) {
+    if (!d.title?.trim()) throw new BadRequestException('Test title is required');
+    const [series] = await this.db.query(
+      `SELECT id, exam_id, branch_id FROM test_series WHERE id = $1 AND deleted_at IS NULL`,
+      [seriesId],
+    );
+    if (!series) throw new NotFoundException('Test series not found');
     const isPub = d.status === 'published' || Boolean(d.isPublished);
     const [row] = await this.db.query(
       `INSERT INTO tests
-       (series_id, title, duration_min, marks_per_question, negative_marks, access_type,
+       (series_id, exam_id, branch_id, title, duration_min, marks_per_question, negative_marks, access_type,
         test_type, instructions, starts_at, ends_at, scheduled_publish_at, is_published, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
        RETURNING id, title, status, is_published AS "isPublished"`,
       [
         seriesId,
+        series.exam_id || null,
+        series.branch_id || null,
         d.title.trim(),
         Number(d.durationMin || 60),
         Number(d.marksPerQuestion ?? 2),
@@ -318,10 +391,12 @@ export class CmsAdminController {
     );
     if (!test) throw new NotFoundException('Test not found');
     const questions = await this.db.query(
-      `SELECT q.id, q.body, q.explanation,
+      `SELECT q.id, q.body, q.explanation, q.question_type AS "questionType",
+              q.marks, q.negative_marks AS "negativeMarks",
+              q.numerical_answer AS "numericalAnswer", q.numerical_tolerance AS "numericalTolerance",
               (SELECT json_agg(json_build_object('id', o.id, 'body', o.body, 'isCorrect', o.is_correct))
                FROM question_options o WHERE o.question_id = q.id) AS options
-       FROM questions q WHERE q.test_id = $1 ORDER BY q.created_at ASC`,
+       FROM questions q WHERE q.test_id = $1 ORDER BY q.sort_order ASC, q.created_at ASC`,
       [id],
     );
     const sections = await this.db.query(
