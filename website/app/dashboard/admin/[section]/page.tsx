@@ -35,6 +35,8 @@ const ENDPOINT_MAP: Record<string, string> = {
   selections: '/admin/v2/selections',
   banners: '/admin/v2/banners',
   'support-tickets': '/admin/v2/support-tickets',
+  inquiries: '/admin/v2/inquiries',
+  'career-applications': '/admin/v2/career-applications',
   cms: '/admin/v2/cms',
   seo: '/admin/v2/seo',
   'audit-logs': '/admin/v2/audit-logs',

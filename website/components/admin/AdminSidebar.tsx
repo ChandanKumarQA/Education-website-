@@ -132,6 +132,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { label: 'Banners', href: '/dashboard/admin/banners', icon: Globe },
       { label: 'Notifications', href: '/dashboard/admin/notifications', icon: Bell },
       { label: 'Support Tickets', href: '/dashboard/admin/support-tickets', icon: LifeBuoy },
+      { label: 'Contact Inquiries', href: '/dashboard/admin/inquiries', icon: MessageCircleQuestion },
+      { label: 'Career Applications', href: '/dashboard/admin/career-applications', icon: Users },
       { label: 'CMS Pages', href: '/dashboard/admin/cms', icon: FileText },
       { label: 'Integrations', href: '/dashboard/admin/integrations', icon: Plug },
       { label: 'System Settings', href: '/dashboard/admin/general-settings', icon: Settings },

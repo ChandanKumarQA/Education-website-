@@ -839,6 +839,22 @@ export class AdminPreparenaController {
     await this.audit(u, 'ticket.status', 'support_tickets', id, d); return { ok: true };
   }
 
+  @Get('inquiries') inquiries() {
+    return this.db.query(`SELECT id, full_name AS "fullName", email, mobile, subject, order_ref AS "orderRef", status, created_at AS "createdAt" FROM contact_inquiries ORDER BY created_at DESC LIMIT 200`);
+  }
+  @Patch('inquiries/:id') async patchInquiry(@Param('id', ParseUUIDPipe) id: string, @Body() d: { status: string; adminNote?: string }, @CurrentUser() u: AuthUser) {
+    await this.db.query(`UPDATE contact_inquiries SET status = $2, admin_note = COALESCE($3, admin_note), updated_at = now() WHERE id = $1`, [id, d.status, d.adminNote ?? null]);
+    await this.audit(u, 'inquiry.status', 'contact_inquiries', id, d); return { ok: true };
+  }
+
+  @Get('career-applications') careerApps() {
+    return this.db.query(`SELECT id, full_name AS "fullName", email, mobile, role_applied AS "roleApplied", experience_years AS "experienceYears", portfolio_url AS "portfolioUrl", status, created_at AS "createdAt" FROM career_applications ORDER BY created_at DESC LIMIT 200`);
+  }
+  @Patch('career-applications/:id') async patchCareerApp(@Param('id', ParseUUIDPipe) id: string, @Body() d: { status: string }, @CurrentUser() u: AuthUser) {
+    await this.db.query(`UPDATE career_applications SET status = $2, updated_at = now() WHERE id = $1`, [id, d.status]);
+    await this.audit(u, 'career_application.status', 'career_applications', id, d); return { ok: true };
+  }
+
   @Get('referrals') referrals() {
     return this.db.query(`SELECT r.id, r.code_used AS "codeUsed", r.status, r.reward_paise AS "rewardPaise", r.fraud_flag AS "fraudFlag", r.created_at AS "createdAt", u1.full_name AS "referrerName", u2.full_name AS "refereeName" FROM referrals r JOIN users u1 ON u1.id = r.referrer_id JOIN users u2 ON u2.id = r.referee_id ORDER BY r.created_at DESC LIMIT 200`);
   }

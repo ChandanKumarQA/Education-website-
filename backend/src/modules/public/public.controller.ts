@@ -1,10 +1,13 @@
 import {
+  BadRequestException,
+  Body,
   Controller,
   ForbiddenException,
   Get,
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Post,
   Query,
 } from '@nestjs/common';
 import { DbService } from '../../database/db.service';
@@ -812,5 +815,50 @@ export class PublicController {
       ]);
 
     return { exams, courses, testSeries, subjects, teachers, books, notes, currentAffairs };
+  }
+
+  /** Public Contact Us Inquiry Form (persisted in contact_inquiries table) */
+  @Post('contact')
+  async submitContact(@Body() d: any) {
+    const fullName = String(d.fullName || '').trim();
+    const email = String(d.email || '').trim().toLowerCase();
+    const subject = String(d.subject || '').trim();
+    const message = String(d.message || '').trim();
+    if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !subject || message.length < 5) {
+      throw new BadRequestException('Please provide valid name, email, subject, and message (min 5 chars).');
+    }
+    const [row] = await this.db.query(
+      `INSERT INTO contact_inquiries (full_name, email, mobile, subject, message, order_ref, status)
+       VALUES ($1,$2,$3,$4,$5,$6,'open')
+       RETURNING id, status, created_at AS "createdAt"`,
+      [fullName, email, d.mobile?.trim() || null, subject, message, d.orderRef?.trim() || null],
+    );
+    return { ok: true, inquiry: row };
+  }
+
+  /** Public Careers Application Form (persisted in career_applications table) */
+  @Post('careers/apply')
+  async submitCareer(@Body() d: any) {
+    const fullName = String(d.fullName || '').trim();
+    const email = String(d.email || '').trim().toLowerCase();
+    const roleApplied = String(d.roleApplied || '').trim();
+    if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !roleApplied) {
+      throw new BadRequestException('Name, valid email, and target role are required.');
+    }
+    const [row] = await this.db.query(
+      `INSERT INTO career_applications (full_name, email, mobile, role_applied, experience_years, portfolio_url, message, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'new')
+       RETURNING id, status, created_at AS "createdAt"`,
+      [
+        fullName,
+        email,
+        d.mobile?.trim() || null,
+        roleApplied,
+        Math.max(0, Number(d.experienceYears || 0)),
+        d.portfolioUrl?.trim() || null,
+        d.message?.trim() || null,
+      ],
+    );
+    return { ok: true, application: row };
   }
 }
