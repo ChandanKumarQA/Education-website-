@@ -33,6 +33,10 @@ export class PassService {
     return Number.isFinite(val) && val >= 0 ? val : 18;
   }
 
+  private getRenewalMode(): 'immediate' | 'stack_after_expiry' {
+    return process.env.PASS_RENEWAL_MODE === 'immediate' ? 'immediate' : 'stack_after_expiry';
+  }
+
   async listPlans() {
     const plans = await this.db.query(
       `SELECT p.id, p.slug, p.name, p.description, p.is_recommended AS "isRecommended",
@@ -65,10 +69,16 @@ export class PassService {
       `SELECT key, label, description FROM benefits ORDER BY sort_order ASC`,
     );
 
+    const renewalMode = this.getRenewalMode();
     return {
       gatewayConfigured: this.razorpayConfigured(),
       gstRatePercent: this.getGstRate(),
       taxInclusive: true,
+      renewalRule: renewalMode,
+      renewalRuleText:
+        renewalMode === 'immediate'
+          ? 'If renewed before expiry, the new plan validity starts immediately from payment confirmation.'
+          : 'If renewed before expiry, the new validity stacks and starts automatically after your current pass expires.',
       benefits: allBenefits,
       plans: plans.map((p) => {
         const price = Number(p.pricePaise);
@@ -96,59 +106,147 @@ export class PassService {
 
   async getMyStatus(userId: string) {
     const [sub] = await this.db.query(
-      `SELECT s.id, s.status, s.starts_at AS "startsAt", s.ends_at AS "endsAt",
+      `SELECT s.id, s.status, s.plan_version_id AS "planVersionId",
+              s.starts_at AS "startsAt", s.ends_at AS "endsAt",
               s.grace_ends_at AS "graceEndsAt", s.auto_renew AS "autoRenew",
-              s.channel, s.cancelled_at AS "cancelledAt",
-              p.name AS "planName", pv.validity_days AS "validityDays",
-              pv.price_paise AS "pricePaise"
+              s.channel, s.cancelled_at AS "cancelledAt", s.created_at AS "createdAt",
+              p.id AS "planId", p.name AS "planName", pv.validity_days AS "validityDays",
+              pv.price_paise AS "pricePaise", pv.original_price_paise AS "originalPricePaise",
+              po.id AS "orderId", po.created_at AS "purchasedAt", po.total_paise AS "amountPaise",
+              po.status AS "paymentStatus", pp.provider_payment_id AS "transactionId",
+              inv.id AS "invoiceId", inv.number AS "invoiceNumber"
        FROM subscriptions s
        JOIN plan_versions pv ON pv.id = s.plan_version_id
        JOIN plans p ON p.id = pv.plan_id
+       LEFT JOIN pass_orders po ON po.id = s.pass_order_id
+       LEFT JOIN pass_payments pp ON pp.pass_order_id = s.pass_order_id
+       LEFT JOIN invoices inv ON inv.pass_order_id = s.pass_order_id AND inv.type = 'invoice'
        WHERE s.user_id = $1
        ORDER BY s.ends_at DESC
        LIMIT 1`,
       [userId],
     );
 
-    const [pendingOrder] = await this.db.query(
-      `SELECT id, total_paise AS "totalPaise", expires_at AS "expiresAt", status
-       FROM pass_orders
-       WHERE user_id = $1 AND status IN ('created', 'pending') AND expires_at > now()
-       ORDER BY created_at DESC LIMIT 1`,
+    const [latestOrder] = await this.db.query(
+      `SELECT po.id, po.total_paise AS "totalPaise", po.expires_at AS "expiresAt",
+              po.status, po.created_at AS "createdAt", p.name AS "planName"
+       FROM pass_orders po
+       JOIN plan_versions pv ON pv.id = po.plan_version_id
+       JOIN plans p ON p.id = pv.plan_id
+       WHERE po.user_id = $1
+       ORDER BY po.created_at DESC LIMIT 1`,
       [userId],
     );
 
+    const pendingOrder =
+      latestOrder &&
+      ['created', 'pending'].includes(latestOrder.status) &&
+      new Date(latestOrder.expiresAt).getTime() > Date.now()
+        ? latestOrder
+        : null;
+
+    let planBenefits: any[] = [];
+    if (sub?.planVersionId) {
+      planBenefits = await this.db.query(
+        `SELECT b.key, b.label, b.description, pb.quota
+         FROM plan_benefits pb JOIN benefits b ON b.id = pb.benefit_id
+         WHERE pb.plan_version_id = $1 ORDER BY b.sort_order ASC`,
+        [sub.planVersionId],
+      );
+    }
+
+    const history = await this.transactions(userId);
     const entitlements = await this.entitlements.getActiveEntitlements(userId);
     const walletBalancePaise = await this.getWalletBalance(userId);
 
-    let state: 'never' | 'active' | 'expiring' | 'expired' | 'grace' | 'pending' = 'never';
+    // Exact 7 status lifecycle mapped cleanly from real DB dates & payment records
+    let state:
+      | 'never'
+      | 'pending'
+      | 'active'
+      | 'expiring'
+      | 'expired'
+      | 'cancelled'
+      | 'payment_failed'
+      | 'grace'
+      | 'refunded' = 'never';
+    let statusLabel:
+      | 'Not Purchased'
+      | 'Pending Payment'
+      | 'Active'
+      | 'Expired'
+      | 'Cancelled'
+      | 'Payment Failed'
+      | 'Refunded' = 'Not Purchased';
     let daysLeft = 0;
 
-    if (pendingOrder && (!sub || new Date(sub.endsAt).getTime() <= Date.now())) {
-      state = 'pending';
-    } else if (sub) {
+    if (sub) {
       const now = Date.now();
       const endMs = new Date(sub.endsAt).getTime();
       const graceMs = sub.graceEndsAt ? new Date(sub.graceEndsAt).getTime() : 0;
-      if (sub.status === 'grace' && graceMs > now) {
+
+      if (sub.status === 'refunded' || sub.paymentStatus === 'refunded') {
+        state = 'refunded';
+        statusLabel = 'Refunded';
+      } else if (sub.status === 'cancelled' && endMs <= now) {
+        state = 'cancelled';
+        statusLabel = 'Cancelled';
+      } else if (sub.status === 'grace' && graceMs > now) {
         state = 'grace';
+        statusLabel = 'Active';
         daysLeft = Math.ceil((graceMs - now) / 86400_000);
       } else if (sub.status === 'active' && endMs > now) {
         daysLeft = Math.ceil((endMs - now) / 86400_000);
         state = daysLeft <= 7 ? 'expiring' : 'active';
+        statusLabel = 'Active';
+      } else if (pendingOrder) {
+        state = 'pending';
+        statusLabel = 'Pending Payment';
       } else {
         state = 'expired';
+        statusLabel = 'Expired';
       }
+    } else if (pendingOrder) {
+      state = 'pending';
+      statusLabel = 'Pending Payment';
+    } else if (latestOrder?.status === 'failed') {
+      state = 'payment_failed';
+      statusLabel = 'Payment Failed';
+    } else if (latestOrder?.status === 'refunded') {
+      state = 'refunded';
+      statusLabel = 'Refunded';
     }
 
+    const renewalMode = this.getRenewalMode();
     return {
       state,
+      statusLabel,
       daysLeft,
-      subscription: sub || null,
-      pendingOrder: pendingOrder || null,
+      subscription: sub
+        ? {
+            ...sub,
+            amountPaise: Number(sub.amountPaise ?? sub.pricePaise ?? 0),
+            pricePaise: Number(sub.pricePaise ?? 0),
+            originalPricePaise: Number(sub.originalPricePaise ?? sub.pricePaise ?? 0),
+            purchasedAt: sub.purchasedAt || sub.createdAt,
+            paymentStatus: sub.paymentStatus || (sub.status === 'active' ? 'paid' : sub.status),
+            transactionId: sub.transactionId || null,
+            benefits: planBenefits,
+          }
+        : null,
+      pendingOrder,
+      latestOrder: latestOrder || null,
+      history,
       entitlements,
       walletBalancePaise,
       gatewayConfigured: this.razorpayConfigured(),
+      renewalRule: renewalMode,
+      renewalRuleText:
+        renewalMode === 'immediate'
+          ? 'Renewal starts immediately after verified payment.'
+          : sub && new Date(sub.endsAt).getTime() > Date.now()
+          ? `Early renewal stacks automatically after your current pass expires (${new Date(sub.endsAt).toLocaleDateString('en-IN')}).`
+          : 'New pass validity starts immediately upon verified payment.',
     };
   }
 
@@ -419,14 +517,17 @@ export class PassService {
 
     await c.query(`UPDATE pass_orders SET status = 'paid', updated_at = now() WHERE id = $1`, [orderId]);
 
-    // Stack renewal after existing active end date
-    const { rows: [currentSub] } = await c.query(
-      `SELECT ends_at FROM subscriptions
-       WHERE user_id = $1 AND status = 'active' AND ends_at > now()
-       ORDER BY ends_at DESC LIMIT 1`,
-      [userId],
-    );
-    const start = currentSub ? new Date(currentSub.ends_at) : new Date();
+    // Respect configured renewal rule: stack_after_expiry (default) vs immediate
+    let start = new Date();
+    if (this.getRenewalMode() === 'stack_after_expiry') {
+      const { rows: [currentSub] } = await c.query(
+        `SELECT ends_at FROM subscriptions
+         WHERE user_id = $1 AND status = 'active' AND ends_at > now()
+         ORDER BY ends_at DESC LIMIT 1`,
+        [userId],
+      );
+      if (currentSub) start = new Date(currentSub.ends_at);
+    }
     const end = new Date(start.getTime() + Number(o.validity_days) * 86400_000);
 
     const { rows: [sub] } = await c.query(

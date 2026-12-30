@@ -39,13 +39,17 @@ interface PlansPayload {
   gatewayConfigured: boolean;
   gstRatePercent: number;
   taxInclusive: boolean;
+  renewalRule?: string;
+  renewalRuleText?: string;
   benefits: Benefit[];
   plans: Plan[];
 }
 
 interface MyPassStatus {
-  state: 'never' | 'active' | 'expiring' | 'expired' | 'grace' | 'pending';
+  state: 'never' | 'active' | 'expiring' | 'expired' | 'grace' | 'pending' | 'cancelled' | 'payment_failed' | 'refunded';
+  statusLabel?: string;
   daysLeft: number;
+  renewalRuleText?: string;
   walletBalancePaise: number;
   subscription?: { planName: string; startsAt: string; endsAt: string; status: string } | null;
 }
@@ -260,10 +264,10 @@ export default function PassPage() {
 
         <div className="flex flex-col gap-1">
           <h1 className="flex items-center gap-2 text-2xl font-extrabold sm:text-3xl">
-            <Crown className="h-7 w-7 text-accent" /> Pick Your PrepArena Pass
+            <Crown className="h-7 w-7 text-accent" /> Get Access to All Exams
           </h1>
           <p className="text-sm text-ink-muted dark:text-slate-400">
-            One pass across SSC, Railways, Banking, UPSC, State PSC, Teaching, Defence, Police & Technical exams.
+            One pass across SSC, Railways, GATE, State PSC, PSU, Banking, UPSC & Technical exams.
           </p>
         </div>
 
@@ -283,7 +287,7 @@ export default function PassPage() {
                 Server-verified entitlements synced across Website, Android & iOS.
               </p>
               <ul className="mt-5 space-y-3.5">
-                {(catalog?.benefits || []).map((b) => (
+                {((selectedPlan?.benefits?.length ? selectedPlan.benefits : catalog?.benefits) || []).map((b) => (
                   <li key={b.key} className="flex items-start gap-3">
                     <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success dark:text-emerald-400" />
                     <div>
@@ -434,6 +438,12 @@ export default function PassPage() {
                     <span>{formatINR(finalPayable)}</span>
                   </div>
                 </div>
+
+                {(status?.renewalRuleText || catalog?.renewalRuleText) && (
+                  <p className="rounded-lg bg-indigo-50 p-2.5 text-[11px] font-semibold text-primary dark:bg-indigo-950/30 dark:text-indigo-200">
+                    Renewal Rule: {status?.renewalRuleText || catalog?.renewalRuleText}
+                  </p>
+                )}
 
                 <button
                   type="button"

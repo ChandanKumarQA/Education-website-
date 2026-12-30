@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/api_client.dart';
 import 'core/theme.dart';
-import 'core/async_list.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/otp_screen.dart';
 import 'features/auth/register_screen.dart';
@@ -195,43 +194,7 @@ class _HomeShellState extends State<HomeShell> {
       ),
       TestSeriesListScreen(api: widget.api),
       PassPlansScreen(api: widget.api),
-      ListView(
-        children: [
-          ProfileScreen(api: widget.api, onLogout: widget.onLogout),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.history),
-            title: const Text('Attempted Tests'),
-            onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => AttemptHistoryScreen(api: widget.api))),
-          ),
-          ListTile(
-            leading: const Icon(Icons.help_outline),
-            title: const Text('Doubt Support'),
-            onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => DoubtsScreen(api: widget.api))),
-          ),
-          ListTile(
-            leading: const Icon(Icons.share),
-            title: const Text('Refer & Earn'),
-            onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => ReferScreen(api: widget.api))),
-          ),
-          ListTile(
-            leading: const Icon(Icons.notifications),
-            title: const Text('Notifications'),
-            onTap: () => Navigator.push(
-              c,
-              MaterialPageRoute(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('Notifications')),
-                  body: AsyncList(
-                    load: () async => (await widget.api.dio.get('/notifications')).data,
-                    item: (_, x) => ListTile(title: Text(x['title'] ?? ''), subtitle: Text(x['body'] ?? '')),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      ProfileScreen(api: widget.api, onLogout: widget.onLogout),
     ];
 
     return Scaffold(

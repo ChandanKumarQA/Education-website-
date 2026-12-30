@@ -105,6 +105,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   {
     title: 'COMMERCE & PASS',
     items: [
+      { label: 'Pass Management', href: '/dashboard/admin/pass-management', icon: Crown },
       { label: 'Pass Plans', href: '/dashboard/admin/plans', icon: Crown },
       { label: 'Coupons', href: '/dashboard/admin/coupons', icon: Tag },
       { label: 'Pass Orders', href: '/dashboard/admin/pass-orders', icon: ShoppingCart },

@@ -388,9 +388,14 @@ class _PassPlansScreenState extends State<PassPlansScreen> {
   @override
   Widget build(BuildContext context) {
     final plans = List<dynamic>.from(catalog?['plans'] ?? []);
-    final benefits = List<dynamic>.from(catalog?['benefits'] ?? []);
+    final selectedPlan = plans.cast<Map<String, dynamic>?>().firstWhere(
+          (x) => x?['planVersionId'] == selectedVersionId,
+          orElse: () => null,
+        );
+    final planBenefits = List<dynamic>.from(selectedPlan?['benefits'] ?? catalog?['benefits'] ?? []);
+    final renewalRuleText = (status?['renewalRuleText'] ?? catalog?['renewalRuleText'])?.toString();
     return Scaffold(
-      appBar: AppBar(title: const Text('PrepArena Pass')),
+      appBar: AppBar(title: const Text('Get Access to All Exams')),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : err != null
@@ -466,10 +471,17 @@ class _PassPlansScreenState extends State<PassPlansScreen> {
                             ),
                           ),
                         ),
+                      if (renewalRuleText != null && renewalRuleText.isNotEmpty)
+                        Container(
+                          margin: const EdgeInsets.only(top: 10),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: const Color(0xFFEEF2FF), borderRadius: BorderRadius.circular(10)),
+                          child: Text('Renewal Rule: $renewalRuleText', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        ),
                       const SizedBox(height: 16),
-                      const Text('Included Pass Benefits', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      const Text('Included Plan Benefits', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 6),
-                      for (final b in benefits)
+                      for (final b in planBenefits)
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.check_circle, color: Color(0xFF15803D), size: 20),
