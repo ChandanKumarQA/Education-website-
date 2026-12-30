@@ -178,6 +178,13 @@ export default function PassPage() {
           name: 'PrepArena',
           description: selectedPlan.name,
           order_id: res.order.gatewayOrderId,
+          method: {
+            upi: true,
+            card: true,
+            emi: true,
+            netbanking: true,
+            wallet: true,
+          },
           handler: async (resp: any) => {
             try {
               await authed('/pass/payments/verify', {
@@ -460,6 +467,14 @@ export default function PassPage() {
                     ? `Renew Now · ${formatINR(finalPayable)}`
                     : `Buy ${selectedPlan?.name || 'Pass'} · ${formatINR(finalPayable)}`}
                 </button>
+
+                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 text-[10px] font-bold text-slate-500">
+                  {['UPI QR', 'GPay', 'PhonePe', 'Paytm', 'VISA', 'Mastercard', 'RuPay', 'Amex', 'EMI', 'Netbanking', 'Wallets'].map((label) => (
+                    <span key={label} className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      {label}
+                    </span>
+                  ))}
+                </div>
               </div>
             </section>
           </div>

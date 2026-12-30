@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { CheckCircle2, XCircle, Loader2, ShieldAlert, ArrowLeft } from 'lucide-react';
+import { useState, useEffect, Suspense } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { CheckCircle2, XCircle, Loader2, ArrowLeft } from 'lucide-react';
+import PaymentMethodsPanel, { PaymentMethodTab } from '@/components/PaymentMethodsPanel';
 import { authed } from '@/services/api';
 
 interface OrderDetails {
@@ -13,12 +14,20 @@ interface OrderDetails {
   status: string;
 }
 
-export default function PaymentPage() {
+function PaymentContent() {
   const params = useParams<{ orderId: string }>();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const orderId = params?.orderId || '';
+  const initialMethod = (searchParams.get('method') as PaymentMethodTab) || 'upi';
 
   const [order, setOrder] = useState<OrderDetails | null>(null);
+  const [method, setMethod] = useState<PaymentMethodTab>(
+    ['upi', 'card', 'emi', 'netbanking', 'wallet'].includes(initialMethod) ? initialMethod : 'upi',
+  );
+  const [selectedBank, setSelectedBank] = useState(searchParams.get('bank') || 'SBI');
+  const [selectedWallet, setSelectedWallet] = useState(searchParams.get('wallet') || 'Amazon Pay');
+  const [upiId, setUpiId] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +68,7 @@ export default function PaymentPage() {
 
   if (error || !order) {
     return (
-      <div className="mx-auto max-w-md p-12 text-center space-y-3">
+      <div className="mx-auto max-w-md space-y-3 p-12 text-center">
         <p className="text-sm font-bold text-accent">{error || 'Order not found'}</p>
         <button type="button" onClick={() => router.push('/courses')} className="text-xs font-semibold text-primary">
           Back to Courses
@@ -71,56 +80,45 @@ export default function PaymentPage() {
   const amountRupees = Math.round(order.amountPaise / 100);
 
   return (
-    <div className="min-h-screen bg-surface py-10 px-4">
-      <div className="mx-auto max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
-        <div className="bg-secondary px-6 py-5 text-white">
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-primary-light">PrepArena Payments</p>
-          <h1 className="mt-1 text-lg font-bold">{order.courseTitle}</h1>
-          <p className="mt-0.5 font-mono text-xs text-slate-300">Order ID: {order.orderId.slice(0, 12)}</p>
+    <div className="min-h-screen bg-surface px-4 py-8">
+      <div className="mx-auto max-w-3xl space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-secondary px-6 py-4 text-white shadow-card">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-200">PrepArena Payments</p>
+            <h1 className="mt-0.5 text-lg font-extrabold">{order.courseTitle}</h1>
+            <p className="font-mono text-xs text-slate-300">Order ID: {order.orderId.slice(0, 12)}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[11px] text-slate-300">Amount Payable</p>
+            <p className="text-2xl font-black">₹{amountRupees.toLocaleString('en-IN')}</p>
+          </div>
         </div>
 
-        <div className="p-6 space-y-5 text-center">
-          <div>
-            <p className="text-xs text-ink-muted">Amount Payable</p>
-            <p className="text-3xl font-extrabold text-ink">₹{amountRupees.toLocaleString('en-IN')}</p>
-          </div>
+        <PaymentMethodsPanel
+          amountPaise={order.amountPaise}
+          selectedMethod={method}
+          onSelectMethod={setMethod}
+          selectedBank={selectedBank}
+          onSelectBank={setSelectedBank}
+          selectedWallet={selectedWallet}
+          onSelectWallet={setSelectedWallet}
+          upiId={upiId}
+          onUpiIdChange={setUpiId}
+          isDemoQr
+          showTimer
+        />
 
-          {/* Dummy QR Code */}
-          <div className="mx-auto w-fit rounded-2xl border-2 border-dashed border-primary/40 bg-surface p-4">
-            <svg width="150" height="150" viewBox="0 0 150 150" className="mx-auto text-secondary" aria-label="Demo QR Code">
-              <rect width="150" height="150" fill="#ffffff" rx="8" />
-              <rect x="12" y="12" width="36" height="36" fill="none" stroke="currentColor" strokeWidth="6" />
-              <rect x="22" y="22" width="16" height="16" fill="currentColor" />
-              <rect x="102" y="12" width="36" height="36" fill="none" stroke="currentColor" strokeWidth="6" />
-              <rect x="112" y="22" width="16" height="16" fill="currentColor" />
-              <rect x="12" y="102" width="36" height="36" fill="none" stroke="currentColor" strokeWidth="6" />
-              <rect x="22" y="112" width="16" height="16" fill="currentColor" />
-              <rect x="62" y="20" width="12" height="12" fill="currentColor" />
-              <rect x="62" y="44" width="24" height="12" fill="currentColor" />
-              <rect x="56" y="68" width="38" height="14" fill="#129EAD" />
-              <rect x="20" y="64" width="20" height="20" fill="currentColor" />
-              <rect x="104" y="64" width="26" height="20" fill="currentColor" />
-              <rect x="64" y="104" width="20" height="26" fill="currentColor" />
-              <rect x="102" y="104" width="28" height="28" fill="currentColor" />
-            </svg>
-            <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">
-              <ShieldAlert className="h-3 w-3" />
-              DEMO PAYMENT – NOT A REAL PAYMENT QR
+        {process.env.NODE_ENV !== 'production' ? (
+          <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+            <p className="text-center text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+              Development Mock Simulator (Disabled in Production)
             </p>
-            <p className="mt-1 text-[11px] text-ink-muted">UPI ID: preparena@demobank</p>
-          </div>
-
-          {/* Dev-only Mock Simulator */}
-          {process.env.NODE_ENV !== 'production' && (
-            <div className="space-y-2.5 border-t border-slate-100 pt-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                Development Mock Simulator
-              </p>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => simulate('success')}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60"
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                 Simulate Successful Payment
@@ -129,14 +127,20 @@ export default function PaymentPage() {
                 type="button"
                 disabled={busy}
                 onClick={() => simulate('failed')}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-2.5 text-xs font-semibold text-accent transition hover:bg-red-100 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-3 text-xs font-bold text-accent transition hover:bg-red-100 disabled:opacity-60"
               >
                 <XCircle className="h-4 w-4" />
                 Simulate Failed Payment
               </button>
             </div>
-          )}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-xs text-amber-800">
+            Live Razorpay credentials (<code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code>) are required to process real UPI, Card, EMI, Netbanking &amp; Wallet payments.
+          </div>
+        )}
 
+        <div className="text-center">
           <button
             type="button"
             onClick={() => router.push('/courses')}
@@ -147,5 +151,13 @@ export default function PaymentPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function PaymentPage() {
+  return (
+    <Suspense fallback={<div className="p-12 text-center text-sm">Loading...</div>}>
+      <PaymentContent />
+    </Suspense>
   );
 }
