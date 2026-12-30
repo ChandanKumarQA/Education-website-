@@ -398,6 +398,49 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
         </div>
+
+        {/* Sub-Header Strip: All old sidebar items cleanly up top */}
+        <div className="border-t border-slate-100 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-900/90">
+          <div className="mx-auto flex max-w-[1320px] items-center gap-1 overflow-x-auto px-4 py-1.5 text-[12px] font-semibold sm:px-6">
+            {[
+              { label: 'Home', href: '/' },
+              { label: 'Engineering Hub', href: '/engineering', badge: 'NEW' },
+              { label: 'Study Notes', href: '/study-notes' },
+              { label: 'Free Quizzes', href: '/quizzes' },
+              { label: 'Previous Papers', href: '/previous-papers' },
+              { label: 'Practice Bank', href: '/practice' },
+              { label: 'Live Classes', href: '/dashboard/student/live-classes', badge: 'LIVE' },
+              { label: 'Rank Predictor', href: '/rank-predictor' },
+              { label: 'Our Selections', href: '/selections' },
+              { label: 'Doubts', href: '/doubts' },
+              { label: 'Refer & Earn', href: '/refer' },
+            ].map((item) => {
+              const active = item.href === '/' ? pathname === '/' : pathname?.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 transition ${
+                    active
+                      ? 'bg-primary text-white'
+                      : 'text-slate-600 hover:bg-white hover:text-primary dark:text-slate-300 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {item.badge && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none ${
+                        item.badge === 'LIVE' ? 'bg-red-600 text-white' : 'bg-indigo-100 text-primary dark:bg-primary/30 dark:text-indigo-200'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
       </header>
 
       {/* Mobile Drawer */}
