@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Compass, Cpu, Search } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import { api } from '@/services/api';
+import { branchUrlSegment } from '@/lib/seo';
 
 interface ExamBranch {
   id: string;
@@ -106,7 +107,7 @@ function PublicExamsInner() {
                     {ex.branches.map((b) => (
                       <Link
                         key={b.id}
-                        href={`/exams/${ex.slug}?branch=${encodeURIComponent(b.code)}`}
+                        href={`/exams/${ex.slug}/${branchUrlSegment(ex.slug, b.code)}`}
                         className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold transition hover:border-primary hover:bg-primary/5 dark:border-slate-700 dark:bg-slate-800"
                       >
                         {ex.shortName || ex.name} {b.code} <span className="font-normal text-ink-muted">· {b.name}</span>
@@ -192,7 +193,7 @@ function PublicExamsInner() {
                       {ex.branches.map((b) => (
                         <Link
                           key={b.id}
-                          href={`/exams/${ex.slug}?branch=${encodeURIComponent(b.code)}`}
+                          href={`/exams/${ex.slug}/${branchUrlSegment(ex.slug, b.code)}`}
                           className="rounded border border-slate-200 px-2 py-0.5 text-[10px] font-bold hover:border-primary hover:text-primary dark:border-slate-700"
                         >
                           {b.code}

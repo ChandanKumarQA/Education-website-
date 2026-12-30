@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import { api, formatDateIST, formatDuration, formatINR, getAccessToken } from '@/services/api';
+import { branchUrlSegment } from '@/lib/seo';
 
 interface OverviewPayload {
   visibility: Record<string, any>;
@@ -320,7 +321,7 @@ export default function HomePage() {
                   {data.engineeringCombos.map((cb) => (
                     <Link
                       key={`${cb.examId}-${cb.branchId}`}
-                      href={`/exams/${cb.examSlug}?branch=${encodeURIComponent(cb.branchCode)}`}
+                      href={`/exams/${cb.examSlug}/${branchUrlSegment(cb.examSlug, cb.branchCode)}`}
                       className="rounded-xl border border-slate-200 bg-slate-50 p-3 transition hover:border-primary hover:bg-primary/5 dark:border-slate-700 dark:bg-slate-800/60"
                     >
                       <p className="text-xs font-extrabold text-ink dark:text-white">
