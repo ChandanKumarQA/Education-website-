@@ -28,6 +28,8 @@ export default function AdminPassManagementPage() {
   const [extTarget, setExtTarget] = useState<{ id: string; name: string } | null>(null);
   const [extDays, setExtDays] = useState(30);
   const [extReason, setExtReason] = useState('');
+  const [grantForm, setGrantForm] = useState({ emailOrMobile: '', planVersionId: '', days: 30, reason: 'QA testing access' });
+  const [grantBusy, setGrantBusy] = useState(false);
 
   async function loadAll() {
     try {
@@ -123,6 +125,30 @@ export default function AdminPassManagementPage() {
       flash(`Extended ${extTarget.name}'s pass by ${extDays} days (audit logged).`);
       loadAll();
     } catch (ex: any) { flash(undefined, ex.message); }
+  }
+
+  async function grantSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setGrantBusy(true);
+    try {
+      const pvId = grantForm.planVersionId || plans[0]?.planVersionId || '';
+      const res = await authed<any>('/admin/pass/subscriptions/grant', {
+        method: 'POST',
+        body: JSON.stringify({
+          emailOrMobile: grantForm.emailOrMobile.trim(),
+          planVersionId: pvId,
+          days: Number(grantForm.days || 30),
+          reason: grantForm.reason.trim(),
+        }),
+      });
+      setGrantForm({ ...grantForm, emailOrMobile: '' });
+      flash(`Pass unlocked for ${res.studentName} (${res.email}) — ${res.planName} valid for ${res.days} days (audit logged, channel: admin_grant).`);
+      loadAll();
+    } catch (ex: any) {
+      flash(undefined, ex.message);
+    } finally {
+      setGrantBusy(false);
+    }
   }
 
   return (
@@ -227,9 +253,60 @@ export default function AdminPassManagementPage() {
         </div>
       )}
 
-      {/* TAB 2: PURCHASED PASSES (Active / Expired + Manual Extend) */}
+      {/* TAB 2: PURCHASED PASSES (Active / Expired + Grant Test Pass + Manual Extend) */}
       {tab === 'subscriptions' && (
         <div className="space-y-4">
+          <form onSubmit={grantSubmit} className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs dark:border-indigo-900/50 dark:bg-indigo-950/20">
+            <div>
+              <p className="font-extrabold text-primary">Grant Complimentary / Test Pass (Admin Only · Audit Logged)</p>
+              <p className="text-[11px] text-ink-muted">Kisi student account (e.g. student@preparena.in) ko QA testing ke liye Pass unlock karein — koi fake payment record create nahi hota (channel: admin_grant).</p>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+              <input
+                required
+                value={grantForm.emailOrMobile}
+                onChange={(e) => setGrantForm({ ...grantForm, emailOrMobile: e.target.value })}
+                placeholder="Student email or mobile *"
+                className="rounded-lg border bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+              />
+              <select
+                value={grantForm.planVersionId || plans[0]?.planVersionId || ''}
+                onChange={(e) => setGrantForm({ ...grantForm, planVersionId: e.target.value })}
+                className="rounded-lg border bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+              >
+                {plans.map((p) => (
+                  <option key={p.planVersionId} value={p.planVersionId}>
+                    {p.name} ({p.validityDays}d)
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                min={1}
+                max={1095}
+                value={grantForm.days}
+                onChange={(e) => setGrantForm({ ...grantForm, days: Number(e.target.value) })}
+                placeholder="Days (e.g. 30 / 365)"
+                className="rounded-lg border bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+              />
+              <input
+                required
+                minLength={3}
+                value={grantForm.reason}
+                onChange={(e) => setGrantForm({ ...grantForm, reason: e.target.value })}
+                placeholder="Audit reason *"
+                className="rounded-lg border bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+              />
+              <button
+                type="submit"
+                disabled={grantBusy || plans.length === 0}
+                className="rounded-lg bg-primary px-4 py-2 font-bold text-white disabled:opacity-60"
+              >
+                {grantBusy ? 'Granting...' : 'Unlock Pass'}
+              </button>
+            </div>
+          </form>
+
           <div className="flex flex-wrap gap-2">
             <div className="relative flex-1 min-w-[200px]">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

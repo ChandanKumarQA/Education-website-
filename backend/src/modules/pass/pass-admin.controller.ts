@@ -13,12 +13,13 @@ import {
 } from '@nestjs/common';
 import { DbService } from '../../database/db.service';
 import { AuthGuard, AuthUser, CurrentUser, Roles } from '../../common/auth';
+import { EntitlementService } from '../../common/entitlement.service';
 
 @Controller('admin/pass')
 @UseGuards(AuthGuard)
 @Roles('admin', 'super_admin')
 export class PassAdminController {
-  constructor(private db: DbService) {}
+  constructor(private db: DbService, private entitlements: EntitlementService) {}
 
   private audit(u: AuthUser, action: string, entity: string, entityId?: string, afterData?: any, beforeData?: any) {
     return this.db.query(
@@ -257,6 +258,87 @@ export class PassAdminController {
       );
 
       return { ok: true, id, newEndsAt: newEnd };
+    });
+  }
+
+  /** Admin-only complimentary / QA testing Pass grant (clearly tagged channel='admin_grant', no fake payment row). */
+  @Post('subscriptions/grant')
+  async grantPass(
+    @Body() d: { emailOrMobile: string; planVersionId: string; days?: number; reason: string },
+    @CurrentUser() admin: AuthUser,
+  ) {
+    const lookup = String(d.emailOrMobile || '').trim();
+    if (!lookup) throw new BadRequestException('Student email or mobile is required');
+    if (!d.planVersionId) throw new BadRequestException('Select a plan');
+    if (!d.reason?.trim() || d.reason.trim().length < 3) {
+      throw new BadRequestException('A reason is required for manual pass grant (audit log)');
+    }
+
+    return this.db.tx(async (c) => {
+      const { rows: [user] } = await c.query(
+        `SELECT id, full_name, email, mobile FROM users
+         WHERE lower(email) = lower($1) OR mobile = $1
+         LIMIT 1`,
+        [lookup],
+      );
+      if (!user) throw new NotFoundException(`No user found for "${lookup}"`);
+
+      const { rows: [pv] } = await c.query(
+        `SELECT pv.id, pv.validity_days, p.name AS plan_name
+         FROM plan_versions pv JOIN plans p ON p.id = pv.plan_id
+         WHERE pv.id = $1`,
+        [d.planVersionId],
+      );
+      if (!pv) throw new NotFoundException('Selected plan version not found');
+
+      const days = d.days && Number(d.days) > 0 ? Math.min(1095, Math.round(Number(d.days))) : Number(pv.validity_days || 365);
+      const start = new Date();
+      const end = new Date(start.getTime() + days * 86_400_000);
+
+      const { rows: [sub] } = await c.query(
+        `INSERT INTO subscriptions (user_id, plan_version_id, pass_order_id, status, starts_at, ends_at, channel)
+         VALUES ($1, $2, NULL, 'active', $3, $4, 'admin_grant')
+         RETURNING id, starts_at AS "startsAt", ends_at AS "endsAt"`,
+        [user.id, pv.id, start.toISOString(), end.toISOString()],
+      );
+
+      const { rows: benefitRows } = await c.query<{ key: string }>(
+        `SELECT b.key FROM plan_benefits pb JOIN benefits b ON b.id = pb.benefit_id WHERE pb.plan_version_id = $1`,
+        [pv.id],
+      );
+      const keys = benefitRows.length > 0
+        ? benefitRows.map((b) => b.key)
+        : ['tests.mock.all', 'practice.unlimited', 'pyp.access', 'notes.premium', 'coaching.premium'];
+
+      await this.entitlements.grantEntitlements(c, {
+        userId: user.id,
+        keys,
+        scope: { type: 'all' },
+        startsAt: start,
+        endsAt: end,
+        sourceType: 'subscription',
+        sourceId: sub.id,
+      });
+
+      await this.audit(
+        admin,
+        'subscription.admin_grant',
+        'subscriptions',
+        sub.id,
+        { studentEmail: user.email, planName: pv.plan_name, days, endsAt: end.toISOString(), reason: d.reason.trim() },
+      );
+
+      return {
+        ok: true,
+        subscriptionId: sub.id,
+        studentName: user.full_name,
+        email: user.email,
+        planName: pv.plan_name,
+        days,
+        startsAt: sub.startsAt,
+        endsAt: sub.endsAt,
+        channel: 'admin_grant',
+      };
     });
   }
 
