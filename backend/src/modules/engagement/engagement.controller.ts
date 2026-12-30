@@ -10,6 +10,7 @@ import {
   Post,
   Put,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -28,6 +29,7 @@ import { randomBytes } from 'crypto';
 import { DbService } from '../../database/db.service';
 import { AuthGuard, AuthUser, CurrentUser, OptionalAuthGuard } from '../../common/auth';
 import { EntitlementService } from '../../common/entitlement.service';
+import { buildStudyNotePdfBuffer } from '../../common/pdf-generator';
 import { predictRank } from './rank-predictor';
 
 class BookmarkDto {
@@ -82,13 +84,20 @@ class NotifPrefDto {
 export class EngagementController {
   constructor(private db: DbService, private entitlements: EntitlementService) {}
 
-  // Study Notes (NOTE-001..005)
+  // Study Notes (NOTE-001..005 + Real PDF Viewer & Download)
   @Get('notes')
-  notes(@Query('examId') examId?: string, @Query('type') type?: string, @Query('lang') lang?: string) {
+  notes(
+    @Query('examId') examId?: string,
+    @Query('type') type?: string,
+    @Query('lang') lang?: string,
+    @Query('q') q?: string,
+  ) {
     return this.db.query(
       `SELECT n.id, n.title, n.note_type AS "noteType", n.language, n.summary,
               n.access_type AS "accessType", n.revised_at AS "revisedAt",
-              e.name AS "examName", s.name AS "subjectName"
+              n.pdf_url AS "pdfUrl", n.exam_id AS "examId",
+              e.name AS "examName", e.slug AS "examSlug", e.short_name AS "examShort",
+              s.name AS "subjectName"
        FROM study_notes n
        LEFT JOIN exams e ON e.id = n.exam_id
        LEFT JOIN exam_subjects s ON s.id = n.subject_id
@@ -96,8 +105,9 @@ export class EngagementController {
          AND ($1::uuid IS NULL OR n.exam_id = $1::uuid)
          AND ($2::text IS NULL OR n.note_type = $2)
          AND ($3::text IS NULL OR n.language = $3)
-       ORDER BY n.revised_at DESC LIMIT 100`,
-      [examId || null, type || null, lang || null],
+         AND ($4::text IS NULL OR n.title ILIKE '%' || $4 || '%' OR COALESCE(n.summary,'') ILIKE '%' || $4 || '%' OR COALESCE(e.name,'') ILIKE '%' || $4 || '%')
+       ORDER BY n.revised_at DESC LIMIT 300`,
+      [examId || null, type || null, lang || null, q?.trim() || null],
     );
   }
 
@@ -105,12 +115,15 @@ export class EngagementController {
   @UseGuards(OptionalAuthGuard)
   async noteDetail(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
     const [n] = await this.db.query(
-      `SELECT * FROM study_notes WHERE id = $1 AND status = 'published' AND deleted_at IS NULL`,
+      `SELECT n.*, e.name AS "examName", e.short_name AS "examShort"
+       FROM study_notes n LEFT JOIN exams e ON e.id = n.exam_id
+       WHERE n.id = $1 AND n.status = 'published' AND n.deleted_at IS NULL`,
       [id],
     );
     if (!n) throw new NotFoundException('Study note not found');
     const unlocked =
-      n.access_type === 'free' || (u && (await this.entitlements.hasEntitlement(u.id, 'notes', n.exam_id)));
+      n.access_type === 'free' ||
+      (u && (u.role === 'admin' || u.role === 'super_admin' || u.role === 'teacher' || (await this.entitlements.hasEntitlement(u.id, 'notes', n.exam_id))));
     return {
       id: n.id,
       title: n.title,
@@ -119,9 +132,58 @@ export class EngagementController {
       summary: n.summary,
       accessType: n.access_type,
       revisedAt: n.revised_at,
+      examName: n.examName,
+      pdfUrl: n.pdf_url || null,
+      hasPdf: true,
       locked: !unlocked,
       body: unlocked ? n.body : (n.body || '').slice(0, 260) + (n.body?.length > 260 ? '…' : ''),
     };
+  }
+
+  @Get('notes/:id/pdf')
+  @UseGuards(OptionalAuthGuard)
+  async notePdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('download') download: string,
+    @CurrentUser() u: AuthUser | undefined,
+    @Res() res: any,
+  ) {
+    const [n] = await this.db.query(
+      `SELECT n.*, e.name AS "examName", e.short_name AS "examShort"
+       FROM study_notes n LEFT JOIN exams e ON e.id = n.exam_id
+       WHERE n.id = $1 AND n.status = 'published' AND n.deleted_at IS NULL`,
+      [id],
+    );
+    if (!n) throw new NotFoundException('Study note not found');
+    const unlocked =
+      n.access_type === 'free' ||
+      (u && (u.role === 'admin' || u.role === 'super_admin' || u.role === 'teacher' || (await this.entitlements.hasEntitlement(u.id, 'notes', n.exam_id))));
+    if (!unlocked) {
+      throw new ForbiddenException('Upgrade to PrepArena Pass to open or download this premium PDF note.');
+    }
+
+    // If Admin uploaded an external real PDF URL, redirect directly
+    if (n.pdf_url && /^https?:\/\//i.test(String(n.pdf_url)) && !String(n.pdf_url).includes(`/notes/${id}/pdf`)) {
+      return res.redirect(302, String(n.pdf_url));
+    }
+
+    const pdfBuffer = buildStudyNotePdfBuffer({
+      title: n.title,
+      examLabel: n.examShort || n.examName || 'Competitive Exams',
+      noteType: n.note_type,
+      summary: n.summary,
+      body: n.body || '',
+      updatedAt: n.revised_at ? new Date(n.revised_at).toISOString() : undefined,
+    });
+    const safeName = String(n.title || 'preparena-notes')
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'preparena-notes';
+    const disposition = download === '1' ? 'attachment' : 'inline';
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}.pdf"`);
+    res.setHeader('Content-Length', pdfBuffer.length);
+    return res.status(200).send(pdfBuffer);
   }
 
   // Books (BOOK-001..005)

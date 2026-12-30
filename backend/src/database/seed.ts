@@ -8,6 +8,7 @@ import { seedEngineeringPlatform } from './engineering-seed';
 import { seedExamSelectionSystem } from './selection-seed';
 import { seedDemoContentForAllExams } from './demo-content-seed';
 import { seedPracticeModule } from './practice-seed';
+import { seedStudyNotesPdfs } from './notes-pdf-seed';
 
 const pool = new Pool(buildPoolConfig(5));
 
@@ -406,6 +407,7 @@ async function seed() {
     await seedExamSelectionSystem(client);
     await seedDemoContentForAllExams(client);
     await seedPracticeModule(client, adminId);
+    await seedStudyNotesPdfs(client, adminId);
 
     await client.query('COMMIT');
     console.log('PrepArena + Engineering seed completed successfully!');
