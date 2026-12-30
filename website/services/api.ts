@@ -105,3 +105,22 @@ export function formatDateIST(dateInput?: string | null): string {
     return dateInput;
   }
 }
+
+export function safeNextPath(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return null;
+  }
+  return trimmed;
+}
+
+export function formatDuration(seconds?: number | null): string {
+  const s = Math.max(0, Math.floor(Number(seconds || 0)));
+  if (s === 0) return 'Self-paced';
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0 && m > 0) return `${h}h ${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${Math.max(1, m)}m`;
+}

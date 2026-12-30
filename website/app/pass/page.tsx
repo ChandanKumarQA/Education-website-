@@ -78,7 +78,9 @@ export default function PassPage() {
     try {
       const res = await api<PlansPayload>('/pass/plans');
       setCatalog(res);
-      const rec = res.plans.find((p) => p.isRecommended) || res.plans[res.plans.length - 1];
+      const urlPlan = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('plan') : null;
+      const fromUrl = urlPlan ? res.plans.find((p) => p.planVersionId === urlPlan || p.id === urlPlan) : null;
+      const rec = fromUrl || res.plans.find((p) => p.isRecommended) || res.plans[res.plans.length - 1];
       if (rec) setSelectedId(rec.planVersionId);
       if (getAccessToken()) {
         const me = await authed<MyPassStatus>('/pass/me').catch(() => null);
@@ -139,7 +141,7 @@ export default function PassPage() {
   async function handlePurchase() {
     if (!selectedPlan) return;
     if (!getAccessToken()) {
-      window.location.href = '/login';
+      window.location.href = `/login?next=${encodeURIComponent(`/pass?plan=${selectedPlan.planVersionId}`)}`;
       return;
     }
     setBusy(true);

@@ -14,6 +14,7 @@ import { EngagementModule } from './modules/engagement/engagement.module';
 import { CmsModule } from './modules/cms/cms.module';
 import { EngineeringModule } from './modules/engineering/engineering.module';
 import { ExamSelectionModule } from './modules/exam-selection/exam-selection.module';
+import { PublicModule } from './modules/public/public.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { ExamSelectionModule } from './modules/exam-selection/exam-selection.mod
     CmsModule,
     EngineeringModule,
     ExamSelectionModule,
+    PublicModule,
     TestsModule,
     AdminModule,
     PlatformModule,

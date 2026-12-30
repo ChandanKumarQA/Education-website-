@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff, Mail, Lock, Loader2, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
-import { login } from '@/services/api';
+import { login, safeNextPath } from '@/services/api';
 
 export default function LoginForm() {
   const [email, setEmail] = useState('');
@@ -12,6 +12,12 @@ export default function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [nextPath, setNextPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setNextPath(safeNextPath(params.get('next')));
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -34,11 +40,15 @@ export default function LoginForm() {
       sessionStorage.setItem('user', JSON.stringify(r.user));
       setSuccess(`Welcome back, ${r.user.fullName}! Redirecting...`);
       if (r.user.role === 'admin' || r.user.role === 'super_admin') {
-        window.location.href = '/dashboard/admin/overview';
+        window.location.href = nextPath || '/dashboard/admin/overview';
         return;
       }
       if (r.user.role === 'teacher') {
-        window.location.href = '/dashboard/teacher/my-courses';
+        window.location.href = nextPath || '/dashboard/teacher/my-courses';
+        return;
+      }
+      if (nextPath) {
+        window.location.href = nextPath;
         return;
       }
       try {
@@ -153,7 +163,10 @@ export default function LoginForm() {
 
       <p className="text-center text-sm text-ink-muted">
         Don&apos;t have an account?{' '}
-        <Link href="/register" className="font-semibold text-primary hover:text-primary-dark">
+        <Link
+          href={nextPath ? `/register?next=${encodeURIComponent(nextPath)}` : '/register'}
+          className="font-semibold text-primary hover:text-primary-dark"
+        >
           Sign Up
         </Link>
       </p>

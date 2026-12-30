@@ -59,6 +59,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     title: 'OVERVIEW',
     items: [
       { label: 'Dashboard', href: '/dashboard/admin/overview', icon: LayoutDashboard },
+      { label: 'Public Visibility', href: '/dashboard/admin/public-visibility', icon: Globe },
       { label: 'Integrations', href: '/dashboard/admin/integrations', icon: Plug },
     ],
   },
