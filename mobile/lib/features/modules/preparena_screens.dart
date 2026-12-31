@@ -742,18 +742,148 @@ class BooksScreen extends StatelessWidget {
         body: AsyncList(
           load: () async => List<dynamic>.from((await api.dio.get('/books')).data),
           empty: 'No digital books available yet.',
-          item: (_, b) => Padding(
+          item: (ctx, b) => Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Card(
               child: ListTile(
                 leading: const Icon(Icons.menu_book, color: primaryIndigo),
                 title: Text(b['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Text('${b['author'] ?? 'PrepArena'} · ${b['pages'] ?? 0} pages · ${b['accessType']?.toString().toUpperCase()}'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  ctx,
+                  MaterialPageRoute(builder: (_) => BookDetailScreen(api: api, bookId: b['id'].toString(), title: b['title']?.toString() ?? '')),
+                ),
               ),
             ),
           ),
         ),
       );
+}
+
+class BookDetailScreen extends StatefulWidget {
+  final ApiClient api;
+  final String bookId;
+  final String title;
+  const BookDetailScreen({super.key, required this.api, required this.bookId, required this.title});
+  @override
+  State<BookDetailScreen> createState() => _BookDetailScreenState();
+}
+
+class _BookDetailScreenState extends State<BookDetailScreen> {
+  Map<String, dynamic>? book;
+  final _pageCtrl = TextEditingController(text: '1');
+  bool loading = true;
+  String? err;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _pageCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await widget.api.dio.get('/books/${widget.bookId}');
+      if (!mounted) return;
+      final d = Map<String, dynamic>.from(r.data);
+      _pageCtrl.text = (d['lastPage'] ?? 1).toString();
+      setState(() => book = d);
+    } catch (e) {
+      if (mounted) setState(() => err = formatApiError(e));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _savePage(int page) async {
+    try {
+      await widget.api.dio.put('/books/${widget.bookId}/progress', data: {'lastPage': page < 1 ? 1 : page});
+      if (mounted) {
+        _pageCtrl.text = '$page';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Saved reading progress at page $page.')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(formatApiError(e))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chapters = List<dynamic>.from(book?['chapters'] ?? []);
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : err != null
+              ? Center(child: Text(err!))
+              : ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(book?['title']?.toString() ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                            Text('${book?['author'] ?? 'PrepArena'} · ${book?['pages'] ?? 0} pages', style: const TextStyle(color: Colors.black54)),
+                            if ((book?['description'] ?? '').toString().isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(book!['description'].toString()),
+                            ],
+                            if (book?['locked'] == true)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 10),
+                                child: Text('PrepArena Pass required to unlock full chapters.', style: TextStyle(color: accentTeal, fontWeight: FontWeight.bold)),
+                              )
+                            else ...[
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _pageCtrl,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(labelText: 'Bookmark Page', isDense: true, border: OutlineInputBorder()),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton(
+                                    onPressed: () => _savePage(int.tryParse(_pageCtrl.text.trim()) ?? 1),
+                                    child: const Text('Save'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Chapters', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    if (chapters.isEmpty)
+                      const Padding(padding: EdgeInsets.all(10), child: Text('No chapters indexed yet.')),
+                    for (final ch in chapters)
+                      Card(
+                        child: ListTile(
+                          title: Text(ch['title']?.toString() ?? ''),
+                          subtitle: Text('Starts page ${ch['startPage'] ?? 1}'),
+                          trailing: book?['locked'] == true
+                              ? const Icon(Icons.lock)
+                              : TextButton(onPressed: () => _savePage((ch['startPage'] as num?)?.toInt() ?? 1), child: const Text('Bookmark')),
+                        ),
+                      ),
+                  ],
+                ),
+    );
+  }
 }
 
 class CurrentAffairsScreen extends StatelessWidget {
@@ -947,6 +1077,63 @@ class _DoubtsScreenState extends State<DoubtsScreen> {
     }
   }
 
+  Future<void> _replyDialog(String doubtId) async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reply to Doubt'),
+        content: TextField(controller: c, maxLines: 3, decoration: const InputDecoration(labelText: 'Follow-up message')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Send')),
+        ],
+      ),
+    );
+    if (ok == true && c.text.trim().length >= 2) {
+      try {
+        await widget.api.dio.post('/doubts/$doubtId/reply', data: {'body': c.text.trim()});
+        setState(() => _rev++);
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(formatApiError(e))));
+      }
+    }
+  }
+
+  Future<void> _rateDialog(String doubtId) async {
+    int stars = 5;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: const Text('Rate Doubt Resolution'),
+          content: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(
+              5,
+              (i) => IconButton(
+                icon: Icon(i < stars ? Icons.star : Icons.star_border, color: Colors.amber),
+                onPressed: () => setS(() => stars = i + 1),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit')),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      try {
+        await widget.api.dio.post('/doubts/$doubtId/rate', data: {'rating': stars});
+        setState(() => _rev++);
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(formatApiError(e))));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Doubt Support')),
@@ -967,13 +1154,34 @@ class _DoubtsScreenState extends State<DoubtsScreen> {
                 key: ValueKey(_rev),
                 load: () async => List<dynamic>.from((await widget.api.dio.get('/doubts')).data),
                 empty: 'No doubts posted yet.',
-                item: (_, d) => Card(
-                  margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  child: ListTile(
-                    title: Text(d['body'] ?? ''),
-                    subtitle: Text('${d['subjectLabel']} · ${d['status']}'),
-                  ),
-                ),
+                item: (_, d) {
+                  final replies = List<dynamic>.from(d['replies'] ?? []);
+                  return Card(
+                    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    child: ExpansionTile(
+                      title: Text(d['body'] ?? '', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                      subtitle: Text('${d['subjectLabel']} · ${d['status']}${d['rating'] != null ? ' · Rated ${d['rating']}/5' : ''}'),
+                      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      children: [
+                        for (final rep in replies)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Text('${rep['senderName']} (${rep['senderRole']}): ${rep['body']}', style: const TextStyle(fontSize: 12.5)),
+                            ),
+                          ),
+                        Row(
+                          children: [
+                            TextButton.icon(onPressed: () => _replyDialog(d['id'].toString()), icon: const Icon(Icons.reply, size: 16), label: const Text('Reply')),
+                            if (d['status'] == 'answered')
+                              TextButton.icon(onPressed: () => _rateDialog(d['id'].toString()), icon: const Icon(Icons.star_outline, size: 16), label: const Text('Rate')),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -1267,34 +1475,123 @@ class SelectionsScreen extends StatelessWidget {
       );
 }
 
-class TeacherTrainingScreen extends StatelessWidget {
+class TeacherTrainingScreen extends StatefulWidget {
   final ApiClient api;
   const TeacherTrainingScreen({super.key, required this.api});
+  @override
+  State<TeacherTrainingScreen> createState() => _TeacherTrainingScreenState();
+}
+
+class _TeacherTrainingScreenState extends State<TeacherTrainingScreen> {
+  int _rev = 0;
+
+  Future<void> _applyDialog(String progId, String progTitle) async {
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final qualCtrl = TextEditingController();
+    final subjCtrl = TextEditingController();
+    final expCtrl = TextEditingController(text: '1');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Apply · $progTitle'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name *')),
+              TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email *')),
+              TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone (10 digits) *')),
+              TextField(controller: qualCtrl, decoration: const InputDecoration(labelText: 'Qualification *')),
+              TextField(controller: subjCtrl, decoration: const InputDecoration(labelText: 'Subject *')),
+              TextField(controller: expCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Experience (years)')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      try {
+        await widget.api.dio.post('/teacher-training/$progId/apply', data: {
+          'fullName': nameCtrl.text.trim(),
+          'email': emailCtrl.text.trim(),
+          'phone': phoneCtrl.text.trim(),
+          'qualification': qualCtrl.text.trim(),
+          'subject': subjCtrl.text.trim(),
+          'experienceYears': double.tryParse(expCtrl.text.trim()) ?? 0,
+        });
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Application submitted!')));
+        setState(() => _rev++);
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(formatApiError(e))));
+      }
+    }
+  }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Teacher Training Program')),
-        body: AsyncList(
-          load: () async => List<dynamic>.from((await api.dio.get('/teacher-training')).data),
-          empty: 'No programs open right now.',
-          item: (_, p) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(p['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    const SizedBox(height: 4),
-                    Text(p['description'] ?? ''),
-                    const SizedBox(height: 6),
-                    Text('Eligibility: ${p['eligibility'] ?? '—'}', style: const TextStyle(fontSize: 12)),
-                    Text('Schedule: ${p['schedule'] ?? '—'}', style: const TextStyle(fontSize: 12)),
-                  ],
+  Widget build(BuildContext context) => DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Teacher Training Program'),
+            bottom: const TabBar(
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white70,
+              tabs: [Tab(text: 'Programs'), Tab(text: 'My Applications')],
+            ),
+          ),
+          body: TabBarView(
+            children: [
+              AsyncList(
+                key: ValueKey('p$_rev'),
+                load: () async => List<dynamic>.from((await widget.api.dio.get('/teacher-training')).data),
+                empty: 'No programs open right now.',
+                item: (_, p) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          const SizedBox(height: 4),
+                          Text(p['description'] ?? ''),
+                          const SizedBox(height: 6),
+                          Text('Eligibility: ${p['eligibility'] ?? '—'}', style: const TextStyle(fontSize: 12)),
+                          Text('Schedule: ${p['schedule'] ?? '—'}', style: const TextStyle(fontSize: 12)),
+                          if (p['status'] == 'open') ...[
+                            const SizedBox(height: 10),
+                            FilledButton(
+                              onPressed: () => _applyDialog(p['id'].toString(), p['title']?.toString() ?? ''),
+                              child: const Text('Apply Now'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              AsyncList(
+                key: ValueKey('a$_rev'),
+                load: () async => List<dynamic>.from((await widget.api.dio.get('/teacher-training/my/applications')).data),
+                empty: 'No applications submitted yet.',
+                item: (_, a) => Card(
+                  margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  child: ListTile(
+                    title: Text(a['programTitle']?.toString() ?? ''),
+                    subtitle: Text('Status: ${a['status']}${a['reviewerNote'] != null ? '\nNote: ${a['reviewerNote']}' : ''}'),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );

@@ -1,24 +1,204 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
 import '../../core/async_list.dart';
+import '../../core/theme.dart';
 
-/// Lists upcoming classes and fetches a join token from the backend. Rendering the room itself uses the
-/// livekit_client package (add `livekit_client` and connect with url+token below).
+/// Lists upcoming live classes and opens an interactive Live Classroom synced with
+/// `/live-classroom/:id/*` (chat messages, raise hand, room status).
 class LiveScreen extends StatelessWidget {
   final ApiClient api;
   const LiveScreen({super.key, required this.api});
-  @override Widget build(BuildContext c) => AsyncList(
-    load: () async => (await api.dio.get('/live/upcoming')).data, empty: 'No upcoming live classes',
-    item: (ctx, x) => Card(child: ListTile(title: Text(x['title']), subtitle: Text(DateTime.parse(x['startsAt']).toLocal().toString()),
-      trailing: FilledButton(onPressed: x['canJoin'] == true ? () => Navigator.push(ctx, MaterialPageRoute(builder: (_) => LiveRoomScreen(api: api, id: x['id'], title: x['title']))) : null, child: const Text('Join')))));
+
+  @override
+  Widget build(BuildContext c) => AsyncList(
+        load: () async => (await api.dio.get('/live/upcoming')).data,
+        empty: 'No upcoming live classes',
+        item: (ctx, x) => Card(
+          child: ListTile(
+            leading: const CircleAvatar(
+              backgroundColor: Color(0xFFFEE2E2),
+              child: Icon(Icons.radio, color: Colors.redAccent),
+            ),
+            title: Text(x['title']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text(DateTime.tryParse(x['startsAt']?.toString() ?? '')?.toLocal().toString().split('.').first ?? ''),
+            trailing: FilledButton(
+              onPressed: x['canJoin'] == true
+                  ? () => Navigator.push(
+                        ctx,
+                        MaterialPageRoute(builder: (_) => LiveRoomScreen(api: api, id: x['id'].toString(), title: x['title'].toString())),
+                      )
+                  : null,
+              child: const Text('Join'),
+            ),
+          ),
+        ),
+      );
 }
+
 class LiveRoomScreen extends StatefulWidget {
-  final ApiClient api; final String id, title;
+  final ApiClient api;
+  final String id;
+  final String title;
   const LiveRoomScreen({super.key, required this.api, required this.id, required this.title});
-  @override State<LiveRoomScreen> createState() => _S();
+  @override
+  State<LiveRoomScreen> createState() => _LiveRoomScreenState();
 }
-class _S extends State<LiveRoomScreen> {
-  Map<String, dynamic>? join; String? err;
-  @override void initState() { super.initState(); widget.api.dio.post('/live/${widget.id}/join').then((r) => setState(() => join = Map<String, dynamic>.from(r.data))).catchError((_) => setState(() => err = 'Cannot join')); }
-  @override Widget build(BuildContext c) => Scaffold(appBar: AppBar(title: Text(widget.title)), body: Center(child: err != null ? Text(err!) : join == null ? const CircularProgressIndicator() : Text('Connected as ${join!['role']}. Room ${join!['room']}\n(wire livekit_client here with url+token)', textAlign: TextAlign.center)));
+
+class _LiveRoomScreenState extends State<LiveRoomScreen> {
+  final _chatCtrl = TextEditingController();
+  Timer? _poll;
+  Map<String, dynamic>? join;
+  List<dynamic> messages = [];
+  bool handRaised = false;
+  String? err;
+
+  @override
+  void initState() {
+    super.initState();
+    _join();
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _chatCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _join() async {
+    try {
+      final r = await widget.api.dio.post('/live-classroom/${widget.id}/join');
+      final d = Map<String, dynamic>.from(r.data);
+      if (!mounted) return;
+      setState(() {
+        join = d;
+        handRaised = d['permissions']?['handRaised'] == true;
+      });
+      await _loadMessages();
+      _poll = Timer.periodic(const Duration(seconds: 4), (_) => _loadMessages());
+    } catch (_) {
+      // Fallback to basic join endpoint
+      try {
+        final r = await widget.api.dio.post('/live/${widget.id}/join');
+        if (mounted) setState(() => join = Map<String, dynamic>.from(r.data));
+      } catch (e) {
+        if (mounted) setState(() => err = formatApiError(e, fallback: 'Cannot join live classroom'));
+      }
+    }
+  }
+
+  Future<void> _loadMessages() async {
+    try {
+      final r = await widget.api.dio.get('/live-classroom/${widget.id}/messages');
+      if (mounted) setState(() => messages = List<dynamic>.from(r.data));
+    } catch (_) {
+      // ignore poll blip
+    }
+  }
+
+  Future<void> _send() async {
+    final txt = _chatCtrl.text.trim();
+    if (txt.isEmpty) return;
+    _chatCtrl.clear();
+    try {
+      await widget.api.dio.post('/live-classroom/${widget.id}/messages', data: {'message': txt});
+      _loadMessages();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(formatApiError(e))));
+    }
+  }
+
+  Future<void> _toggleHand() async {
+    final next = !handRaised;
+    setState(() => handRaised = next);
+    try {
+      await widget.api.dio.post('/live-classroom/${widget.id}/raise-hand', data: {'raised': next});
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(formatApiError(e))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext c) => Scaffold(
+        appBar: AppBar(
+          title: Text(widget.title),
+          actions: [
+            if (join != null)
+              IconButton(
+                tooltip: handRaised ? 'Lower Hand' : 'Raise Hand',
+                icon: Icon(Icons.pan_tool, color: handRaised ? Colors.amber : Colors.white),
+                onPressed: _toggleHand,
+              ),
+          ],
+        ),
+        body: err != null
+            ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(err!)))
+            : join == null
+                ? const Center(child: CircularProgressIndicator())
+                : Column(
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        color: navy,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('LIVE CLASSROOM CONNECTED', style: TextStyle(color: Color(0xFF5EEAD4), fontSize: 10.5, fontWeight: FontWeight.bold)),
+                            Text(
+                              'Room: ${join!['roomName'] ?? join!['room'] ?? widget.id} · ${join!['isHost'] == true ? 'Host' : 'Student'}',
+                              style: const TextStyle(color: Colors.white, fontSize: 12.5),
+                            ),
+                            const SizedBox(height: 2),
+                            const Text('Live chat & hand-raise sync in real time with the web classroom.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: messages.isEmpty
+                            ? const Center(child: Text('No chat messages yet. Say hello!'))
+                            : ListView.builder(
+                                padding: const EdgeInsets.all(12),
+                                itemCount: messages.length,
+                                itemBuilder: (_, i) {
+                                  final m = Map<String, dynamic>.from(messages[i]);
+                                  return Card(
+                                    child: ListTile(
+                                      dense: true,
+                                      title: Text(
+                                        '${m['senderName'] ?? 'User'}${m['senderRole'] != 'student' ? ' (${m['senderRole']})' : ''}',
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: primaryIndigo),
+                                      ),
+                                      subtitle: Text(m['message']?.toString() ?? ''),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                      SafeArea(
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _chatCtrl,
+                                  onSubmitted: (_) => _send(),
+                                  decoration: const InputDecoration(
+                                    hintText: 'Type live message...',
+                                    isDense: true,
+                                    border: OutlineInputBorder(),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              IconButton.filled(onPressed: _send, icon: const Icon(Icons.send)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+      );
 }

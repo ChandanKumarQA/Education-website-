@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
 import '../../core/async_list.dart';
@@ -5,6 +6,7 @@ import '../../core/theme.dart';
 import '../exam_selection/exam_selection_screens.dart';
 import '../modules/preparena_screens.dart';
 import '../ecosystem/ecosystem_screens.dart';
+import '../parity/web_parity_screens.dart';
 
 String _inr(dynamic paise) {
   final n = (num.tryParse(paise?.toString() ?? '0') ?? 0) / 100;
@@ -222,6 +224,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     ListTile(leading: const Icon(Icons.support_agent), title: const Text('Help & Support'), onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => SupportScreen(api: widget.api)))),
+                    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS)
+                      ListTile(leading: const Icon(Icons.vpn_key), title: const Text('Activate Code'), onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => ActivateCodeScreen(api: widget.api)))),
+                    ListTile(leading: const Icon(Icons.security), title: const Text('Devices & Security'), onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => DevicesSecurityScreen(api: widget.api, onLogout: widget.onLogout)))),
                     ListTile(leading: const Icon(Icons.mail_outline), title: const Text('Contact Us'), onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => ContactScreen(api: widget.api)))),
                     ListTile(leading: const Icon(Icons.badge_outlined), title: const Text('Careers'), onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => CareersScreen(api: widget.api)))),
                     const Divider(),

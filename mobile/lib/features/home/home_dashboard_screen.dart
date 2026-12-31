@@ -7,6 +7,7 @@ import '../modules/preparena_screens.dart';
 import '../engineering/engineering_screens.dart';
 import '../practice_hub/practice_hub_screens.dart';
 import '../ecosystem/ecosystem_screens.dart';
+import '../parity/web_parity_screens.dart';
 import '../tests/exam_screen.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
@@ -130,6 +131,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       ('Refer & Earn', Icons.share, const Color(0xFF15803D), () => _open(ReferScreen(api: widget.api))),
       ('Selections', Icons.emoji_events, const Color(0xFFB45309), () => _open(SelectionsScreen(api: widget.api))),
       ('Contact Us', Icons.mail_outline, const Color(0xFF334155), () => _open(ContactScreen(api: widget.api))),
+      ('Calendar', Icons.calendar_month, const Color(0xFF0369A1), () => _open(ExamCalendarScreen(api: widget.api))),
     ];
 
     final sr = searchResults;

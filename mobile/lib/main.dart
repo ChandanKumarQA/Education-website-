@@ -14,6 +14,7 @@ import 'features/engineering/engineering_screens.dart';
 import 'features/exam_selection/exam_selection_screens.dart';
 import 'features/practice_hub/practice_hub_screens.dart';
 import 'features/ecosystem/ecosystem_screens.dart';
+import 'features/parity/web_parity_screens.dart';
 import 'services/push_service.dart';
 
 void main() => runApp(const LmsApp());
@@ -227,6 +228,7 @@ class _HomeShellState extends State<HomeShell> {
             ListTile(leading: const Icon(Icons.calendar_today), title: const Text('Study Planner'), onTap: () => _open(StudyPlannerScreen(api: widget.api))),
             ListTile(leading: const Icon(Icons.analytics), title: const Text('Performance Analytics'), onTap: () => _open(AnalyticsScreen(api: widget.api))),
             ListTile(leading: const Icon(Icons.auto_stories), title: const Text('Smart Revision'), onTap: () => _open(SmartRevisionScreen(api: widget.api))),
+            ListTile(leading: const Icon(Icons.calendar_month), title: const Text('Exam Calendar'), onTap: () => _open(ExamCalendarScreen(api: widget.api))),
             ListTile(leading: const Icon(Icons.live_tv), title: const Text('Live Classes'), onTap: () => _open(Scaffold(appBar: AppBar(title: const Text('Live Classes')), body: LiveScreen(api: widget.api)))),
             ListTile(leading: const Icon(Icons.play_lesson), title: const Text('My Learning'), onTap: () => _open(MyLearningScreen(api: widget.api))),
             ListTile(leading: const Icon(Icons.download_for_offline), title: const Text('Downloads'), onTap: () => _open(DownloadsScreen(api: widget.api))),

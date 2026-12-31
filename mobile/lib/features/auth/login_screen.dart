@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
+import '../parity/web_parity_screens.dart';
 
 class LoginScreen extends StatefulWidget {
   final ApiClient api;
@@ -64,6 +65,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 FilledButton(
                   onPressed: _busy ? null : _submit,
                   child: Text(_busy ? 'Signing in…' : 'Sign in'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => ForgotResetPasswordScreen(api: widget.api))),
+                  child: const Text('Forgot password?'),
                 ),
               ],
             ),
