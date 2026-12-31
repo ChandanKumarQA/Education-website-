@@ -17,6 +17,7 @@ import {
   WifiOff,
   XCircle,
 } from 'lucide-react';
+import AppShell from '@/components/AppShell';
 import ConfirmationDialog from '@/components/admin/ConfirmationDialog';
 import { api, authed, getAccessToken } from '@/services/api';
 
@@ -268,36 +269,41 @@ export default function ExamPage() {
 
   if (phase === 'loading') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface p-6">
-        <div className="h-64 w-full max-w-2xl animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
-      </div>
+      <AppShell>
+        <div className="flex min-h-[60vh] items-center justify-center p-2">
+          <div className="h-64 w-full max-w-2xl animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
+        </div>
+      </AppShell>
     );
   }
 
   if (phase === 'error') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface p-6">
-        <div className="max-w-md rounded-xl border border-red-200 bg-white p-6 text-center shadow-card dark:border-red-900 dark:bg-slate-900">
-          <AlertTriangle className="mx-auto h-10 w-10 text-danger" />
-          <h1 className="mt-3 text-lg font-bold">Could not open test</h1>
-          <p className="mt-1 text-sm text-ink-muted">{error}</p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Link href="/test-series" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">
-              Browse Test Series
-            </Link>
-            <Link href="/engineering" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-ink dark:border-slate-700 dark:text-white">
-              <ArrowLeft className="h-4 w-4" /> Engineering Hub
-            </Link>
+      <AppShell>
+        <div className="flex min-h-[60vh] items-center justify-center p-2">
+          <div className="max-w-md rounded-xl border border-red-200 bg-white p-6 text-center shadow-card dark:border-red-900 dark:bg-slate-900">
+            <AlertTriangle className="mx-auto h-10 w-10 text-danger" />
+            <h1 className="mt-3 text-lg font-bold">Could not open test</h1>
+            <p className="mt-1 text-sm text-ink-muted">{error}</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <Link href="/test-series" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">
+                Browse Test Series
+              </Link>
+              <Link href="/engineering" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-ink dark:border-slate-700 dark:text-white">
+                <ArrowLeft className="h-4 w-4" /> Engineering Hub
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
   if (phase === 'instructions' && info) {
     return (
-      <div className="min-h-screen bg-surface p-4 py-10 dark:bg-slate-950">
-        <div className="mx-auto max-w-2xl space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900 sm:p-8">
+      <AppShell>
+        <div className="py-2 sm:py-4">
+          <div className="mx-auto max-w-2xl space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900 sm:p-8">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-primary">{info.seriesTitle}{info.paperStage ? ` · ${info.paperStage}` : ''}</p>
             <h1 className="mt-1 text-2xl font-extrabold">{info.title}</h1>
@@ -362,15 +368,16 @@ export default function ExamPage() {
               </div>
             </>
           )}
+          </div>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
   if (phase === 'result' && result) {
     const subj = result.subjectBreakdown || [];
     return (
-      <div className="min-h-screen bg-surface p-4 py-8 dark:bg-slate-950">
+      <AppShell>
         <div className="mx-auto max-w-4xl space-y-6">
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 dark:border-slate-800">
@@ -528,7 +535,7 @@ export default function ExamPage() {
             </div>
           )}
         </div>
-      </div>
+      </AppShell>
     );
   }
 
@@ -539,29 +546,30 @@ export default function ExamPage() {
   const markedCount = Object.values(marked).filter(Boolean).length;
 
   return (
-    <div className="min-h-screen bg-surface dark:bg-slate-950">
-      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
-        <div>
-          <p className="text-[10px] font-bold uppercase text-primary">{info?.seriesTitle}</p>
-          <h1 className="text-sm font-bold sm:text-base">{info?.title}</h1>
-        </div>
-        <div className="flex items-center gap-3">
-          {offlineWarn && (
-            <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-warning">
-              <WifiOff className="h-3.5 w-3.5" /> Saved locally — retrying
+    <AppShell>
+      <div className="space-y-5">
+        <div className="sticky top-[72px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 px-4 py-3 shadow-card backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 sm:px-6">
+          <div>
+            <p className="text-[10px] font-bold uppercase text-primary">{info?.seriesTitle}</p>
+            <h1 className="text-sm font-bold sm:text-base">{info?.title}</h1>
+          </div>
+          <div className="flex items-center gap-3">
+            {offlineWarn && (
+              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-warning">
+                <WifiOff className="h-3.5 w-3.5" /> Saved locally — retrying
+              </span>
+            )}
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-sm font-bold ${
+                secondsLeft < 60 ? 'bg-red-100 text-danger' : 'bg-primary-light text-primary dark:bg-primary/20 dark:text-primary-soft'
+              }`}
+            >
+              <Clock className="h-4 w-4" /> {mm}:{ss}
             </span>
-          )}
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-sm font-bold ${
-              secondsLeft < 60 ? 'bg-red-100 text-danger' : 'bg-primary-light text-primary dark:bg-primary/20 dark:text-primary-soft'
-            }`}
-          >
-            <Clock className="h-4 w-4" /> {mm}:{ss}
-          </span>
+          </div>
         </div>
-      </header>
 
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-5 p-4 sm:p-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <section className="flex flex-col justify-between space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
           {q && (
             <div className="space-y-4">
@@ -740,14 +748,15 @@ export default function ExamPage() {
         </aside>
       </div>
 
-      <ConfirmationDialog
-        open={confirmOpen}
-        title="Submit Test"
-        message={`Answered: ${answeredCount} / ${questions.length}. Marked for review: ${markedCount}. Time left: ${mm}:${ss}. Submit now?`}
-        confirmLabel="Submit"
-        onConfirm={submitAttempt}
-        onCancel={() => setConfirmOpen(false)}
-      />
-    </div>
+        <ConfirmationDialog
+          open={confirmOpen}
+          title="Submit Test"
+          message={`Answered: ${answeredCount} / ${questions.length}. Marked for review: ${markedCount}. Time left: ${mm}:${ss}. Submit now?`}
+          confirmLabel="Submit"
+          onConfirm={submitAttempt}
+          onCancel={() => setConfirmOpen(false)}
+        />
+      </div>
+    </AppShell>
   );
 }
