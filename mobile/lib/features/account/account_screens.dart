@@ -4,6 +4,7 @@ import '../../core/async_list.dart';
 import '../../core/theme.dart';
 import '../exam_selection/exam_selection_screens.dart';
 import '../modules/preparena_screens.dart';
+import '../ecosystem/ecosystem_screens.dart';
 
 String _inr(dynamic paise) {
   final n = (num.tryParse(paise?.toString() ?? '0') ?? 0) / 100;
@@ -221,6 +222,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     ListTile(leading: const Icon(Icons.support_agent), title: const Text('Help & Support'), onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => SupportScreen(api: widget.api)))),
+                    ListTile(leading: const Icon(Icons.mail_outline), title: const Text('Contact Us'), onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => ContactScreen(api: widget.api)))),
+                    ListTile(leading: const Icon(Icons.badge_outlined), title: const Text('Careers'), onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => CareersScreen(api: widget.api)))),
                     const Divider(),
                     ListTile(leading: const Icon(Icons.logout, color: Colors.red), title: const Text('Log out', style: TextStyle(color: Colors.red)), onTap: widget.onLogout),
                   ],

@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-const apiBase = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:4000/api/v1');
+const apiBase = String.fromEnvironment('API_URL', defaultValue: 'https://preparena-api-wt58.onrender.com/api/v1');
 
 String formatApiError(Object error, {String fallback = 'Request failed'}) {
   if (error is DioException) {
@@ -15,7 +15,7 @@ String formatApiError(Object error, {String fallback = 'Request failed'}) {
         error.type == DioExceptionType.sendTimeout ||
         error.type == DioExceptionType.receiveTimeout ||
         error.type == DioExceptionType.connectionError) {
-      return 'Cannot reach server ($apiBase). Ensure backend is running and pass --dart-define=API_URL=http://<MAC-IP>:4000/api/v1 for a real phone.';
+      return 'Cannot reach server ($apiBase). Check internet connection (Render cold start can take ~30s) or override with --dart-define=API_URL=<URL>.';
     }
     if (error.response?.statusCode != null) {
       return 'Server error (${error.response!.statusCode})';
@@ -27,7 +27,7 @@ String formatApiError(Object error, {String fallback = 'Request failed'}) {
 
 class ApiClient {
   final _storage = const FlutterSecureStorage();
-  late final Dio dio = Dio(BaseOptions(baseUrl: apiBase, connectTimeout: const Duration(seconds: 10)))
+  late final Dio dio = Dio(BaseOptions(baseUrl: apiBase, connectTimeout: const Duration(seconds: 30), receiveTimeout: const Duration(seconds: 30)))
     ..interceptors.add(InterceptorsWrapper(
       onRequest: (o, h) async {
         final t = await _storage.read(key: 'access');

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
 import '../../core/theme.dart';
 import '../engineering/engineering_screens.dart';
+import '../practice_hub/practice_hub_screens.dart';
+import '../ecosystem/ecosystem_screens.dart';
 import '../learn/video_screen.dart';
 import '../modules/preparena_screens.dart';
 import '../tests/exam_screen.dart';
@@ -545,7 +547,10 @@ class _PersonalizedDashboardScreenState extends State<PersonalizedDashboardScree
             children: [
               ActionChip(avatar: const Icon(Icons.engineering, size: 16), label: const Text('All Exams'), onPressed: () => _open(EngineeringHubScreen(api: widget.api))),
               ActionChip(avatar: const Icon(Icons.play_lesson, size: 16), label: const Text('My Learning'), onPressed: () => _open(MyLearningScreen(api: widget.api))),
-              ActionChip(avatar: const Icon(Icons.track_changes, size: 16), label: const Text('Practice'), onPressed: () => _open(PracticeScreen(api: widget.api))),
+              ActionChip(avatar: const Icon(Icons.track_changes, size: 16), label: const Text('Practice Hub'), onPressed: () => _open(PracticeHubScreen(api: widget.api))),
+              ActionChip(avatar: const Icon(Icons.calendar_today, size: 16), label: const Text('Planner'), onPressed: () => _open(StudyPlannerScreen(api: widget.api))),
+              ActionChip(avatar: const Icon(Icons.analytics, size: 16), label: const Text('Analytics'), onPressed: () => _open(AnalyticsScreen(api: widget.api))),
+              ActionChip(avatar: const Icon(Icons.auto_stories, size: 16), label: const Text('Revision'), onPressed: () => _open(SmartRevisionScreen(api: widget.api))),
               ActionChip(avatar: const Icon(Icons.download, size: 16), label: const Text('Downloads'), onPressed: () => _open(DownloadsScreen(api: widget.api))),
               ActionChip(avatar: const Icon(Icons.receipt_long, size: 16), label: const Text('Purchases'), onPressed: () => _open(MyPurchasesScreen(api: widget.api))),
             ],

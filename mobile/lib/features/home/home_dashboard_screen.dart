@@ -5,6 +5,8 @@ import '../../core/theme.dart';
 import '../courses/course_list_screen.dart';
 import '../modules/preparena_screens.dart';
 import '../engineering/engineering_screens.dart';
+import '../practice_hub/practice_hub_screens.dart';
+import '../ecosystem/ecosystem_screens.dart';
 import '../tests/exam_screen.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
@@ -114,7 +116,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     final quickActions = [
       ('Test Series', Icons.assignment, const Color(0xFF4338CA), () => widget.onSwitchTab(2)),
       ('Quizzes', Icons.local_fire_department, const Color(0xFFB45309), () => _open(QuizzesScreen(api: widget.api))),
-      ('Practice', Icons.track_changes, const Color(0xFF0F766E), () => _open(PracticeScreen(api: widget.api))),
+      ('Practice', Icons.track_changes, const Color(0xFF0F766E), () => _open(PracticeHubScreen(api: widget.api))),
+      ('Planner', Icons.calendar_today, const Color(0xFF0369A1), () => _open(StudyPlannerScreen(api: widget.api))),
+      ('Analytics', Icons.analytics, const Color(0xFF4338CA), () => _open(AnalyticsScreen(api: widget.api))),
+      ('Revision', Icons.auto_stories, const Color(0xFF7C3AED), () => _open(SmartRevisionScreen(api: widget.api))),
       ('PYP', Icons.history_edu, const Color(0xFF1D4ED8), () => _open(PypScreen(api: widget.api))),
       ('Study Notes', Icons.description, const Color(0xFF7C3AED), () => _open(StudyNotesScreen(api: widget.api))),
       ('Books', Icons.menu_book, const Color(0xFF047857), () => _open(BooksScreen(api: widget.api))),
@@ -124,6 +129,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       ('Doubts', Icons.help_outline, const Color(0xFF0F766E), () => _open(DoubtsScreen(api: widget.api))),
       ('Refer & Earn', Icons.share, const Color(0xFF15803D), () => _open(ReferScreen(api: widget.api))),
       ('Selections', Icons.emoji_events, const Color(0xFFB45309), () => _open(SelectionsScreen(api: widget.api))),
+      ('Contact Us', Icons.mail_outline, const Color(0xFF334155), () => _open(ContactScreen(api: widget.api))),
     ];
 
     final sr = searchResults;

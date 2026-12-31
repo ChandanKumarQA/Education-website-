@@ -16,6 +16,7 @@ import {
   Wifi,
   Lock,
 } from 'lucide-react';
+import AppShell from '@/components/AppShell';
 import { authed } from '@/services/api';
 
 interface JoinSession {
@@ -123,29 +124,36 @@ export default function LiveClassroomPage() {
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface px-4">
-        <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-card space-y-3">
-          <Lock className="mx-auto h-10 w-10 text-accent" />
-          <h1 className="text-lg font-bold text-ink">Classroom Access Denied</h1>
-          <p className="text-xs text-ink-muted">{error}</p>
-          <button
-            type="button"
-            onClick={() => router.push('/courses')}
-            className="rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-white"
-          >
-            Back to Courses
-          </button>
+      <AppShell>
+        <div className="flex min-h-[60vh] items-center justify-center px-4">
+          <div className="max-w-md space-y-3 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-card dark:border-slate-800 dark:bg-slate-900">
+            <Lock className="mx-auto h-10 w-10 text-accent" />
+            <h1 className="text-lg font-bold text-ink dark:text-white">Classroom Access Denied</h1>
+            <p className="text-xs text-ink-muted dark:text-slate-400">{error}</p>
+            <button
+              type="button"
+              onClick={() => router.push('/courses')}
+              className="rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-white"
+            >
+              Back to Courses
+            </button>
+          </div>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
   if (!session) {
-    return <div className="p-12 text-center text-sm text-ink-muted">Connecting to Live Classroom...</div>;
+    return (
+      <AppShell>
+        <div className="p-12 text-center text-sm text-ink-muted dark:text-slate-400">Connecting to Live Classroom...</div>
+      </AppShell>
+    );
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-950 text-white lg:h-screen lg:flex-row">
+    <AppShell>
+      <div className="flex min-h-[calc(100vh-8rem)] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 text-white shadow-card lg:h-[calc(100vh-7.5rem)] lg:flex-row">
       {/* Left: Video Stage & Controls */}
       <div className="flex flex-1 flex-col justify-between p-4">
         {/* Top Bar */}
@@ -297,6 +305,7 @@ export default function LiveClassroomPage() {
           </button>
         </form>
       </aside>
-    </div>
+      </div>
+    </AppShell>
   );
 }

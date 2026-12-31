@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/api_client.dart';
@@ -504,56 +505,231 @@ class _PassPlansScreenState extends State<PassPlansScreen> {
   }
 }
 
-// 5. STUDY NOTES, BOOKS, CURRENT AFFAIRS, JOBS
-class StudyNotesScreen extends StatelessWidget {
+// 5. STUDY NOTES (Search + Type Filter + Real PDF/Word Link & Verification)
+class StudyNotesScreen extends StatefulWidget {
   final ApiClient api;
   const StudyNotesScreen({super.key, required this.api});
+  @override
+  State<StudyNotesScreen> createState() => _StudyNotesScreenState();
+}
+
+class _StudyNotesScreenState extends State<StudyNotesScreen> {
+  final _searchCtrl = TextEditingController();
+  String? noteType;
+  bool loading = true;
+  String? err;
+  List<dynamic> notes = [];
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Study Notes & Formulas')),
-        body: AsyncList(
-          load: () async => List<dynamic>.from((await api.dio.get('/notes')).data),
-          empty: 'No study notes published yet.',
-          item: (ctx, n) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Card(
-              child: ListTile(
-                leading: Icon(n['accessType'] == 'free' ? Icons.description : Icons.lock, color: n['accessType'] == 'free' ? primaryIndigo : accentTeal),
-                title: Text(n['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text('${n['noteType']} · ${n['summary'] ?? ''}'),
-                onTap: () async {
-                  final d = (await api.dio.get('/notes/${n['id']}')).data;
-                  if (!ctx.mounted) return;
-                  showModalBottomSheet(
-                    context: ctx,
-                    isScrollControlled: true,
-                    builder: (_) => Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(d['title'] ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 10),
-                            Text(d['body'] ?? ''),
-                            if (d['locked'] == true)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 12),
-                                child: Text('Preview only — PrepArena Pass unlocks full notes.', style: TextStyle(color: accentTeal, fontWeight: FontWeight.bold)),
-                              ),
-                          ],
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      loading = true;
+      err = null;
+    });
+    try {
+      final qp = <String, dynamic>{};
+      if (noteType != null) qp['type'] = noteType;
+      if (_searchCtrl.text.trim().isNotEmpty) qp['q'] = _searchCtrl.text.trim();
+      final r = await widget.api.dio.get('/notes', queryParameters: qp);
+      if (mounted) setState(() => notes = List<dynamic>.from(r.data));
+    } catch (e) {
+      if (mounted) setState(() => err = formatApiError(e));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _openNote(Map<String, dynamic> n) async {
+    try {
+      final d = Map<String, dynamic>.from((await widget.api.dio.get('/notes/${n['id']}')).data);
+      if (!mounted) return;
+      final rawPdfUrl = (d['pdfUrl'] ?? '').toString().trim();
+      final pdfDownloadUrl = rawPdfUrl.startsWith('http')
+          ? rawPdfUrl
+          : rawPdfUrl.startsWith('/api/v1/')
+              ? '${apiBase.replaceAll('/api/v1', '')}$rawPdfUrl'
+              : '$apiBase/notes/${n['id']}/pdf';
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) {
+          String? pdfStatus;
+          bool checking = false;
+          return StatefulBuilder(
+            builder: (ctx, setS) => DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.72,
+              maxChildSize: 0.94,
+              builder: (_, sc) => ListView(
+                controller: sc,
+                padding: const EdgeInsets.all(20),
+                children: [
+                  Text(d['title']?.toString() ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 4),
+                  Text('${d['examName'] ?? 'All Exams'} · ${d['noteType'] ?? ''} · ${(d['accessType'] ?? 'free').toString().toUpperCase()}',
+                      style: const TextStyle(fontSize: 12, color: primaryIndigo, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  if (d['locked'] != true) ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: pdfDownloadUrl));
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              const SnackBar(content: Text('PDF/Document link copied — paste in browser to view or download.')),
+                            );
+                          },
+                          icon: const Icon(Icons.picture_as_pdf, size: 18),
+                          label: const Text('Copy PDF Link'),
                         ),
+                        OutlinedButton.icon(
+                          onPressed: checking
+                              ? null
+                              : () async {
+                                  setS(() {
+                                    checking = true;
+                                    pdfStatus = null;
+                                  });
+                                  try {
+                                    final resp = await widget.api.dio.get<List<int>>(
+                                      '/notes/${n['id']}/pdf',
+                                      options: Options(responseType: ResponseType.bytes),
+                                    );
+                                    final kb = ((resp.data?.length ?? 0) / 1024).toStringAsFixed(1);
+                                    setS(() => pdfStatus = 'Verified downloadable file ready ($kb KB)');
+                                  } catch (e) {
+                                    setS(() => pdfStatus = formatApiError(e));
+                                  } finally {
+                                    setS(() => checking = false);
+                                  }
+                                },
+                          icon: const Icon(Icons.verified, size: 16),
+                          label: Text(checking ? 'Checking...' : 'Verify PDF'),
+                        ),
+                      ],
+                    ),
+                    if (pdfStatus != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(pdfStatus!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accentTeal)),
+                      ),
+                    const SizedBox(height: 12),
+                  ],
+                  Text(d['body']?.toString() ?? ''),
+                  if (d['locked'] == true)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Text(
+                        'Preview only — PrepArena Pass unlocks full notes & PDF download.',
+                        style: TextStyle(color: accentTeal, fontWeight: FontWeight.bold),
                       ),
                     ),
-                  );
-                },
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(formatApiError(e))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const types = [
+      (null, 'All'),
+      ('formula', 'Formula'),
+      ('short_notes', 'Short Notes'),
+      ('summary', 'Summary'),
+      ('pyq_solution', 'PYQ Notes'),
+    ];
+    return Scaffold(
+      appBar: AppBar(title: const Text('Study Notes & PDFs')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: TextField(
+              controller: _searchCtrl,
+              onSubmitted: (_) => _load(),
+              decoration: InputDecoration(
+                hintText: 'Search GATE EC, SSC JE, formula PDFs...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward), onPressed: _load),
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),
           ),
-        ),
-      );
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                for (final t in types)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(t.$2),
+                      selected: noteType == t.$1,
+                      onSelected: (_) {
+                        setState(() => noteType = t.$1);
+                        _load();
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: loading
+                ? const Center(child: CircularProgressIndicator())
+                : err != null
+                    ? Center(child: Text(err!))
+                    : notes.isEmpty
+                        ? const Center(child: Text('No study notes matched.'))
+                        : RefreshIndicator(
+                            onRefresh: _load,
+                            child: ListView.builder(
+                              padding: const EdgeInsets.all(12),
+                              itemCount: notes.length,
+                              itemBuilder: (_, i) {
+                                final n = Map<String, dynamic>.from(notes[i]);
+                                final isFree = n['accessType'] == 'free';
+                                return Card(
+                                  child: ListTile(
+                                    leading: Icon(isFree ? Icons.picture_as_pdf : Icons.lock, color: isFree ? primaryIndigo : accentTeal),
+                                    title: Text(n['title']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                    subtitle: Text('${n['examShort'] ?? n['examName'] ?? 'General'} · ${n['noteType']} · ${n['summary'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                                    trailing: Text(isFree ? 'FREE' : 'PASS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: isFree ? const Color(0xFF047857) : primaryIndigo)),
+                                    onTap: () => _openNote(n),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class BooksScreen extends StatelessWidget {
@@ -620,19 +796,33 @@ class JobsScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Govt. Job Updates')),
         body: AsyncList(
-          load: () async => List<dynamic>.from((await api.dio.get('/jobs')).data),
+          load: () async => List<dynamic>.from((await api.dio.get('/ecosystem/jobs')).data),
           empty: 'No active job notifications.',
-          item: (_, j) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Card(
-              child: ListTile(
-                leading: const Icon(Icons.work_outline, color: primaryIndigo),
-                title: Text(j['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text('${j['organization'] ?? ''} · Vacancies: ${j['vacancies'] ?? '—'}\nLast Date: ${_dateShort(j['applyEnd'])}'),
-                isThreeLine: true,
+          item: (_, j) {
+            final closingSoon = j['closingSoon'] == true;
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Card(
+                child: ListTile(
+                  leading: Icon(Icons.work_outline, color: closingSoon ? Colors.red : primaryIndigo),
+                  title: Text(j['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                    '${j['organization'] ?? ''} · Vacancies: ${j['vacancies'] ?? '—'}'
+                    '${j['state'] != null ? ' · ${j['state']}' : ''}\n'
+                    'Last Date: ${_dateShort(j['applyEnd'])}'
+                    '${closingSoon ? ' (Closing Soon!)' : ''}',
+                  ),
+                  isThreeLine: true,
+                  trailing: closingSoon
+                      ? const Chip(
+                          backgroundColor: Color(0xFFFEE2E2),
+                          label: Text('SOON', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF991B1B))),
+                        )
+                      : null,
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       );
 }
@@ -791,56 +981,238 @@ class _DoubtsScreenState extends State<DoubtsScreen> {
       );
 }
 
-class ReferScreen extends StatelessWidget {
+class ReferScreen extends StatefulWidget {
   final ApiClient api;
   const ReferScreen({super.key, required this.api});
+  @override
+  State<ReferScreen> createState() => _ReferScreenState();
+}
+
+class _ReferScreenState extends State<ReferScreen> {
+  final _upiCtrl = TextEditingController();
+  final _inviteCtrl = TextEditingController();
+  Map<String, dynamic>? refData;
+  Map<String, dynamic>? lbData;
+  bool loading = true;
+  bool busyUpi = false;
+  bool busyInvite = false;
+  String? err;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Refer & Earn')),
-        body: FutureBuilder(
-          future: api.dio.get('/referrals/me'),
-          builder: (ctx, s) {
-            if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-            if (s.hasError) return Center(child: Text(formatApiError(s.error!)));
-            final d = Map<String, dynamic>.from(s.data!.data);
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Card(
-                  color: const Color(0xFFEEF2FF),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        const Text('Your Referral Code'),
-                        const SizedBox(height: 6),
-                        SelectableText(d['code'] ?? '', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: primaryIndigo)),
-                        const SizedBox(height: 10),
-                        FilledButton.icon(
-                          onPressed: () {
-                            Clipboard.setData(ClipboardData(text: d['code'] ?? ''));
-                            ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Code copied!')));
-                          },
-                          icon: const Icon(Icons.copy),
-                          label: const Text('Copy Code'),
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _upiCtrl.dispose();
+    _inviteCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      loading = true;
+      err = null;
+    });
+    try {
+      final res = await Future.wait([
+        widget.api.dio.get('/referrals/me'),
+        widget.api.dio.get('/referrals/leaderboard'),
+      ]);
+      if (!mounted) return;
+      final r = Map<String, dynamic>.from(res[0].data);
+      final l = Map<String, dynamic>.from(res[1].data);
+      _upiCtrl.text = (r['upiId'] ?? '').toString();
+      setState(() {
+        refData = r;
+        lbData = l;
+      });
+    } catch (e) {
+      if (mounted) setState(() => err = formatApiError(e));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _saveUpi() async {
+    setState(() => busyUpi = true);
+    try {
+      await widget.api.dio.put('/referrals/upi', data: {'upiId': _upiCtrl.text.trim()});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('UPI ID saved!')));
+      _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(formatApiError(e))));
+    } finally {
+      if (mounted) setState(() => busyUpi = false);
+    }
+  }
+
+  Future<void> _sendInvite() async {
+    setState(() => busyInvite = true);
+    try {
+      await widget.api.dio.post('/referrals/invite', data: {'contact': _inviteCtrl.text.trim()});
+      if (!mounted) return;
+      _inviteCtrl.clear();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invite recorded!')));
+      _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(formatApiError(e))));
+    } finally {
+      if (mounted) setState(() => busyInvite = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = refData ?? {};
+    final invites = List<dynamic>.from(d['invites'] ?? []);
+    final leaders = List<dynamic>.from(lbData?['leaders'] ?? []);
+    final meRow = lbData?['me'] as Map?;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Refer & Earn')),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : err != null
+              ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(err!)))
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: const EdgeInsets.all(14),
+                    children: [
+                      Card(
+                        color: const Color(0xFFEEF2FF),
+                        child: Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            children: [
+                              const Text('Your Invite Code'),
+                              const SizedBox(height: 4),
+                              SelectableText(d['code']?.toString() ?? '', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: primaryIndigo)),
+                              const SizedBox(height: 6),
+                              Text(d['inviteLink']?.toString() ?? '', style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                children: [
+                                  FilledButton.icon(
+                                    onPressed: () {
+                                      Clipboard.setData(ClipboardData(text: d['code']?.toString() ?? ''));
+                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Code copied!')));
+                                    },
+                                    icon: const Icon(Icons.copy, size: 16),
+                                    label: const Text('Copy Code'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () {
+                                      Clipboard.setData(ClipboardData(text: d['inviteLink']?.toString() ?? ''));
+                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invite link copied!')));
+                                    },
+                                    icon: const Icon(Icons.link, size: 16),
+                                    label: const Text('Copy Link'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.account_balance_wallet, color: accentTeal),
+                          title: const Text('Wallet Credit · Total Cashback'),
+                          subtitle: Text('Signups: ${d['signupsCount'] ?? 0}'),
+                          trailing: Text(_inr(d['walletBalancePaise']), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Your UPI ID (Cashback Payout)', style: TextStyle(fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _upiCtrl,
+                                      decoration: const InputDecoration(hintText: 'yourname@oksbi', isDense: true, border: OutlineInputBorder()),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton(onPressed: busyUpi ? null : _saveUpi, child: Text(busyUpi ? '...' : 'Save')),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Invite Friend (Email or Mobile)', style: TextStyle(fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _inviteCtrl,
+                                      decoration: const InputDecoration(hintText: 'friend@email.com or 9876543210', isDense: true, border: OutlineInputBorder()),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton(onPressed: busyInvite ? null : _sendInvite, child: Text(busyInvite ? '...' : 'Invite')),
+                                ],
+                              ),
+                              if (invites.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                for (final inv in invites.take(5))
+                                  Text('• ${inv['contact']} (${inv['channel']} · ${inv['status']})', style: const TextStyle(fontSize: 12)),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text('Contest Leaderboard', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                      if (leaders.isEmpty)
+                        const Padding(padding: EdgeInsets.all(8), child: Text('No leaderboard entries yet.')),
+                      for (final row in leaders)
+                        Card(
+                          color: row['isMe'] == true ? const Color(0xFFEEF2FF) : null,
+                          child: ListTile(
+                            dense: true,
+                            leading: CircleAvatar(radius: 14, child: Text('#${row['rank']}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
+                            title: Text(row['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text('${row['signups']} signups · ${row['points']} pts'),
+                            trailing: Text(_inr(row['cashbackPaise']), style: const TextStyle(fontWeight: FontWeight.w900)),
+                          ),
+                        ),
+                      if (meRow != null && !leaders.any((x) => x['isMe'] == true))
+                        Card(
+                          color: const Color(0xFFEEF2FF),
+                          child: ListTile(
+                            dense: true,
+                            leading: CircleAvatar(radius: 14, child: Text('#${meRow['rank']}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
+                            title: const Text('You', style: TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text('${meRow['signups']} signups · ${meRow['points']} pts'),
+                            trailing: Text(_inr(meRow['cashbackPaise']), style: const TextStyle(fontWeight: FontWeight.w900)),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.account_balance_wallet, color: accentTeal),
-                    title: const Text('Wallet Credit Balance'),
-                    trailing: Text(_inr(d['walletBalancePaise']), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      );
+    );
+  }
 }
 
 class AttemptHistoryScreen extends StatelessWidget {
