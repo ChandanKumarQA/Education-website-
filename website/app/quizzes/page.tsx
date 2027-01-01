@@ -1,15 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Clock, Flame } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import PaginationBar from '@/components/PaginationBar';
 import { api } from '@/services/api';
 
 export default function QuizzesPage() {
   const [quizzes, setQuizzes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
 
   useEffect(() => {
     api<any[]>('/quizzes')
@@ -17,6 +20,11 @@ export default function QuizzesPage() {
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
+
+  const paginatedQuizzes = useMemo(
+    () => quizzes.slice((page - 1) * pageSize, page * pageSize),
+    [quizzes, page, pageSize],
+  );
 
   return (
     <AppShell>
@@ -39,8 +47,9 @@ export default function QuizzesPage() {
             No quizzes published yet.
           </div>
         ) : (
+          <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {quizzes.map((q) => (
+            {paginatedQuizzes.map((q) => (
               <div key={q.id} className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
                 <div>
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-warning">
@@ -59,6 +68,17 @@ export default function QuizzesPage() {
                 </Link>
               </div>
             ))}
+          </div>
+          <PaginationBar
+            page={page}
+            pageSize={pageSize}
+            totalItems={quizzes.length}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[12, 24, 48]}
+            scrollToTop
+            label="quizzes"
+          />
           </div>
         )}
       </div>

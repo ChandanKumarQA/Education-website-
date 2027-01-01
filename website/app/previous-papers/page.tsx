@@ -1,18 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { BookOpen } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import PaginationBar from '@/components/PaginationBar';
 import { api } from '@/services/api';
 
 export default function PreviousPapersPage() {
   const [papers, setPapers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
 
   useEffect(() => {
     api<any[]>('/pyp').then(setPapers).catch(() => setPapers([])).finally(() => setLoading(false));
   }, []);
+
+  const paginatedPapers = useMemo(
+    () => papers.slice((page - 1) * pageSize, page * pageSize),
+    [papers, page, pageSize],
+  );
 
   return (
     <AppShell>
@@ -32,8 +40,9 @@ export default function PreviousPapersPage() {
             No previous year papers uploaded yet.
           </div>
         ) : (
+          <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {papers.map((p) => (
+            {paginatedPapers.map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
                 <div>
                   <div className="flex items-center gap-2">
@@ -60,6 +69,17 @@ export default function PreviousPapersPage() {
                 )}
               </div>
             ))}
+          </div>
+          <PaginationBar
+            page={page}
+            pageSize={pageSize}
+            totalItems={papers.length}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[12, 24, 48]}
+            scrollToTop
+            label="papers"
+          />
           </div>
         )}
       </div>

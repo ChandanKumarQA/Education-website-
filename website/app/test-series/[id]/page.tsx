@@ -14,6 +14,7 @@ import {
   MinusCircle,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import PaginationBar from '@/components/PaginationBar';
 import { api, computeDiscountPercent, formatINR, getAccessToken, resolveMediaUrl } from '@/services/api';
 
 export default function TestSeriesDetailPage() {
@@ -23,6 +24,8 @@ export default function TestSeriesDetailPage() {
 
   const [series, setSeries] = useState<any>(null);
   const [activeType, setActiveType] = useState('all');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
@@ -53,6 +56,15 @@ export default function TestSeriesDetailPage() {
     if (activeType === 'all') return all;
     return all.filter((t: any) => (t.testType || 'full_mock') === activeType);
   }, [series, activeType]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeType, pageSize]);
+
+  const paginatedTests = useMemo(
+    () => filteredTests.slice((page - 1) * pageSize, page * pageSize),
+    [filteredTests, page, pageSize],
+  );
 
   function startTest(t: any) {
     if (t.accessType !== 'free' && !getAccessToken()) {
@@ -156,7 +168,8 @@ export default function TestSeriesDetailPage() {
                   No published tests inside this series yet.
                 </div>
               ) : (
-                filteredTests.map((t: any) => {
+                <>
+                {paginatedTests.map((t: any) => {
                   const isFree = t.accessType === 'free';
                   return (
                     <div
@@ -190,7 +203,17 @@ export default function TestSeriesDetailPage() {
                       </button>
                     </div>
                   );
-                })
+                })}
+                <PaginationBar
+                  page={page}
+                  pageSize={pageSize}
+                  totalItems={filteredTests.length}
+                  onPageChange={setPage}
+                  onPageSizeChange={setPageSize}
+                  pageSizeOptions={[10, 20, 50]}
+                  label="tests"
+                />
+                </>
               )}
             </div>
           </>

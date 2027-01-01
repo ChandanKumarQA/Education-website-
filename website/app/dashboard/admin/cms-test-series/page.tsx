@@ -17,6 +17,7 @@ import {
 import BatchPricingFields from '@/components/admin/BatchPricingFields';
 import ConfirmationDialog from '@/components/admin/ConfirmationDialog';
 import Modal from '@/components/admin/Modal';
+import PaginationBar from '@/components/PaginationBar';
 import { api, authed, computeDiscountPercent, formatDateIST, formatINR, resolveMediaUrl } from '@/services/api';
 
 type ExamOption = {
@@ -53,6 +54,8 @@ export default function AdminTestSeriesCmsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterExamId, setFilterExamId] = useState('');
   const [hideDemo, setHideDemo] = useState(false);
+  const [seriesPage, setSeriesPage] = useState(1);
+  const [seriesPageSize, setSeriesPageSize] = useState(10);
 
   // Forms
   const [seriesForm, setSeriesForm] = useState({
@@ -212,6 +215,15 @@ export default function AdminTestSeriesCmsPage() {
       );
     });
   }, [seriesList, searchQuery, filterExamId, hideDemo]);
+
+  useEffect(() => {
+    setSeriesPage(1);
+  }, [searchQuery, filterExamId, hideDemo, seriesPageSize]);
+
+  const paginatedSeries = useMemo(
+    () => filteredSeries.slice((seriesPage - 1) * seriesPageSize, seriesPage * seriesPageSize),
+    [filteredSeries, seriesPage, seriesPageSize],
+  );
 
   function openManageTests(s: any) {
     setSelectedSeries(s);
@@ -986,7 +998,7 @@ export default function AdminTestSeriesCmsPage() {
                 </td>
               </tr>
             ) : (
-              filteredSeries.map((s) => (
+              paginatedSeries.map((s) => (
                 <tr key={s.id} className={selectedSeries?.id === s.id ? 'border-l-4 border-l-primary bg-primary-light/40 dark:bg-primary/10' : ''}>
                   <td className="px-4 py-3 font-bold">
                     <div className="flex items-center gap-2.5">
@@ -1043,6 +1055,18 @@ export default function AdminTestSeriesCmsPage() {
             )}
           </tbody>
         </table>
+        <div className="border-t border-slate-100 p-3 dark:border-slate-800">
+          <PaginationBar
+            page={seriesPage}
+            pageSize={seriesPageSize}
+            totalItems={filteredSeries.length}
+            onPageChange={setSeriesPage}
+            onPageSizeChange={setSeriesPageSize}
+            pageSizeOptions={[10, 20, 50]}
+            compact
+            label="test series"
+          />
+        </div>
       </div>
 
       {/* Preview Modal */}

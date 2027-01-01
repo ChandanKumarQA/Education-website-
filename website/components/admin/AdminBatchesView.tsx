@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CalendarRange, CheckCircle2, Layers, Pencil, Plus, RefreshCw } from 'lucide-react';
 import BatchContentManager from '@/components/admin/BatchContentManager';
 import BatchPricingFields, { BatchCardPreview } from '@/components/admin/BatchPricingFields';
 import Modal from '@/components/admin/Modal';
+import PaginationBar from '@/components/PaginationBar';
 import { authed, formatDateIST } from '@/services/api';
 
 const EMPTY_BATCH = {
@@ -32,6 +33,13 @@ export default function AdminBatchesView() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ ...EMPTY_BATCH });
   const [contentTarget, setContentTarget] = useState<{ courseId: string; batchId?: string; title: string; thumbnailUrl?: string } | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const paginatedBatches = useMemo(
+    () => batches.slice((page - 1) * pageSize, page * pageSize),
+    [batches, page, pageSize],
+  );
 
   function notify(msg: string) {
     setToast(msg);
@@ -260,7 +268,7 @@ export default function AdminBatchesView() {
           </div>
         ) : (
           <div className="space-y-3">
-            {batches.map((b) => {
+            {paginatedBatches.map((b) => {
               const displayPrice = Number(b.pricePaise) > 0 || Number(b.originalPricePaise) > 0 ? b.pricePaise : (b.coursePricePaise ?? 0);
               const displayMrp = Number(b.originalPricePaise) > 0 ? b.originalPricePaise : (b.courseOriginalPricePaise ?? 0);
               const displayValidity = b.validityLabel || b.courseValidityLabel || '';
@@ -300,6 +308,16 @@ export default function AdminBatchesView() {
                 </div>
               );
             })}
+            <PaginationBar
+              page={page}
+              pageSize={pageSize}
+              totalItems={batches.length}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[10, 20, 50]}
+              compact
+              label="batches"
+            />
           </div>
         )}
       </div>

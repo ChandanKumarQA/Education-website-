@@ -11,6 +11,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import PaginationBar from '@/components/PaginationBar';
 import { api, computeDiscountPercent, formatDuration, formatINR, resolveMediaUrl } from '@/services/api';
 
 interface PublicCourse {
@@ -48,6 +49,8 @@ export default function CoursesPage() {
   const [examFilter, setExamFilter] = useState('');
   const [priceFilter, setPriceFilter] = useState('All');
   const [hideDemo, setHideDemo] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
 
   useEffect(() => {
     (async () => {
@@ -100,6 +103,15 @@ export default function CoursesPage() {
       );
     });
   }, [courses, search, examFilter, priceFilter, hideDemo]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, examFilter, priceFilter, hideDemo, pageSize]);
+
+  const paginatedCourses = useMemo(
+    () => filtered.slice((page - 1) * pageSize, page * pageSize),
+    [filtered, page, pageSize],
+  );
 
   return (
     <AppShell>
@@ -184,12 +196,12 @@ export default function CoursesPage() {
             No published courses match your filter.
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <p className="text-xs font-semibold text-ink-muted">
-              Showing {filtered.length} of {courses.length} published courses
+              Showing {filtered.length} matching course(s) out of {courses.length} published
             </p>
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((c) => (
+              {paginatedCourses.map((c) => (
                 <div
                   key={c.id}
                   className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition hover:-translate-y-0.5 hover:border-primary dark:border-slate-800 dark:bg-slate-900"
@@ -259,6 +271,16 @@ export default function CoursesPage() {
                 </div>
               ))}
             </div>
+            <PaginationBar
+              page={page}
+              pageSize={pageSize}
+              totalItems={filtered.length}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[12, 24, 48]}
+              scrollToTop
+              label="courses"
+            />
           </div>
         )}
       </div>

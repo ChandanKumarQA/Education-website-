@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { BarChart3, Crown, Plus, Search, Tag, Users } from 'lucide-react';
+import PaginationBar from '@/components/PaginationBar';
 import { authed, formatDateIST, formatINR } from '@/services/api';
 
 type Tab = 'plans' | 'subscriptions' | 'coupons' | 'reports';
@@ -16,6 +17,10 @@ export default function AdminPassManagementPage() {
   const [reports, setReports] = useState<any>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [subsPage, setSubsPage] = useState(1);
+  const [subsPageSize, setSubsPageSize] = useState(10);
+  const [txnPage, setTxnPage] = useState(1);
+  const [txnPageSize, setTxnPageSize] = useState(10);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -46,6 +51,7 @@ export default function AdminPassManagementPage() {
   }
 
   async function loadSubs(q = search, st = statusFilter) {
+    setSubsPage(1);
     const qp = new URLSearchParams();
     if (q.trim()) qp.set('search', q.trim());
     if (st) qp.set('status', st);
@@ -390,7 +396,7 @@ export default function AdminPassManagementPage() {
                 {subs.length === 0 ? (
                   <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-muted">No subscriptions found.</td></tr>
                 ) : (
-                  subs.map((s) => (
+                  subs.slice((subsPage - 1) * subsPageSize, subsPage * subsPageSize).map((s) => (
                     <tr key={s.id}>
                       <td className="px-3 py-2.5"><p className="font-bold">{s.studentName}</p><p className="text-[11px] text-ink-muted">{s.email || s.mobile}</p></td>
                       <td className="px-3 py-2.5 font-semibold">{s.planName}</td>
@@ -403,6 +409,18 @@ export default function AdminPassManagementPage() {
                 )}
               </tbody>
             </table>
+            <div className="border-t border-slate-100 p-3 dark:border-slate-800">
+              <PaginationBar
+                page={subsPage}
+                pageSize={subsPageSize}
+                totalItems={subs.length}
+                onPageChange={setSubsPage}
+                onPageSizeChange={setSubsPageSize}
+                pageSizeOptions={[10, 20, 50]}
+                compact
+                label="subscriptions"
+              />
+            </div>
           </div>
         </div>
       )}
@@ -470,11 +488,23 @@ export default function AdminPassManagementPage() {
                 <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Student</th><th className="px-3 py-2">Plan</th><th className="px-3 py-2">Amount</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Payment ID</th></tr>
               </thead>
               <tbody className="divide-y dark:divide-slate-800">
-                {(reports?.transactions || []).map((t: any) => (
+                {(reports?.transactions || []).slice((txnPage - 1) * txnPageSize, txnPage * txnPageSize).map((t: any) => (
                   <tr key={t.orderId}><td className="px-3 py-2">{formatDateIST(t.createdAt)}</td><td className="px-3 py-2 font-semibold">{t.studentName}</td><td className="px-3 py-2">{t.planName}</td><td className="px-3 py-2 font-bold">{formatINR(t.totalPaise)}</td><td className="px-3 py-2 uppercase">{t.status}</td><td className="px-3 py-2 font-mono text-[10px]">{t.paymentId || '—'}</td></tr>
                 ))}
               </tbody>
             </table>
+            <div className="border-t border-slate-100 p-3 dark:border-slate-800">
+              <PaginationBar
+                page={txnPage}
+                pageSize={txnPageSize}
+                totalItems={(reports?.transactions || []).length}
+                onPageChange={setTxnPage}
+                onPageSizeChange={setTxnPageSize}
+                pageSizeOptions={[10, 20, 50]}
+                compact
+                label="transactions"
+              />
+            </div>
           </div>
         </div>
       )}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Download, ExternalLink, FileText, Lock, Search } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import PaginationBar from '@/components/PaginationBar';
 import { API_BASE, api, getAccessToken, resolveMediaUrl } from '@/services/api';
 
 export default function StudyNotesPage() {
@@ -14,6 +15,8 @@ export default function StudyNotesPage() {
   const [q, setQ] = useState('');
   const [viewMode, setViewMode] = useState<'pdf' | 'text'>('pdf');
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   useEffect(() => {
     setLoading(true);
@@ -49,6 +52,15 @@ export default function StudyNotesPage() {
       );
     });
   }, [notes, examFilter, q]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [typeFilter, examFilter, q]);
+
+  const paginatedNotes = useMemo(
+    () => filteredNotes.slice((page - 1) * pageSize, page * pageSize),
+    [filteredNotes, page],
+  );
 
   async function openNote(id: string) {
     const detail = await api<any>(`/notes/${id}`, { token: getAccessToken() }).catch(() => null);
@@ -107,7 +119,7 @@ export default function StudyNotesPage() {
         </div>
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-2.5 lg:col-span-5 max-h-[760px] overflow-y-auto pr-1">
+          <div className="space-y-2.5 lg:col-span-5">
             {loading ? (
               <div className="space-y-2">
                 {[1, 2, 3, 4].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />)}
@@ -117,7 +129,9 @@ export default function StudyNotesPage() {
                 No study notes match your filter.
               </p>
             ) : (
-              filteredNotes.map((n) => {
+              <>
+              <div className="space-y-2.5 max-h-[680px] overflow-y-auto pr-1">
+              {paginatedNotes.map((n) => {
                 const isSelected = selected?.id === n.id;
                 return (
                   <button
@@ -161,7 +175,17 @@ export default function StudyNotesPage() {
                     </div>
                   </button>
                 );
-              })
+              })}
+              </div>
+              <PaginationBar
+                page={page}
+                pageSize={pageSize}
+                totalItems={filteredNotes.length}
+                onPageChange={setPage}
+                compact
+                label="notes"
+              />
+              </>
             )}
           </div>
 

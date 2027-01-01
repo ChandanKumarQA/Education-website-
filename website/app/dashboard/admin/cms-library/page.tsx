@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, ExternalLink, FileText, ImagePlus, Loader2, Pencil, Trash2, Upload, X } from 'lucide-react';
 import BatchPricingFields from '@/components/admin/BatchPricingFields';
 import ConfirmationDialog from '@/components/admin/ConfirmationDialog';
 import Modal from '@/components/admin/Modal';
 import InAppEbookReader from '@/components/InAppEbookReader';
+import PaginationBar from '@/components/PaginationBar';
 import { API_BASE, authed, computeDiscountPercent, formatINR, resolveMediaUrl, uploadAdminImage } from '@/services/api';
 
 const BOOK_CATEGORIES = [
@@ -46,6 +47,18 @@ export default function AdminLibraryCmsPage() {
   const [bookUploadedName, setBookUploadedName] = useState('');
   const [delTarget, setDelTarget] = useState<{ type: 'note' | 'book'; id: string; title: string } | null>(null);
   const [previewBook, setPreviewBook] = useState<any | null>(null);
+  const [notesPage, setNotesPage] = useState(1);
+  const [booksPage, setBooksPage] = useState(1);
+  const listPageSize = 8;
+
+  const paginatedNotes = useMemo(
+    () => notes.slice((notesPage - 1) * listPageSize, notesPage * listPageSize),
+    [notes, notesPage],
+  );
+  const paginatedBooks = useMemo(
+    () => books.slice((booksPage - 1) * listPageSize, booksPage * listPageSize),
+    [books, booksPage],
+  );
 
   const [noteForm, setNoteForm] = useState({ title: '', examId: '', noteType: 'notes', summary: '', body: '', pdfUrl: '', thumbnailUrl: '', accessType: 'free' });
   const [uploadingNoteImg, setUploadingNoteImg] = useState(false);
@@ -447,8 +460,8 @@ export default function AdminLibraryCmsPage() {
             <button type="submit" disabled={uploadingNoteFile || uploadingNoteImg} className="w-full rounded-lg bg-primary py-2 text-xs font-bold text-white disabled:opacity-60">Publish Study Note</button>
           </form>
 
-          <div className="max-h-96 space-y-2 overflow-y-auto pt-2">
-            {notes.map((n) => (
+          <div className="space-y-2 pt-2">
+            {paginatedNotes.map((n) => (
               <div key={n.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 p-2.5 text-xs dark:border-slate-800">
                 <div className="flex min-w-0 items-center gap-2.5">
                   {n.thumbnailUrl ? (
@@ -485,6 +498,14 @@ export default function AdminLibraryCmsPage() {
                 </div>
               </div>
             ))}
+            <PaginationBar
+              page={notesPage}
+              pageSize={listPageSize}
+              totalItems={notes.length}
+              onPageChange={setNotesPage}
+              compact
+              label="notes"
+            />
           </div>
         </section>
 
@@ -576,8 +597,8 @@ export default function AdminLibraryCmsPage() {
             <button type="submit" disabled={uploadingBookFile} className="w-full rounded-lg bg-accent py-2 text-xs font-bold text-white disabled:opacity-60">Publish Book</button>
           </form>
 
-          <div className="max-h-96 space-y-2 overflow-y-auto pt-2">
-            {books.map((b) => {
+          <div className="space-y-2 pt-2">
+            {paginatedBooks.map((b) => {
               const pct = computeDiscountPercent(b.originalPricePaise, b.pricePaise);
               const isFree = b.accessType === 'free' || Number(b.pricePaise || 0) === 0;
               return (
@@ -625,6 +646,14 @@ export default function AdminLibraryCmsPage() {
                 </div>
               );
             })}
+            <PaginationBar
+              page={booksPage}
+              pageSize={listPageSize}
+              totalItems={books.length}
+              onPageChange={setBooksPage}
+              compact
+              label="e-books"
+            />
           </div>
         </section>
       </div>

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { api, computeDiscountPercent, formatINR, getAccessToken, resolveMediaUrl } from '@/services/api';
 import AppShell from '@/components/AppShell';
+import PaginationBar from '@/components/PaginationBar';
 
 interface PublicSeries {
   id: string;
@@ -71,6 +72,8 @@ export default function TestSeriesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [hideDemo, setHideDemo] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
 
   useEffect(() => {
     setIsLoggedIn(Boolean(getAccessToken()));
@@ -143,6 +146,20 @@ export default function TestSeriesPage() {
       );
     });
   }, [tests, examFilter, accessFilter, searchQuery, hideDemo]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, examFilter, accessFilter, searchQuery, hideDemo, pageSize]);
+
+  const paginatedSeries = useMemo(
+    () => filteredSeries.slice((page - 1) * pageSize, page * pageSize),
+    [filteredSeries, page, pageSize],
+  );
+
+  const paginatedTests = useMemo(
+    () => filteredTests.slice((page - 1) * pageSize, page * pageSize),
+    [filteredTests, page, pageSize],
+  );
 
   return (
     <AppShell>
@@ -244,8 +261,9 @@ export default function TestSeriesPage() {
               No published test series found for this filter.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {filteredSeries.map((s) => {
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {paginatedSeries.map((s) => {
                 const isFree = String(s.accessType || 'FREE').toUpperCase() === 'FREE';
                 return (
                   <div
@@ -309,6 +327,17 @@ export default function TestSeriesPage() {
                   </div>
                 );
               })}
+              </div>
+              <PaginationBar
+                page={page}
+                pageSize={pageSize}
+                totalItems={filteredSeries.length}
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+                pageSizeOptions={[12, 24, 48]}
+                scrollToTop
+                label="test series"
+              />
             </div>
           )
         ) : filteredTests.length === 0 ? (
@@ -316,8 +345,9 @@ export default function TestSeriesPage() {
             No published tests found for this filter.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {filteredTests.map((t) => {
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {paginatedTests.map((t) => {
               const isFree = t.accessType === 'FREE';
               const targetHref = !isFree && !isLoggedIn ? `/login?next=${encodeURIComponent(`/exam/${t.id}`)}` : `/exam/${t.id}`;
               return (
@@ -356,6 +386,17 @@ export default function TestSeriesPage() {
                 </div>
               );
             })}
+            </div>
+            <PaginationBar
+              page={page}
+              pageSize={pageSize}
+              totalItems={filteredTests.length}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[12, 24, 48]}
+              scrollToTop
+              label="tests"
+            />
           </div>
         )}
       </div>

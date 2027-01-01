@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import ConfirmationDialog from '@/components/admin/ConfirmationDialog';
+import PaginationBar from '@/components/PaginationBar';
 import { authed, formatDateTimeUserTZ } from '@/services/api';
 
 function toDatetimeLocal(iso?: string | null) {
@@ -52,6 +53,8 @@ export default function AdminLiveClassesStudioPage() {
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [toast, setToast] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [delTarget, setDelTarget] = useState<any | null>(null);
@@ -98,8 +101,13 @@ export default function AdminLiveClassesStudioPage() {
   }, []);
 
   useEffect(() => {
+    setPage(1);
     loadClasses();
   }, [statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedItems = items.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   function startEdit(item: any) {
     setEditingId(item.id);
@@ -444,7 +452,7 @@ export default function AdminLiveClassesStudioPage() {
               ) : items.length === 0 ? (
                 <tr><td colSpan={6} className="px-3 py-8 text-center text-ink-muted">No live classes scheduled yet.</td></tr>
               ) : (
-                items.map((item) => (
+                paginatedItems.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                     <td className="max-w-[260px] px-3 py-3">
                       <p className="truncate font-semibold">{item.title}</p>
@@ -494,6 +502,18 @@ export default function AdminLiveClassesStudioPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="border-t border-slate-100 p-3 dark:border-slate-800">
+          <PaginationBar
+            page={safePage}
+            pageSize={pageSize}
+            totalItems={items.length}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[10, 20, 50]}
+            compact
+            label="live classes"
+          />
         </div>
       </div>
 

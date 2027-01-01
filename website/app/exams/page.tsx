@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Compass, Cpu, Search } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import ExamIcon from '@/components/ExamIcon';
+import PaginationBar from '@/components/PaginationBar';
 import { api } from '@/services/api';
 import { branchUrlSegment } from '@/lib/seo';
 
@@ -44,6 +45,8 @@ function PublicExamsInner() {
   const [exams, setExams] = useState<ExamItem[]>([]);
   const [activeCat, setActiveCat] = useState(initialCategory);
   const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
@@ -76,6 +79,15 @@ function PublicExamsInner() {
       );
     });
   }, [exams, activeCat, q]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeCat, q, pageSize]);
+
+  const paginatedExams = useMemo(
+    () => filtered.slice((page - 1) * pageSize, page * pageSize),
+    [filtered, page, pageSize],
+  );
 
   const branchExams = useMemo(
     () => exams.filter((e) => e.branches && e.branches.length > 0 && ['ssc-je', 'rrb-je', 'gate'].includes(e.slug)),
@@ -171,8 +183,9 @@ function PublicExamsInner() {
             No exams match your search.
           </div>
         ) : (
+          <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((ex) => (
+            {paginatedExams.map((ex) => (
               <div
                 key={ex.id}
                 className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-card transition hover:border-primary dark:border-slate-800 dark:bg-slate-900"
@@ -224,6 +237,17 @@ function PublicExamsInner() {
                 </Link>
               </div>
             ))}
+          </div>
+          <PaginationBar
+            page={page}
+            pageSize={pageSize}
+            totalItems={filtered.length}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[12, 24, 48]}
+            scrollToTop
+            label="exams"
+          />
           </div>
         )}
       </div>

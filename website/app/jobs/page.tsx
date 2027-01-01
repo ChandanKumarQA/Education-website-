@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Briefcase, Calendar, ExternalLink, FileText, Search } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import PaginationBar from '@/components/PaginationBar';
 import { api, formatDateIST } from '@/services/api';
 
 const CATEGORIES = [
@@ -26,9 +27,12 @@ export default function GovtJobsPortalPage() {
   const [qualFilter, setQualFilter] = useState('');
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   async function load() {
     setLoading(true);
+    setPage(1);
     try {
       const qs = new URLSearchParams();
       if (category) qs.set('category', category);
@@ -48,6 +52,11 @@ export default function GovtJobsPortalPage() {
   useEffect(() => {
     load();
   }, [category, status]);
+
+  const paginatedJobs = useMemo(
+    () => jobs.slice((page - 1) * pageSize, page * pageSize),
+    [jobs, page, pageSize],
+  );
 
   return (
     <AppShell>
@@ -90,7 +99,7 @@ export default function GovtJobsPortalPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {jobs.map((job) => (
+            {paginatedJobs.map((job) => (
               <div key={job.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -128,6 +137,16 @@ export default function GovtJobsPortalPage() {
                 </div>
               </div>
             ))}
+            <PaginationBar
+              page={page}
+              pageSize={pageSize}
+              totalItems={jobs.length}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[10, 20, 50]}
+              scrollToTop
+              label="notifications"
+            />
           </div>
         )}
       </div>

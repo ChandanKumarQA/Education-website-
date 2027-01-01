@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import BatchPricingFields from '@/components/admin/BatchPricingFields';
 import ConfirmationDialog from '@/components/admin/ConfirmationDialog';
+import PaginationBar from '@/components/PaginationBar';
 import { authed, computeDiscountPercent, formatDateIST, formatINR, resolveMediaUrl } from '@/services/api';
 
 const CATEGORIES = [
@@ -58,6 +59,11 @@ export default function AdminCurrentAffairsStudioPage() {
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedItems = items.slice((safePage - 1) * pageSize, safePage * pageSize);
   const [statusFilter, setStatusFilter] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -543,7 +549,7 @@ export default function AdminCurrentAffairsStudioPage() {
               ) : items.length === 0 ? (
                 <tr><td colSpan={6} className="px-3 py-8 text-center text-ink-muted">No current affairs articles found.</td></tr>
               ) : (
-                items.map((item) => {
+                paginatedItems.map((item) => {
                   const pct = computeDiscountPercent(item.originalPricePaise, item.pricePaise);
                   const isFree = item.accessType === 'free' || Number(item.pricePaise || 0) === 0;
                   return (
@@ -604,6 +610,18 @@ export default function AdminCurrentAffairsStudioPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="border-t border-slate-100 p-3 dark:border-slate-800">
+          <PaginationBar
+            page={safePage}
+            pageSize={pageSize}
+            totalItems={items.length}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[10, 20, 50]}
+            compact
+            label="articles"
+          />
         </div>
       </div>
 

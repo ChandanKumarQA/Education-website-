@@ -17,6 +17,7 @@ import {
 import AppShell from '@/components/AppShell';
 import BookStoreCard, { BookStoreItem, classifyBookSection } from '@/components/BookStoreCard';
 import InAppEbookReader from '@/components/InAppEbookReader';
+import PaginationBar from '@/components/PaginationBar';
 import {
   OfflineEbookMeta,
   listOfflineEbooks,
@@ -70,6 +71,8 @@ export default function BooksPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('all');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
   const [selectedBook, setSelectedBook] = useState<BookStoreItem | null>(null);
   const [selectedLocked, setSelectedLocked] = useState<boolean | null>(null);
   const [selectedHasPdf, setSelectedHasPdf] = useState<boolean | null>(null);
@@ -169,6 +172,20 @@ export default function BooksPage() {
     );
   }, [activeTab, searchedBooks, gateBooks, railwayBooks]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab, search, pageSize]);
+
+  const paginatedBooks = useMemo(
+    () => filteredBooks.slice((page - 1) * pageSize, page * pageSize),
+    [filteredBooks, page, pageSize],
+  );
+
+  const paginatedOffline = useMemo(
+    () => searchedOffline.slice((page - 1) * pageSize, page * pageSize),
+    [searchedOffline, page, pageSize],
+  );
+
   const renderGrid = (list: BookStoreItem[], limit?: number) => {
     const items = limit ? list.slice(0, limit) : list;
     return (
@@ -251,8 +268,9 @@ export default function BooksPage() {
                 </p>
               </div>
             ) : (
+              <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {searchedOffline.map((item) => {
+                {paginatedOffline.map((item) => {
                   const coverSrc = resolveMediaUrl(item.coverUrl);
                   return (
                     <div
@@ -312,6 +330,17 @@ export default function BooksPage() {
                   );
                 })}
               </div>
+              <PaginationBar
+                page={page}
+                pageSize={pageSize}
+                totalItems={searchedOffline.length}
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+                pageSizeOptions={[12, 24, 48]}
+                scrollToTop
+                label="saved e-books"
+              />
+              </>
             )}
           </section>
         ) : loading ? (
@@ -387,7 +416,19 @@ export default function BooksPage() {
                 No E-Books in this category yet.
               </p>
             ) : (
-              renderGrid(filteredBooks)
+              <>
+                {renderGrid(paginatedBooks)}
+                <PaginationBar
+                  page={page}
+                  pageSize={pageSize}
+                  totalItems={filteredBooks.length}
+                  onPageChange={setPage}
+                  onPageSizeChange={setPageSize}
+                  pageSizeOptions={[12, 24, 48]}
+                  scrollToTop
+                  label="e-books"
+                />
+              </>
             )}
           </section>
         )}

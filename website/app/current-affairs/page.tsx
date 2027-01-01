@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Newspaper } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import PaginationBar from '@/components/PaginationBar';
 import { api, computeDiscountPercent, formatDateIST, formatINR, resolveMediaUrl } from '@/services/api';
 
 const CATEGORIES = ['', 'national', 'international', 'economy', 'science', 'sports', 'schemes', 'static_gk'];
@@ -10,12 +11,20 @@ const CATEGORIES = ['', 'national', 'international', 'economy', 'science', 'spor
 export default function CurrentAffairsPage() {
   const [items, setItems] = useState<any[]>([]);
   const [cat, setCat] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   useEffect(() => {
+    setPage(1);
     api<any[]>(`/current-affairs${cat ? `?category=${cat}` : ''}`)
       .then(setItems)
       .catch(() => setItems([]));
   }, [cat]);
+
+  const paginatedItems = useMemo(
+    () => items.slice((page - 1) * pageSize, page * pageSize),
+    [items, page, pageSize],
+  );
 
   return (
     <AppShell>
@@ -46,7 +55,7 @@ export default function CurrentAffairsPage() {
           </p>
         ) : (
           <div className="space-y-4">
-            {items.map((a) => {
+            {paginatedItems.map((a) => {
               const isFree = a.accessType === 'free' || Number(a.pricePaise || 0) === 0;
               const pct = a.discountPercent || computeDiscountPercent(a.originalPricePaise, a.pricePaise);
               const imgSrc = resolveMediaUrl(a.thumbnailUrl);
@@ -94,6 +103,16 @@ export default function CurrentAffairsPage() {
                 </article>
               );
             })}
+            <PaginationBar
+              page={page}
+              pageSize={pageSize}
+              totalItems={items.length}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[10, 20, 50]}
+              scrollToTop
+              label="articles"
+            />
           </div>
         )}
       </div>

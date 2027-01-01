@@ -13,6 +13,7 @@ import {
 import { authed, formatDateTimeUserTZ } from '@/services/api';
 import Modal from './Modal';
 import ConfirmationDialog from './ConfirmationDialog';
+import PaginationBar from '@/components/PaginationBar';
 
 interface CourseEnrollmentRow {
   studentId: string;
@@ -51,6 +52,8 @@ export default function CourseAccessView() {
   const [seriesRows, setSeriesRows] = useState<SeriesEnrollmentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
 
   // Global rolling validity settings
   const [defaultDays, setDefaultDays] = useState('365');
@@ -166,6 +169,13 @@ export default function CourseAccessView() {
 
   const visibleCourses = rows.filter((r) => filterFn(r.effectiveStatus || r.enrollmentStatus));
   const visibleSeries = seriesRows.filter((r) => filterFn(r.effectiveStatus || r.enrollmentStatus));
+  const activeTotal = tab === 'courses' ? visibleCourses.length : visibleSeries.length;
+  const paginatedCourses = visibleCourses.slice((page - 1) * pageSize, page * pageSize);
+  const paginatedSeries = visibleSeries.slice((page - 1) * pageSize, page * pageSize);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, statusFilter, search, pageSize]);
 
   return (
     <div className="space-y-6">
@@ -273,7 +283,7 @@ export default function CourseAccessView() {
                 ) : visibleCourses.length === 0 ? (
                   <tr><td colSpan={7} className="px-4 py-8 text-center text-ink-muted">No course enrollments found.</td></tr>
                 ) : (
-                  visibleCourses.map((r) => {
+                  paginatedCourses.map((r) => {
                     const st = r.effectiveStatus || r.enrollmentStatus;
                     return (
                       <tr key={`${r.studentId}-${r.courseId}`}>
@@ -326,7 +336,7 @@ export default function CourseAccessView() {
                 {visibleSeries.length === 0 ? (
                   <tr><td colSpan={7} className="px-4 py-8 text-center text-ink-muted">No test series purchases found.</td></tr>
                 ) : (
-                  visibleSeries.map((r) => {
+                  paginatedSeries.map((r) => {
                     const st = r.effectiveStatus || r.enrollmentStatus;
                     return (
                       <tr key={`${r.studentId}-${r.testSeriesId}`}>
@@ -353,6 +363,18 @@ export default function CourseAccessView() {
               </tbody>
             </table>
           )}
+        </div>
+        <div className="border-t border-slate-100 p-3 dark:border-slate-800">
+          <PaginationBar
+            page={page}
+            pageSize={pageSize}
+            totalItems={activeTotal}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[15, 30, 50]}
+            compact
+            label="enrollments"
+          />
         </div>
       </div>
 

@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, CheckCircle2, Film, Layers, Pencil, Plus, RefreshCw } from 'lucide-react';
 import BatchContentManager from '@/components/admin/BatchContentManager';
 import BatchPricingFields, { BatchCardPreview } from '@/components/admin/BatchPricingFields';
 import Modal from '@/components/admin/Modal';
+import PaginationBar from '@/components/PaginationBar';
 import { api, authed } from '@/services/api';
 
 const EMPTY_FORM = {
@@ -37,6 +38,13 @@ export default function AdminCoursesView() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ ...EMPTY_FORM });
   const [contentTarget, setContentTarget] = useState<{ id: string; title: string; thumbnailUrl?: string } | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const paginatedCourses = useMemo(
+    () => courses.slice((page - 1) * pageSize, page * pageSize),
+    [courses, page, pageSize],
+  );
 
   function notify(msg: string) {
     setToast(msg);
@@ -292,7 +300,7 @@ export default function AdminCoursesView() {
           </div>
         ) : (
           <div className="space-y-3">
-            {courses.map((c) => (
+            {paginatedCourses.map((c) => (
               <div key={c.id} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-card dark:border-slate-800 dark:bg-slate-900">
                 <BatchCardPreview
                   title={c.title}
@@ -338,6 +346,16 @@ export default function AdminCoursesView() {
                 </div>
               </div>
             ))}
+            <PaginationBar
+              page={page}
+              pageSize={pageSize}
+              totalItems={courses.length}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[10, 20, 50]}
+              compact
+              label="courses"
+            />
           </div>
         )}
       </div>
