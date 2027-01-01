@@ -251,7 +251,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 children: [
                   const Expanded(
                     child: Text(
-                      'Your PrepArena Pass has expired. Renew to continue premium access.',
+                      'Your EngineersGuru Pass has expired. Renew to continue premium access.',
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFB91C1C)),
                     ),
                   ),
@@ -591,7 +591,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
             const SizedBox(height: 20),
           ],
 
-          // 7. PREPARENA PASS GRADIENT BANNER
+          // 7. ENGINEERSGURU PASS GRADIENT BANNER
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -608,7 +608,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                   children: [
                     Icon(Icons.workspace_premium, color: Color(0xFFFCD34D), size: 18),
                     SizedBox(width: 6),
-                    Text('PREPARENA PASS', style: TextStyle(color: Color(0xFFFCD34D), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+                    Text('ENGINEERSGURU PASS', style: TextStyle(color: Color(0xFFFCD34D), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
                   ],
                 ),
                 const SizedBox(height: 6),

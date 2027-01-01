@@ -419,7 +419,7 @@ class _EngineeringCourseDetailScreenState extends State<EngineeringCourseDetailS
                   Wrap(
                     spacing: 12,
                     children: [
-                      Text('Faculty: ${c['teacherName'] ?? 'PrepArena'}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      Text('Faculty: ${c['teacherName'] ?? 'EngineersGuru'}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                       Text('${c['totalLectures'] ?? 0} lectures', style: const TextStyle(fontSize: 12)),
                       Text('★ ${c['ratingAvg'] ?? '0.0'} (${c['ratingCount'] ?? 0})', style: const TextStyle(fontSize: 12, color: Colors.amber)),
                     ],

@@ -1,5 +1,5 @@
 name: lms_mobile
-description: PrepArena — Competitive Exam Prep (Android + iOS)
+description: EngineersGuru — Competitive Exam Prep (Android + iOS)
 publish_to: none
 version: 0.1.0+1
 environment: { sdk: ">=3.3.0 <4.0.0" }

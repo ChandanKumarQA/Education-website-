@@ -147,7 +147,7 @@ class _S extends State<CourseDetailScreen> {
           'key': data['keyId'],
           'amount': data['amountPaise'],
           'order_id': data['providerOrderId'],
-          'name': 'PrepArena',
+          'name': 'EngineersGuru',
           'description': widget.course['title'] ?? '',
         });
       } else {

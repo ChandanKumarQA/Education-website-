@@ -1,4 +1,4 @@
-package `in`.preparena.app.lms_mobile
+package `in`.engineersguru.app
 
 import io.flutter.embedding.android.FlutterActivity
 

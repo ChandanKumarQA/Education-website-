@@ -70,7 +70,7 @@ class _LmsAppState extends State<LmsApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'PrepArena',
+        title: 'EngineersGuru',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: loggedIn == null
@@ -108,7 +108,7 @@ class Onboarding extends StatelessWidget {
                   child: Image.asset('assets/icon/app_icon.png', width: 120, height: 120),
                 ),
                 const SizedBox(height: 20),
-                Text('PrepArena', style: Theme.of(c).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
+                Text('EngineersGuru', style: Theme.of(c).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
                 const SizedBox(height: 8),
                 const Text(
                   'Mock tests, previous year papers, practice bank, live classes, notes, current affairs & rank predictor.',
@@ -380,7 +380,7 @@ class _HomeShellState extends State<HomeShell> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('PrepArena', style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w900, height: 1.1)),
+                          Text('EngineersGuru', style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w900, height: 1.1)),
                           Text('STUDENT PORTAL', style: TextStyle(color: Color(0xFFA5B4FC), fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
                         ],
                       ),

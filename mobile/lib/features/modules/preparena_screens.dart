@@ -639,7 +639,7 @@ class _StudyNotesScreenState extends State<StudyNotesScreen> {
                     const Padding(
                       padding: EdgeInsets.only(top: 12),
                       child: Text(
-                        'Preview only — PrepArena Pass unlocks full notes & PDF download.',
+                        'Preview only — EngineersGuru Pass unlocks full notes & PDF download.',
                         style: TextStyle(color: accentTeal, fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -779,7 +779,7 @@ class BooksScreen extends StatelessWidget {
                       : const Icon(Icons.menu_book, color: primaryIndigo),
                   title: Text(b['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text(
-                    '${b['author'] ?? 'PrepArena'} · ${b['pages'] ?? 0} pages · $priceText${hasPdf ? ' · IN-APP E-BOOK' : ''}',
+                    '${b['author'] ?? 'EngineersGuru'} · ${b['pages'] ?? 0} pages · $priceText${hasPdf ? ' · IN-APP E-BOOK' : ''}',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(
@@ -910,7 +910,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                                           ),
                                         ),
                                       Text(book?['title']?.toString() ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                                      Text('${book?['author'] ?? 'PrepArena'} · ${book?['pages'] ?? 0} pages', style: const TextStyle(color: Colors.black54)),
+                                      Text('${book?['author'] ?? 'EngineersGuru'} · ${book?['pages'] ?? 0} pages', style: const TextStyle(color: Colors.black54)),
                                     ],
                                   ),
                                 ),
@@ -923,7 +923,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                             if (locked)
                               const Padding(
                                 padding: EdgeInsets.only(top: 10),
-                                child: Text('PrepArena Pass required to unlock full E-Book & chapters.', style: TextStyle(color: accentTeal, fontWeight: FontWeight.bold)),
+                                child: Text('EngineersGuru Pass required to unlock full E-Book & chapters.', style: TextStyle(color: accentTeal, fontWeight: FontWeight.bold)),
                               )
                             else ...[
                               if (hasPdf)
