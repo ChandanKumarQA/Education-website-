@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/api_client.dart';
 import '../../core/async_list.dart';
 import '../../core/theme.dart';
@@ -13,26 +14,46 @@ class LiveScreen extends StatelessWidget {
   @override
   Widget build(BuildContext c) => AsyncList(
         load: () async => (await api.dio.get('/live/upcoming')).data,
-        empty: 'No upcoming live classes',
-        item: (ctx, x) => Card(
-          child: ListTile(
-            leading: const CircleAvatar(
-              backgroundColor: Color(0xFFFEE2E2),
-              child: Icon(Icons.radio, color: Colors.redAccent),
+        empty: 'No live classes for your purchased courses or exam preference yet.',
+        item: (ctx, x) {
+          final isLive = x['status'] == 'live';
+          final isYt = (x['provider'] ?? '').toString().toLowerCase() == 'youtube';
+          final examLabel = (x['examShort'] ?? x['examName'] ?? '').toString();
+          final branchLabel = (x['branchCode'] ?? '').toString();
+          final tag = [
+            if (examLabel.isNotEmpty) '$examLabel${branchLabel.isNotEmpty ? ' · $branchLabel' : ''}',
+            if (x['isPurchased'] == true) 'PURCHASED' else if (x['matchesPreference'] == true) 'FOR YOUR EXAM',
+            if (isYt) 'YOUTUBE LIVE',
+          ].join(' · ');
+          final when = DateTime.tryParse(x['startsAt']?.toString() ?? '')?.toLocal().toString().split('.').first ?? '';
+          final openable = x['canJoin'] == true || isLive || x['isPurchased'] == true || (x['accessType'] ?? '').toString().toLowerCase() == 'free';
+          return Card(
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: isLive ? const Color(0xFFDC2626) : const Color(0xFFFEE2E2),
+                child: Icon(isYt ? Icons.play_circle_fill : Icons.radio, color: isLive ? Colors.white : Colors.redAccent),
+              ),
+              title: Text(x['title']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text('${tag.isNotEmpty ? '$tag\n' : ''}$when', maxLines: 2, overflow: TextOverflow.ellipsis),
+              trailing: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: isLive ? const Color(0xFF059669) : primaryIndigo),
+                onPressed: openable
+                    ? () => Navigator.push(
+                          ctx,
+                          MaterialPageRoute(
+                            builder: (_) => LiveRoomScreen(
+                              api: api,
+                              id: x['id'].toString(),
+                              title: x['title'].toString(),
+                            ),
+                          ),
+                        )
+                    : null,
+                child: Text(isLive ? (isYt ? 'Watch' : 'Join') : 'Open'),
+              ),
             ),
-            title: Text(x['title']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text(DateTime.tryParse(x['startsAt']?.toString() ?? '')?.toLocal().toString().split('.').first ?? ''),
-            trailing: FilledButton(
-              onPressed: x['canJoin'] == true
-                  ? () => Navigator.push(
-                        ctx,
-                        MaterialPageRoute(builder: (_) => LiveRoomScreen(api: api, id: x['id'].toString(), title: x['title'].toString())),
-                      )
-                  : null,
-              child: const Text('Join'),
-            ),
-          ),
-        ),
+          );
+        },
       );
 }
 
@@ -170,6 +191,46 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                                       : 'Live chat opens only while the class is live.',
                               style: const TextStyle(color: Colors.white70, fontSize: 11),
                             ),
+                            if ((join!['meetingReference'] ?? '').toString().trim().isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      (join!['provider'] ?? '').toString().toLowerCase() == 'youtube'
+                                          ? Icons.ondemand_video_rounded
+                                          : Icons.link_rounded,
+                                      color: Colors.redAccent,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        (join!['provider'] ?? '').toString().toLowerCase() == 'youtube'
+                                            ? 'YouTube Live Stream Linked'
+                                            : 'Live Stream Link Ready',
+                                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () {
+                                        Clipboard.setData(ClipboardData(text: join!['meetingReference'].toString()));
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Stream link copied — open in YouTube/browser.')),
+                                        );
+                                      },
+                                      style: TextButton.styleFrom(foregroundColor: const Color(0xFF5EEAD4), padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: Size.zero),
+                                      child: const Text('Copy Link', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

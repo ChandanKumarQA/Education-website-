@@ -33,9 +33,10 @@ export class CourseAccessService {
 
   async checkLiveClassAccess(studentId: string, liveClassId: string): Promise<boolean> {
     const rows = await this.db.query(
-      `SELECT lc.course_id, lc.access_type, b.course_id AS batch_course_id
+      `SELECT lc.course_id, lc.access_type, b.course_id AS batch_course_id, c.exam_id
        FROM live_classes lc
        JOIN batches b ON b.id = lc.batch_id
+       LEFT JOIN courses c ON c.id = COALESCE(lc.course_id, b.course_id)
        WHERE lc.id = $1`,
       [liveClassId],
     );
@@ -46,12 +47,28 @@ export class CourseAccessService {
     }
     const courseId = lc.course_id || lc.batch_course_id;
     const valid = await this.checkCourseValidity(studentId, courseId);
-    if (!valid) {
-      throw new ForbiddenException(
-        'This content is available only to enrolled students. Please purchase the course to access it.',
-      );
-    }
-    return true;
+    if (valid) return true;
+
+    // Also allow active PrepArena Pass / complimentary test Pass holders (respecting exam scope).
+    const passRows = await this.db.query(
+      `SELECT 1 FROM entitlements
+       WHERE user_id = $1
+         AND revoked_at IS NULL
+         AND starts_at <= now()
+         AND ends_at > now()
+         AND (
+           scope IS NULL
+           OR scope->>'type' = 'all'
+           OR ($2::text IS NOT NULL AND scope->'ids' ? $2::text)
+         )
+       LIMIT 1`,
+      [studentId, lc.exam_id || null],
+    );
+    if (passRows.length > 0) return true;
+
+    throw new ForbiddenException(
+      'This content is available only to enrolled students or Pass holders. Please purchase the course or activate Pass to join.',
+    );
   }
 
   async checkVideoAccess(studentId: string, lectureId: string): Promise<boolean> {

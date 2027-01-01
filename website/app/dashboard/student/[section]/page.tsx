@@ -28,6 +28,14 @@ interface LiveClassRow {
   courseId?: string | null;
   courseTitle?: string | null;
   status?: string | null;
+  provider?: string | null;
+  accessType?: string | null;
+  examShort?: string | null;
+  examName?: string | null;
+  branchCode?: string | null;
+  isPurchased?: boolean;
+  matchesPreference?: boolean;
+  canJoin?: boolean;
 }
 
 export default function StudentSectionPage() {
@@ -47,18 +55,14 @@ export default function StudentSectionPage() {
     async function load() {
       try {
         if (section === 'live-classes') {
-          const [pubRes, myRes] = await Promise.all([
-            api<{ liveClasses?: LiveClassRow[] }>('/public/overview').catch(() => ({ liveClasses: [] })),
-            getAccessToken()
-              ? authed<LiveClassRow[]>('/live/upcoming').catch(() => [])
-              : Promise.resolve([]),
-          ]);
-          if (!active) return;
-          const map = new Map<string, LiveClassRow>();
-          for (const row of [...(myRes || []), ...(pubRes?.liveClasses || [])]) {
-            if (row?.id && !map.has(row.id)) map.set(row.id, row);
+          if (getAccessToken()) {
+            // Logged-in students see strictly purchased courses + selected exam preference (e.g. GATE ECE) live classes.
+            const myRes = await authed<LiveClassRow[]>('/live/upcoming').catch(() => []);
+            if (active) setLiveClasses(Array.isArray(myRes) ? myRes : []);
+          } else {
+            const pubRes = await api<{ liveClasses?: LiveClassRow[] }>('/public/overview').catch(() => ({ liveClasses: [] }));
+            if (active) setLiveClasses(Array.isArray(pubRes?.liveClasses) ? pubRes.liveClasses : []);
           }
-          setLiveClasses(Array.from(map.values()));
         } else if (section === 'notifications' && getAccessToken()) {
           const rows = await authed<any[]>('/notifications').catch(() => []);
           if (active) setNotifications(Array.isArray(rows) ? rows : []);
@@ -115,9 +119,12 @@ export default function StudentSectionPage() {
                 <Radio className="mx-auto h-10 w-10 text-slate-300" />
                 <p className="mt-3 text-base font-bold">No live classes scheduled right now</p>
                 <p className="mt-1 text-xs text-ink-muted">
-                  Recorded courses, PDF notes, and mock tests are available anytime.
+                  Only live classes from your <strong>purchased courses</strong> and <strong>selected exam preference</strong> (e.g. GATE ECE, including YouTube Live) appear here.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  <Link href="/select-exam" className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+                    Set Exam Preference
+                  </Link>
                   <Link href="/courses" className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white">
                     Browse Courses
                   </Link>
@@ -140,10 +147,29 @@ export default function StudentSectionPage() {
                       className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-card transition hover:border-primary/40 dark:border-slate-800 dark:bg-slate-900"
                     >
                       <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-primary dark:bg-primary/20 dark:text-indigo-200">
-                            {lc.courseTitle || 'PrepArena Live'}
-                          </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-primary dark:bg-primary/20 dark:text-indigo-200">
+                              {lc.examShort || lc.examName
+                                ? `${lc.examShort || lc.examName}${lc.branchCode ? ` · ${lc.branchCode}` : ''}`
+                                : (lc.courseTitle || 'PrepArena Live')}
+                            </span>
+                            {lc.isPurchased && (
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9.5px] font-bold uppercase text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                Purchased
+                              </span>
+                            )}
+                            {lc.matchesPreference && !lc.isPurchased && (
+                              <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[9.5px] font-bold uppercase text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+                                For Your Exam
+                              </span>
+                            )}
+                            {String(lc.provider || '').toLowerCase() === 'youtube' && (
+                              <span className="rounded-full bg-red-50 px-2 py-0.5 text-[9.5px] font-bold uppercase text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                                YouTube Live
+                              </span>
+                            )}
+                          </div>
                           <span
                             className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                               isLive
@@ -158,6 +184,9 @@ export default function StudentSectionPage() {
                         </div>
                         <h3 className="text-base font-bold leading-snug text-ink dark:text-white">{lc.title}</h3>
                         <div className="space-y-1 text-xs text-ink-muted dark:text-slate-400">
+                          {lc.courseTitle && (
+                            <p className="truncate text-[11px] font-semibold text-primary">{lc.courseTitle}</p>
+                          )}
                           <p className="flex items-center gap-1.5">
                             <User className="h-3.5 w-3.5" /> {lc.teacherName || 'PrepArena Faculty'}
                           </p>
@@ -172,14 +201,21 @@ export default function StudentSectionPage() {
                             href={`/live/${lc.id}`}
                             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
                           >
-                            <Radio className="h-4 w-4" /> Join Live Class
+                            <Radio className="h-4 w-4" /> {String(lc.provider || '').toLowerCase() === 'youtube' ? 'Watch YouTube Live' : 'Join Live Class'}
+                          </Link>
+                        ) : (lc.canJoin || lc.isPurchased || String(lc.accessType || '').toLowerCase() === 'free') ? (
+                          <Link
+                            href={`/live/${lc.id}`}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-xs font-bold text-white hover:bg-primary-dark"
+                          >
+                            <ExternalLink className="h-4 w-4" /> Open Live Classroom
                           </Link>
                         ) : lc.courseId ? (
                           <Link
                             href={`/courses/${lc.courseId}`}
-                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-xs font-bold text-white hover:bg-primary-dark"
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-primary/40 py-2.5 text-xs font-bold text-primary hover:bg-primary/5"
                           >
-                            <PlayCircle className="h-4 w-4" /> View Course &amp; Details
+                            <PlayCircle className="h-4 w-4" /> View Course &amp; Unlock
                           </Link>
                         ) : (
                           <Link

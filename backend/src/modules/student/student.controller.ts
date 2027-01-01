@@ -92,10 +92,92 @@ export class StudentController {
     return { ok: true };
   }
 
-  @Get('live/upcoming') @UseGuards(AuthGuard) @Roles('student')
-  upcoming(@CurrentUser() u: AuthUser) {
-    return this.db.query(`SELECT lc.id, lc.title, lc.starts_at AS "startsAt", lc.ends_at AS "endsAt", (lc.starts_at <= now() + interval '10 minutes' AND coalesce(lc.ends_at, lc.starts_at + interval '3 hours') > now()) AS "canJoin"
-      FROM live_classes lc JOIN batch_students bs ON bs.batch_id=lc.batch_id WHERE bs.student_id=$1 AND coalesce(lc.ends_at, lc.starts_at + interval '3 hours') > now() ORDER BY lc.starts_at LIMIT 50`, [u.id]);
+  @Get('live/upcoming') @UseGuards(AuthGuard) @Roles('student', 'admin', 'super_admin', 'teacher')
+  async upcoming(@CurrentUser() u: AuthUser) {
+    const isStaff = u.role === 'admin' || u.role === 'super_admin' || u.role === 'teacher';
+    if (isStaff) {
+      return this.db.query(
+        `SELECT lc.id, lc.title, lc.starts_at AS "startsAt", lc.ends_at AS "endsAt",
+                lc.status, lc.provider, lc.meeting_reference AS "meetingReference",
+                lc.access_type AS "accessType",
+                COALESCE(lc.course_id, b.course_id) AS "courseId",
+                c.title AS "courseTitle", t.full_name AS "teacherName",
+                e.name AS "examName", e.short_name AS "examShort", br.code AS "branchCode",
+                true AS "isPurchased", false AS "matchesPreference", true AS "canJoin"
+         FROM live_classes lc
+         JOIN batches b ON b.id = lc.batch_id
+         LEFT JOIN courses c ON c.id = COALESCE(lc.course_id, b.course_id)
+         LEFT JOIN exams e ON e.id = c.exam_id
+         LEFT JOIN exam_branches br ON br.id = c.branch_id
+         LEFT JOIN users t ON t.id = lc.teacher_id
+         WHERE lc.status <> 'cancelled'
+           AND (lc.status = 'live' OR coalesce(lc.ends_at, lc.starts_at + interval '3 hours') > now())
+         ORDER BY (CASE WHEN lc.status = 'live' THEN 0 ELSE 1 END), lc.starts_at ASC
+         LIMIT 50`,
+      );
+    }
+
+    return this.db.query(
+      `WITH flags AS (
+         SELECT lc.id, lc.title, lc.starts_at, lc.ends_at, lc.status, lc.provider,
+                lc.meeting_reference, lc.access_type,
+                COALESCE(lc.course_id, b.course_id) AS course_id,
+                c.title AS course_title, c.exam_id, t.full_name AS teacher_name,
+                e.name AS exam_name, e.short_name AS exam_short, br.code AS branch_code,
+                (
+                  EXISTS (SELECT 1 FROM batch_students bs WHERE bs.batch_id = lc.batch_id AND bs.student_id = $1)
+                  OR EXISTS (
+                    SELECT 1 FROM course_enrollments ce
+                    WHERE ce.user_id = $1
+                      AND ce.course_id = COALESCE(lc.course_id, b.course_id)
+                      AND ce.enrollment_status = 'active'
+                      AND (ce.access_expiry_date IS NULL OR ce.access_expiry_date > now())
+                  )
+                ) AS is_purchased,
+                EXISTS (
+                  SELECT 1 FROM student_selected_exams sse
+                  WHERE sse.user_id = $1
+                    AND c.exam_id = sse.exam_id
+                    AND (sse.branch_id IS NULL OR c.branch_id IS NULL OR c.branch_id = sse.branch_id)
+                ) AS matches_preference,
+                EXISTS (
+                  SELECT 1 FROM entitlements ent
+                  WHERE ent.user_id = $1
+                    AND ent.revoked_at IS NULL
+                    AND ent.starts_at <= now()
+                    AND ent.ends_at > now()
+                    AND (
+                      ent.scope IS NULL
+                      OR ent.scope->>'type' = 'all'
+                      OR (c.exam_id IS NOT NULL AND ent.scope->'ids' ? c.exam_id::text)
+                    )
+                ) AS has_pass
+         FROM live_classes lc
+         JOIN batches b ON b.id = lc.batch_id
+         LEFT JOIN courses c ON c.id = COALESCE(lc.course_id, b.course_id)
+         LEFT JOIN exams e ON e.id = c.exam_id
+         LEFT JOIN exam_branches br ON br.id = c.branch_id
+         LEFT JOIN users t ON t.id = lc.teacher_id
+         WHERE lc.status <> 'cancelled'
+           AND (lc.status = 'live' OR coalesce(lc.ends_at, lc.starts_at + interval '3 hours') > now())
+       )
+       SELECT id, title, starts_at AS "startsAt", ends_at AS "endsAt",
+              status, provider, access_type AS "accessType",
+              CASE WHEN is_purchased OR has_pass OR lower(coalesce(access_type, '')) = 'free'
+                   THEN meeting_reference ELSE NULL END AS "meetingReference",
+              course_id AS "courseId", course_title AS "courseTitle", teacher_name AS "teacherName",
+              exam_name AS "examName", exam_short AS "examShort", branch_code AS "branchCode",
+              is_purchased AS "isPurchased", matches_preference AS "matchesPreference",
+              (
+                (is_purchased OR has_pass OR lower(coalesce(access_type, '')) = 'free')
+                AND (status = 'live' OR (starts_at <= now() + interval '15 minutes' AND coalesce(ends_at, starts_at + interval '3 hours') > now()))
+              ) AS "canJoin"
+       FROM flags
+       WHERE is_purchased OR matches_preference
+       ORDER BY (CASE WHEN status = 'live' THEN 0 ELSE 1 END), is_purchased DESC, starts_at ASC
+       LIMIT 50`,
+      [u.id],
+    );
   }
   @Post('live/:id/join') @UseGuards(AuthGuard)
   async join(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
