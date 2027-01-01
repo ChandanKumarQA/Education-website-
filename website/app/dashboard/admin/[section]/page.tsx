@@ -8,6 +8,7 @@ import FinanceOrdersView from '@/components/admin/FinanceOrdersView';
 import CourseAccessView from '@/components/admin/CourseAccessView';
 import AdminCoursesView from '@/components/admin/AdminCoursesView';
 import AdminBatchesView from '@/components/admin/AdminBatchesView';
+import AdminLibraryCmsPage from '@/app/dashboard/admin/cms-library/page';
 import { api, authed, formatDateIST, formatINR } from '@/services/api';
 
 const ENDPOINT_MAP: Record<string, string> = {
@@ -67,7 +68,7 @@ export default function AdminSectionPage() {
   const [csvText, setCsvText] = useState('');
 
   async function load() {
-    if (section === 'courses' || section === 'batches' || section === 'course-access' || ['course-orders', 'payments', 'successful-payments', 'pending-payments', 'failed-payments', 'refunds', 'revenue-reports'].includes(section)) {
+    if (section === 'courses' || section === 'batches' || section === 'books' || section === 'study-notes' || section === 'course-access' || ['course-orders', 'payments', 'successful-payments', 'pending-payments', 'failed-payments', 'refunds', 'revenue-reports'].includes(section)) {
       setLoading(false);
       return;
     }
@@ -101,6 +102,7 @@ export default function AdminSectionPage() {
 
   if (section === 'courses') return <AdminCoursesView />;
   if (section === 'batches') return <AdminBatchesView />;
+  if (section === 'books' || section === 'study-notes') return <AdminLibraryCmsPage />;
   if (section === 'course-access') return <CourseAccessView />;
   const financeStatusMap: Record<string, string> = {
     'course-orders': 'all',

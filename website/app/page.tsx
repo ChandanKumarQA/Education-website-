@@ -138,8 +138,21 @@ interface OverviewPayload {
     testId?: string;
     accessType: string;
   }>;
-  books: Array<{ id: string; title: string; author?: string; accessType: string; pricePaise: number; pages: number }>;
-  notes: Array<{ id: string; title: string; noteType: string; accessType: string }>;
+  books: Array<{
+    id: string;
+    title: string;
+    author?: string;
+    coverUrl?: string;
+    bookCategory?: string;
+    badgeLabel?: string;
+    accessType: string;
+    originalPricePaise?: number;
+    pricePaise: number;
+    discountPercent?: number;
+    validityLabel?: string;
+    pages: number;
+  }>;
+  notes: Array<{ id: string; title: string; noteType: string; accessType: string; thumbnailUrl?: string }>;
   currentAffairs: Array<{
     id: string;
     category: string;
@@ -535,17 +548,35 @@ export default function HomePage() {
             {data.books.length === 0 ? (
               <p className="text-xs text-ink-muted">No books published yet.</p>
             ) : (
-              data.books.slice(0, 4).map((b) => (
-                <Link key={b.id} href="/books" className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs hover:bg-primary/5 dark:bg-slate-800">
-                  <div className="min-w-0">
-                    <p className="truncate font-bold">{b.title}</p>
-                    <p className="text-[11px] text-ink-muted">{b.author || 'PrepArena'} · {b.pages || 0} pages</p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                    {b.accessType === 'free' ? 'FREE' : formatINR(b.pricePaise)}
-                  </span>
-                </Link>
-              ))
+              data.books.slice(0, 4).map((b) => {
+                const isFree = b.accessType === 'free' || Number(b.pricePaise || 0) === 0;
+                const pct = b.discountPercent || computeDiscountPercent(b.originalPricePaise, b.pricePaise);
+                return (
+                  <Link key={b.id} href="/books" className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs hover:bg-primary/5 dark:bg-slate-800">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {b.coverUrl ? (
+                        <img src={resolveMediaUrl(b.coverUrl)} alt={b.title} loading="lazy" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+                      ) : (
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-[9px] font-bold uppercase text-primary">
+                          {b.bookCategory || 'BOOK'}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate font-bold">{b.title}</p>
+                        <p className="text-[11px] text-ink-muted">{b.author || 'PrepArena'} · {b.pages || 0} pages</p>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      {pct > 0 && !isFree && (
+                        <p className="text-[10px] font-extrabold text-emerald-600">↓{pct}% <span className="font-normal text-slate-400 line-through">{formatINR(b.originalPricePaise)}</span></p>
+                      )}
+                      <span className={`text-xs font-black ${isFree ? 'text-emerald-600' : 'text-ink dark:text-white'}`}>
+                        {isFree ? 'FREE' : formatINR(b.pricePaise)}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })
             )}
           </div>
           <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -557,10 +588,19 @@ export default function HomePage() {
               <p className="text-xs text-ink-muted">No study notes published yet.</p>
             ) : (
               data.notes.slice(0, 4).map((n) => (
-                <Link key={n.id} href="/study-notes" className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs hover:bg-primary/5 dark:bg-slate-800">
-                  <div className="min-w-0">
-                    <p className="truncate font-bold">{n.title}</p>
-                    <p className="text-[11px] capitalize text-ink-muted">{n.noteType}</p>
+                <Link key={n.id} href="/study-notes" className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs hover:bg-primary/5 dark:bg-slate-800">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {n.thumbnailUrl ? (
+                      <img src={resolveMediaUrl(n.thumbnailUrl)} alt={n.title} loading="lazy" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                    ) : (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-primary dark:bg-slate-900">
+                        <BookOpen className="h-4 w-4" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate font-bold">{n.title}</p>
+                      <p className="text-[11px] capitalize text-ink-muted">{n.noteType}</p>
+                    </div>
                   </div>
                   <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                     {(n.accessType || 'free').toUpperCase()}

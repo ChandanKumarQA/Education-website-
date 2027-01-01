@@ -732,31 +732,64 @@ class _StudyNotesScreenState extends State<StudyNotesScreen> {
   }
 }
 
+String _resolveMedia(dynamic raw) {
+  final s = (raw ?? '').toString().trim();
+  if (s.isEmpty) return '';
+  if (s.startsWith('http://') || s.startsWith('https://')) return s;
+  if (s.startsWith('/api/v1/')) return '${apiBase.replaceAll('/api/v1', '')}$s';
+  return '$apiBase${s.startsWith('/') ? '' : '/'}$s';
+}
+
 class BooksScreen extends StatelessWidget {
   final ApiClient api;
   const BooksScreen({super.key, required this.api});
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Digital Books Library')),
+        appBar: AppBar(title: const Text('Books & E-Books')),
         body: AsyncList(
           load: () async => List<dynamic>.from((await api.dio.get('/books')).data),
-          empty: 'No digital books available yet.',
-          item: (ctx, b) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Card(
-              child: ListTile(
-                leading: const Icon(Icons.menu_book, color: primaryIndigo),
-                title: Text(b['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text('${b['author'] ?? 'PrepArena'} · ${b['pages'] ?? 0} pages · ${b['accessType']?.toString().toUpperCase()}'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                  ctx,
-                  MaterialPageRoute(builder: (_) => BookDetailScreen(api: api, bookId: b['id'].toString(), title: b['title']?.toString() ?? '')),
+          empty: 'No E-Books available yet.',
+          item: (ctx, b) {
+            final cover = _resolveMedia(b['coverUrl']);
+            final isFree = b['accessType'] == 'free';
+            final hasPdf = b['hasPdf'] == true;
+            final priceText = isFree ? 'FREE' : _inr(b['pricePaise']);
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Card(
+                child: ListTile(
+                  leading: cover.isNotEmpty
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            cover,
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(Icons.menu_book, color: primaryIndigo),
+                          ),
+                        )
+                      : const Icon(Icons.menu_book, color: primaryIndigo),
+                  title: Text(b['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                    '${b['author'] ?? 'PrepArena'} · ${b['pages'] ?? 0} pages · $priceText${hasPdf ? ' · IN-APP E-BOOK' : ''}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    ctx,
+                    MaterialPageRoute(
+                      builder: (_) => BookDetailScreen(
+                        api: api,
+                        bookId: b['id'].toString(),
+                        title: b['title']?.toString() ?? '',
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       );
 }
@@ -817,6 +850,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final chapters = List<dynamic>.from(book?['chapters'] ?? []);
+    final cover = _resolveMedia(book?['coverUrl']);
+    final hasPdf = book?['hasPdf'] == true;
+    final hasStream = (book?['pdfStreamPath'] ?? '').toString().isNotEmpty;
+    final locked = book?['locked'] == true;
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: loading
@@ -832,18 +869,72 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(book?['title']?.toString() ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                            Text('${book?['author'] ?? 'PrepArena'} · ${book?['pages'] ?? 0} pages', style: const TextStyle(color: Colors.black54)),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (cover.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 12),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Image.network(
+                                        cover,
+                                        width: 72,
+                                        height: 72,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                      ),
+                                    ),
+                                  ),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      if (hasPdf)
+                                        Container(
+                                          margin: const EdgeInsets.only(bottom: 6),
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFDCFCE7),
+                                            borderRadius: BorderRadius.circular(99),
+                                          ),
+                                          child: const Text(
+                                            'IN-APP E-BOOK · NO EXTERNAL DOWNLOAD',
+                                            style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF047857)),
+                                          ),
+                                        ),
+                                      Text(book?['title']?.toString() ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                                      Text('${book?['author'] ?? 'PrepArena'} · ${book?['pages'] ?? 0} pages', style: const TextStyle(color: Colors.black54)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                             if ((book?['description'] ?? '').toString().isNotEmpty) ...[
                               const SizedBox(height: 8),
                               Text(book!['description'].toString()),
                             ],
-                            if (book?['locked'] == true)
+                            if (locked)
                               const Padding(
                                 padding: EdgeInsets.only(top: 10),
-                                child: Text('PrepArena Pass required to unlock full chapters.', style: TextStyle(color: accentTeal, fontWeight: FontWeight.bold)),
+                                child: Text('PrepArena Pass required to unlock full E-Book & chapters.', style: TextStyle(color: accentTeal, fontWeight: FontWeight.bold)),
                               )
                             else ...[
+                              if (hasPdf)
+                                Container(
+                                  margin: const EdgeInsets.only(top: 12),
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEEF2FF),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    hasStream
+                                        ? 'Protected E-Book stream is ready inside the app. External browser links are disabled. Add a native PDF viewer + path_provider plugin to render pages and save offline inside app storage on mobile.'
+                                        : 'E-Book PDF is linked for in-app viewing only.',
+                                    style: const TextStyle(fontSize: 12, color: primaryIndigo, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
                               const SizedBox(height: 12),
                               Row(
                                 children: [

@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileText,
   Film,
+  ImagePlus,
   Loader2,
   Newspaper,
   Plus,
@@ -27,6 +28,7 @@ import {
   formatDateTimeUserTZ,
   formatINR,
   resolveMediaUrl,
+  uploadAdminImage,
 } from '@/services/api';
 
 export type BatchContentTab = 'videos' | 'live' | 'tests' | 'notes' | 'ca';
@@ -147,12 +149,14 @@ export default function BatchContentManager({
   // Study Notes
   const [notes, setNotes] = useState<any[]>([]);
   const [uploadingNote, setUploadingNote] = useState(false);
+  const [uploadingNoteImg, setUploadingNoteImg] = useState(false);
   const [noteForm, setNoteForm] = useState({
     title: '',
     noteType: 'notes',
     summary: '',
     body: '',
     pdfUrl: '',
+    thumbnailUrl: '',
     accessType: 'free',
   });
 
@@ -500,10 +504,11 @@ export default function BatchContentManager({
           summary: noteForm.summary.trim() || undefined,
           body: noteForm.body.trim(),
           pdfUrl: noteForm.pdfUrl.trim() || undefined,
+          thumbnailUrl: noteForm.thumbnailUrl.trim() || undefined,
           accessType: noteForm.accessType,
         }),
       });
-      setNoteForm({ title: '', noteType: 'notes', summary: '', body: '', pdfUrl: '', accessType: 'free' });
+      setNoteForm({ title: '', noteType: 'notes', summary: '', body: '', pdfUrl: '', thumbnailUrl: '', accessType: 'free' });
       notify('Study material added!');
       await loadAll();
     } catch (e: any) {
@@ -812,6 +817,12 @@ export default function BatchContentManager({
                         <p className="text-[11px] text-ink-muted">{formatDateTimeUserTZ(lc.startsAt)} · {lc.provider} · {lc.teacherName || 'Faculty'}</p>
                       </div>
                       <div className="flex gap-1.5">
+                        <Link
+                          href={`/live/${lc.id}`}
+                          className="rounded border border-primary/40 bg-primary/5 px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary hover:text-white"
+                        >
+                          Live Chat
+                        </Link>
                         <button
                           type="button"
                           onClick={async () => {
@@ -986,7 +997,42 @@ export default function BatchContentManager({
                 </div>
                 <input placeholder="Summary (optional)" value={noteForm.summary} onChange={(e) => setNoteForm({ ...noteForm, summary: e.target.value })} className="w-full rounded-lg border bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900" />
                 <input placeholder="Or paste PDF/Word HTTPS URL" value={noteForm.pdfUrl} onChange={(e) => setNoteForm({ ...noteForm, pdfUrl: e.target.value })} className="w-full rounded-lg border bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900" />
-                <button type="submit" disabled={busy || uploadingNote} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 font-bold text-white">
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
+                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+                    {noteForm.thumbnailUrl ? (
+                      <img src={resolveMediaUrl(noteForm.thumbnailUrl)} alt="Material cover" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-slate-400">
+                        <ImagePlus className="h-4 w-4" />
+                      </div>
+                    )}
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-primary/50 px-2.5 py-1.5 text-[11px] font-bold text-primary">
+                    {uploadingNoteImg ? <><Loader2 className="h-3 w-3 animate-spin" /> Uploading…</> : <><ImagePlus className="h-3 w-3" /> Upload Image</>}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="hidden"
+                      disabled={uploadingNoteImg}
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.currentTarget.value = '';
+                        if (!f) return;
+                        setUploadingNoteImg(true);
+                        try {
+                          const res = await uploadAdminImage(f);
+                          setNoteForm((p) => ({ ...p, thumbnailUrl: res.relativePath || res.url }));
+                        } catch (ex: any) {
+                          setErr(ex?.message || 'Image upload failed');
+                        } finally {
+                          setUploadingNoteImg(false);
+                        }
+                      }}
+                    />
+                  </label>
+                  <input placeholder="Or paste image URL" value={noteForm.thumbnailUrl} onChange={(e) => setNoteForm({ ...noteForm, thumbnailUrl: e.target.value })} className="min-w-[180px] flex-1 rounded-lg border px-2.5 py-1.5 text-[11px] dark:border-slate-700 dark:bg-slate-800" />
+                </div>
+                <button type="submit" disabled={busy || uploadingNote || uploadingNoteImg} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 font-bold text-white">
                   <Plus className="h-4 w-4" /> Save Study Material
                 </button>
               </form>
@@ -997,14 +1043,23 @@ export default function BatchContentManager({
                 ) : (
                   notes.map((n) => (
                     <div key={n.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                      <div className="min-w-0">
-                        <p className="truncate font-bold">
-                          {n.title}{' '}
-                          <span className={`ml-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${n.accessType === 'free' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-                            {n.accessType === 'free' ? 'FREE' : 'PASS'}
-                          </span>
-                        </p>
-                        <p className="text-[11px] text-ink-muted capitalize">{n.noteType}</p>
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {n.thumbnailUrl ? (
+                          <img src={resolveMediaUrl(n.thumbnailUrl)} alt={n.title} className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                        ) : (
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-primary dark:bg-slate-800">
+                            <FileText className="h-4 w-4" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate font-bold">
+                            {n.title}{' '}
+                            <span className={`ml-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${n.accessType === 'free' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                              {n.accessType === 'free' ? 'FREE' : 'PASS'}
+                            </span>
+                          </p>
+                          <p className="text-[11px] text-ink-muted capitalize">{n.noteType}</p>
+                        </div>
                       </div>
                       <div className="flex gap-1.5">
                         <a href={n.pdfUrl ? resolveDocHref(n.pdfUrl) : `${API_BASE}/notes/${n.id}/pdf`} target="_blank" rel="noreferrer" className="rounded border px-2 py-1 text-primary">

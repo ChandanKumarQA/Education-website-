@@ -954,12 +954,29 @@ export class CmsAdminController {
          title = COALESCE($2, title),
          summary = COALESCE($3, summary),
          body = COALESCE($4, body),
-         pdf_url = COALESCE($5, pdf_url),
-         access_type = COALESCE($6, access_type),
-         status = COALESCE($7, status),
+         note_type = COALESCE($5, note_type),
+         exam_id = CASE WHEN $6::boolean THEN NULLIF($7, '')::uuid ELSE exam_id END,
+         pdf_url = CASE WHEN $8::boolean THEN NULLIF($9, '') ELSE pdf_url END,
+         thumbnail_url = CASE WHEN $10::boolean THEN NULLIF($11, '') ELSE thumbnail_url END,
+         access_type = COALESCE($12, access_type),
+         status = COALESCE($13, status),
          revised_at = now(), updated_at = now()
        WHERE id = $1 AND deleted_at IS NULL RETURNING id, title, status`,
-      [id, d.title ?? null, d.summary ?? null, d.body ?? null, d.pdfUrl ?? null, d.accessType ?? null, d.status ?? null],
+      [
+        id,
+        d.title != null ? String(d.title).trim() : null,
+        d.summary ?? null,
+        d.body ?? null,
+        d.noteType ?? null,
+        'examId' in d,
+        String(d.examId ?? '').trim(),
+        'pdfUrl' in d,
+        String(d.pdfUrl ?? '').trim(),
+        'thumbnailUrl' in d,
+        String(d.thumbnailUrl ?? '').trim(),
+        d.accessType ?? null,
+        d.status ?? null,
+      ],
     );
     if (!row) throw new NotFoundException('Note not found');
     await this.audit(u, 'note.update', 'study_notes', id, row);
@@ -975,26 +992,59 @@ export class CmsAdminController {
 
   @Patch('books/:id')
   async updateBook(@Param('id', ParseUUIDPipe) id: string, @Body() d: any, @CurrentUser() u: AuthUser) {
+    const nextAccessType = d.accessType !== undefined && ['free', 'paid', 'pass'].includes(String(d.accessType).toLowerCase())
+      ? String(d.accessType).toLowerCase()
+      : null;
+    const nextPricePaise = nextAccessType === 'free'
+      ? 0
+      : d.pricePaise != null
+        ? Math.max(0, Math.round(Number(d.pricePaise)))
+        : null;
     const [row] = await this.db.query(
       `UPDATE books SET
          title = COALESCE($2, title),
          author = COALESCE($3, author),
          description = COALESCE($4, description),
          pages = COALESCE($5, pages),
-         pdf_url = COALESCE($6, pdf_url),
-         access_type = COALESCE($7, access_type),
-         allow_download = COALESCE($8, allow_download),
-         status = COALESCE($9, status),
+         pdf_url = CASE WHEN $6::boolean THEN NULLIF($7, '') ELSE pdf_url END,
+         cover_url = CASE WHEN $8::boolean THEN NULLIF($9, '') ELSE cover_url END,
+         exam_id = CASE WHEN $10::boolean THEN NULLIF($11, '')::uuid ELSE exam_id END,
+         book_category = CASE WHEN $12::boolean THEN NULLIF($13, '') ELSE book_category END,
+         is_featured = COALESCE($14, is_featured),
+         badge_label = CASE WHEN $15::boolean THEN NULLIF($16, '') ELSE badge_label END,
+         access_type = COALESCE($17, access_type),
+         original_price_paise = COALESCE($18, original_price_paise),
+         price_paise = COALESCE($19, price_paise),
+         validity_days = CASE WHEN $20::boolean THEN $21::integer ELSE validity_days END,
+         validity_label = CASE WHEN $22::boolean THEN NULLIF($23, '') ELSE validity_label END,
+         allow_download = COALESCE($24, allow_download),
+         status = COALESCE($25, status),
          updated_at = now()
        WHERE id = $1 AND deleted_at IS NULL RETURNING id, title, status`,
       [
         id,
-        d.title ?? null,
+        d.title != null ? String(d.title).trim() : null,
         d.author ?? null,
         d.description ?? null,
         d.pages != null ? Number(d.pages) : null,
-        d.pdfUrl ?? null,
-        d.accessType ?? null,
+        'pdfUrl' in d,
+        String(d.pdfUrl ?? '').trim(),
+        'coverUrl' in d,
+        String(d.coverUrl ?? '').trim(),
+        'examId' in d,
+        String(d.examId ?? '').trim(),
+        'bookCategory' in d,
+        String(d.bookCategory ?? '').trim().toLowerCase(),
+        d.isFeatured != null ? Boolean(d.isFeatured) : null,
+        'badgeLabel' in d,
+        String(d.badgeLabel ?? '').trim(),
+        nextAccessType,
+        d.originalPricePaise != null ? Math.max(0, Math.round(Number(d.originalPricePaise))) : null,
+        nextPricePaise,
+        'validityDays' in d,
+        d.validityDays ? Math.max(1, Math.round(Number(d.validityDays))) : null,
+        'validityLabel' in d,
+        String(d.validityLabel ?? '').trim(),
         d.allowDownload != null ? Boolean(d.allowDownload) : null,
         d.status ?? null,
       ],

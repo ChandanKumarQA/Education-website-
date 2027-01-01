@@ -465,6 +465,12 @@ export default function AdminLiveClassesStudioPage() {
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex justify-end gap-1.5">
+                        <Link
+                          href={`/live/${item.id}`}
+                          className="rounded border border-primary/40 bg-primary/5 px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary hover:text-white"
+                        >
+                          Live Chat
+                        </Link>
                         {item.status === 'scheduled' && (
                           <button type="button" onClick={() => setStatus(item, 'live')} className="rounded bg-rose-600 px-2 py-1 text-[10px] font-bold text-white">
                             Go Live

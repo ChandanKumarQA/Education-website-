@@ -507,6 +507,7 @@ export class AdminPreparenaController {
   @Get('notes') adminNotes(@Query('courseId') courseId?: string) {
     return this.db.query(
       `SELECT n.id, n.title, n.note_type AS "noteType", n.access_type AS "accessType",
+              n.summary, n.body, n.thumbnail_url AS "thumbnailUrl",
               n.pdf_url AS "pdfUrl", n.exam_id AS "examId", n.course_id AS "courseId",
               e.short_name AS "examShort",
               n.status, n.revised_at AS "revisedAt"
@@ -519,29 +520,80 @@ export class AdminPreparenaController {
   }
   @Post('notes') async addNote(@Body() d: any, @CurrentUser() u: AuthUser) {
     const [row] = await this.db.query(
-      `INSERT INTO study_notes (exam_id, subject_id, course_id, title, note_type, language, summary, body, pdf_url, access_type, status, author_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'published',$11)
-       RETURNING id, title, course_id AS "courseId", access_type AS "accessType", pdf_url AS "pdfUrl"`,
-      [d.examId || null, d.subjectId || null, d.courseId || null, d.title, d.noteType || 'notes', d.language || 'en', d.summary ?? null, d.body || '', d.pdfUrl?.trim() || null, d.accessType || 'free', u.id],
+      `INSERT INTO study_notes (exam_id, subject_id, course_id, title, note_type, language, summary, body, pdf_url, thumbnail_url, access_type, status, author_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'published',$12)
+       RETURNING id, title, course_id AS "courseId", access_type AS "accessType", pdf_url AS "pdfUrl", thumbnail_url AS "thumbnailUrl"`,
+      [
+        d.examId || null,
+        d.subjectId || null,
+        d.courseId || null,
+        d.title,
+        d.noteType || 'notes',
+        d.language || 'en',
+        d.summary ?? null,
+        d.body || '',
+        d.pdfUrl?.trim() || null,
+        d.thumbnailUrl?.trim() || null,
+        d.accessType || 'free',
+        u.id,
+      ],
     );
-    await this.audit(u, 'note.create', 'study_notes', row.id, { title: d.title, courseId: d.courseId || null, hasFile: Boolean(d.pdfUrl) });
+    await this.audit(u, 'note.create', 'study_notes', row.id, { title: d.title, courseId: d.courseId || null, hasFile: Boolean(d.pdfUrl), hasImage: Boolean(d.thumbnailUrl) });
     return row;
   }
 
   @Get('books') adminBooks() {
     return this.db.query(
-      `SELECT id, title, author, pages, pdf_url AS "pdfUrl", access_type AS "accessType", status
-       FROM books WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 200`,
+      `SELECT b.id, b.title, b.author, b.description, b.pages, b.pdf_url AS "pdfUrl",
+              b.cover_url AS "coverUrl", b.exam_id AS "examId", e.name AS "examName", e.short_name AS "examShort",
+              b.book_category AS "bookCategory", b.is_featured AS "isFeatured", b.badge_label AS "badgeLabel",
+              b.access_type AS "accessType", b.original_price_paise AS "originalPricePaise",
+              b.price_paise AS "pricePaise", b.validity_days AS "validityDays", b.validity_label AS "validityLabel",
+              b.allow_download AS "allowDownload", b.status,
+              CASE WHEN b.original_price_paise > b.price_paise AND b.original_price_paise > 0
+                THEN round(((b.original_price_paise - b.price_paise)::numeric / b.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent"
+       FROM books b
+       LEFT JOIN exams e ON e.id = b.exam_id
+       WHERE b.deleted_at IS NULL ORDER BY b.is_featured DESC, b.created_at DESC LIMIT 200`,
     );
   }
   @Post('books') async addBook(@Body() d: any, @CurrentUser() u: AuthUser) {
+    const accessType = ['free', 'paid', 'pass'].includes(String(d.accessType || '').toLowerCase())
+      ? String(d.accessType).toLowerCase()
+      : (Number(d.pricePaise || 0) > 0 ? 'paid' : 'free');
+    const originalPricePaise = Math.max(0, Math.round(Number(d.originalPricePaise || 0)));
+    const pricePaise = accessType === 'free' ? 0 : Math.max(0, Math.round(Number(d.pricePaise || 0)));
     const [row] = await this.db.query(
-      `INSERT INTO books (exam_id, subject_id, title, author, description, pages, pdf_url, access_type, price_paise, status, allow_download)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'published',$10)
-       RETURNING id, title, pdf_url AS "pdfUrl"`,
-      [d.examId || null, d.subjectId || null, d.title, d.author ?? null, d.description ?? null, Number(d.pages || 0), d.pdfUrl?.trim() || null, d.accessType || 'free', Number(d.pricePaise || 0), Boolean(d.allowDownload)],
+      `INSERT INTO books
+       (exam_id, subject_id, title, author, description, pages, pdf_url, cover_url,
+        book_category, is_featured, badge_label,
+        access_type, original_price_paise, price_paise, validity_days, validity_label,
+        status, allow_download)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'published',$17)
+       RETURNING id, title, cover_url AS "coverUrl", pdf_url AS "pdfUrl", book_category AS "bookCategory",
+                 access_type AS "accessType", original_price_paise AS "originalPricePaise", price_paise AS "pricePaise"`,
+      [
+        d.examId || null,
+        d.subjectId || null,
+        String(d.title || '').trim(),
+        d.author ?? null,
+        d.description ?? null,
+        Number(d.pages || 0),
+        d.pdfUrl?.trim() || null,
+        d.coverUrl?.trim() || null,
+        d.bookCategory?.trim().toLowerCase() || null,
+        Boolean(d.isFeatured),
+        d.badgeLabel?.trim() || null,
+        accessType,
+        originalPricePaise,
+        pricePaise,
+        d.validityDays ? Math.max(1, Math.round(Number(d.validityDays))) : null,
+        d.validityLabel?.trim() || null,
+        Boolean(d.allowDownload),
+      ],
     );
-    await this.audit(u, 'book.create', 'books', row.id, { title: d.title, hasFile: Boolean(d.pdfUrl) });
+    await this.audit(u, 'book.create', 'books', row.id, { title: d.title, bookCategory: d.bookCategory, hasFile: Boolean(d.pdfUrl) });
     return row;
   }
 

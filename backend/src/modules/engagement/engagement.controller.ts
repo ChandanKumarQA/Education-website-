@@ -95,7 +95,7 @@ export class EngagementController {
     return this.db.query(
       `SELECT n.id, n.title, n.note_type AS "noteType", n.language, n.summary,
               n.access_type AS "accessType", n.revised_at AS "revisedAt",
-              n.pdf_url AS "pdfUrl", n.exam_id AS "examId",
+              n.pdf_url AS "pdfUrl", n.thumbnail_url AS "thumbnailUrl", n.exam_id AS "examId",
               e.name AS "examName", e.slug AS "examSlug", e.short_name AS "examShort",
               s.name AS "subjectName"
        FROM study_notes n
@@ -219,6 +219,14 @@ export class EngagementController {
       const ok = u && (u.role === 'admin' || u.role === 'super_admin' || u.role === 'teacher' || (await this.entitlements.hasEntitlement(u.id, 'notes', noteRef.exam_id)));
       if (!ok) throw new ForbiddenException('Upgrade to PrepArena Pass to access this document.');
     }
+    const [bookRef] = await this.db.query(
+      `SELECT access_type, exam_id FROM books WHERE pdf_url LIKE '%' || $1 || '%' AND deleted_at IS NULL LIMIT 1`,
+      [id],
+    );
+    if (bookRef && bookRef.access_type !== 'free') {
+      const ok = u && (u.role === 'admin' || u.role === 'super_admin' || u.role === 'teacher' || (await this.entitlements.hasEntitlement(u.id, 'notes', bookRef.exam_id)));
+      if (!ok) throw new ForbiddenException('Upgrade to PrepArena Pass to read this E-Book.');
+    }
     const [doc] = await this.db.query(
       `SELECT original_filename, mime_type, data FROM uploaded_documents WHERE id = $1`,
       [id],
@@ -226,10 +234,14 @@ export class EngagementController {
     if (!doc) throw new NotFoundException('Document not found');
     const isImage = typeof doc.mime_type === 'string' && /^image\/(png|jpeg|webp|gif)$/.test(doc.mime_type);
     const isPdf = doc.mime_type === 'application/pdf';
-    const disp = download === '1' || (!isPdf && !isImage) ? 'attachment' : 'inline';
+    const isBookPdf = Boolean(bookRef && isPdf);
+    // E-Book PDFs are ALWAYS served inline with no-store (in-app reading only; never attachment download).
+    const disp = isBookPdf ? 'inline' : (download === '1' || (!isPdf && !isImage) ? 'attachment' : 'inline');
     res.setHeader('Content-Type', doc.mime_type);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    if (isImage) {
+    if (isBookPdf) {
+      res.setHeader('Cache-Control', 'private, no-store');
+    } else if (isImage) {
       res.setHeader('Cache-Control', 'public, max-age=86400');
     }
     res.setHeader('Content-Disposition', `${disp}; filename="${String(doc.original_filename).replace(/["\r\n]/g, '')}"`);
@@ -237,29 +249,67 @@ export class EngagementController {
     return res.status(200).send(doc.data);
   }
 
-  // Books (BOOK-001..005)
+  // Books / E-Books (BOOK-001..005 — In-App PDF Streaming Only)
   @Get('books')
-  books(@Query('examId') examId?: string, @Query('access') access?: string) {
+  books(
+    @Query('examId') examId?: string,
+    @Query('access') access?: string,
+    @Query('category') category?: string,
+    @Query('q') q?: string,
+  ) {
     return this.db.query(
       `SELECT b.id, b.title, b.author, b.description, b.cover_url AS "coverUrl",
-              b.language, b.pages, b.access_type AS "accessType", b.price_paise AS "pricePaise",
-              b.allow_download AS "allowDownload", e.name AS "examName", s.name AS "subjectName"
+              b.book_category AS "bookCategory", b.is_featured AS "isFeatured", b.badge_label AS "badgeLabel",
+              (b.pdf_url IS NOT NULL AND btrim(b.pdf_url) <> '') AS "hasPdf",
+              b.language, b.pages, b.access_type AS "accessType",
+              b.original_price_paise AS "originalPricePaise", b.price_paise AS "pricePaise",
+              b.validity_days AS "validityDays", b.validity_label AS "validityLabel",
+              CASE WHEN b.original_price_paise > b.price_paise AND b.original_price_paise > 0
+                THEN round(((b.original_price_paise - b.price_paise)::numeric / b.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
+              b.allow_download AS "allowDownload",
+              e.id AS "examId", e.name AS "examName", e.short_name AS "examShort", e.slug AS "examSlug",
+              ec.slug AS "categorySlug",
+              s.name AS "subjectName"
        FROM books b
        LEFT JOIN exams e ON e.id = b.exam_id
+       LEFT JOIN exam_categories ec ON ec.id = e.category_id
        LEFT JOIN exam_subjects s ON s.id = b.subject_id
        WHERE b.status = 'published' AND b.deleted_at IS NULL
          AND ($1::uuid IS NULL OR b.exam_id = $1::uuid)
          AND ($2::text IS NULL OR b.access_type = $2)
-       ORDER BY b.created_at DESC LIMIT 100`,
-      [examId || null, access || null],
+         AND ($3::text IS NULL OR lower(coalesce(b.book_category, '')) = lower($3))
+         AND ($4::text IS NULL OR b.title ILIKE '%' || $4 || '%' OR coalesce(b.author,'') ILIKE '%' || $4 || '%' OR coalesce(e.name,'') ILIKE '%' || $4 || '%')
+       ORDER BY b.is_featured DESC, b.created_at DESC LIMIT 150`,
+      [examId || null, access || null, category || null, q?.trim() || null],
     );
   }
 
   @Get('books/:id')
   @UseGuards(OptionalAuthGuard)
   async bookDetail(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u?: AuthUser) {
-    const [b] = await this.db.query(`SELECT * FROM books WHERE id = $1 AND status = 'published' AND deleted_at IS NULL`, [id]);
+    const [b] = await this.db.query(
+      `SELECT b.id, b.title, b.author, b.description, b.cover_url AS "coverUrl",
+              b.book_category AS "bookCategory", b.is_featured AS "isFeatured", b.badge_label AS "badgeLabel",
+              b.exam_id AS "examId", b.language, b.pages, b.access_type AS "accessType",
+              b.original_price_paise AS "originalPricePaise", b.price_paise AS "pricePaise",
+              b.validity_days AS "validityDays", b.validity_label AS "validityLabel",
+              b.allow_download AS "allowDownload", b.status,
+              (b.pdf_url IS NOT NULL AND btrim(b.pdf_url) <> '') AS "hasPdf",
+              CASE WHEN b.original_price_paise > b.price_paise AND b.original_price_paise > 0
+                THEN round(((b.original_price_paise - b.price_paise)::numeric / b.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
+              e.name AS "examName", e.short_name AS "examShort"
+       FROM books b
+       LEFT JOIN exams e ON e.id = b.exam_id
+       WHERE b.id = $1 AND b.deleted_at IS NULL`,
+      [id],
+    );
     if (!b) throw new NotFoundException('Book not found');
+    const isAdminOrTeacher = Boolean(u && (u.role === 'admin' || u.role === 'super_admin' || u.role === 'teacher'));
+    if (b.status !== 'published' && !isAdminOrTeacher) {
+      throw new NotFoundException('Book not found');
+    }
     const chapters = await this.db.query(
       `SELECT id, title, start_page AS "startPage" FROM book_chapters WHERE book_id = $1 ORDER BY sort_order, start_page`,
       [id],
@@ -269,8 +319,69 @@ export class EngagementController {
       const [p] = await this.db.query(`SELECT last_page FROM book_progress WHERE user_id = $1 AND book_id = $2`, [u.id, id]);
       if (p) lastPage = p.last_page;
     }
-    const unlocked = b.access_type === 'free' || (u && (await this.entitlements.hasEntitlement(u.id, 'notes', b.exam_id)));
-    return { ...b, chapters, lastPage, locked: !unlocked };
+    const unlocked = b.accessType === 'free' || isAdminOrTeacher || Boolean(u && (await this.entitlements.hasEntitlement(u.id, 'notes', b.examId)));
+    return {
+      ...b,
+      chapters,
+      lastPage,
+      locked: !unlocked,
+      pdfStreamPath: unlocked && b.hasPdf ? `/books/${b.id}/pdf` : null,
+    };
+  }
+
+  /**
+   * Streams E-Book PDF inline ONLY (never Content-Disposition: attachment, private no-store).
+   * Raw pdf_url is never exposed to clients so e-books stay inside website/app readers.
+   */
+  @Get('books/:id/pdf')
+  @UseGuards(OptionalAuthGuard)
+  async streamBookPdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() u: AuthUser | undefined,
+    @Res() res: any,
+  ) {
+    const [b] = await this.db.query(
+      `SELECT id, title, exam_id, pdf_url, access_type, status
+       FROM books WHERE id = $1 AND deleted_at IS NULL`,
+      [id],
+    );
+    if (!b) throw new NotFoundException('E-Book not found');
+    const isAdminOrTeacher = Boolean(u && (u.role === 'admin' || u.role === 'super_admin' || u.role === 'teacher'));
+    if (b.status !== 'published' && !isAdminOrTeacher) {
+      throw new NotFoundException('E-Book not found');
+    }
+    const unlocked =
+      b.access_type === 'free' ||
+      isAdminOrTeacher ||
+      Boolean(u && (await this.entitlements.hasEntitlement(u.id, 'notes', b.exam_id)));
+    if (!unlocked) {
+      throw new ForbiddenException('Upgrade to PrepArena Pass to read this E-Book inside the app.');
+    }
+    if (!b.pdf_url || !String(b.pdf_url).trim()) {
+      throw new NotFoundException('No PDF uploaded for this E-Book yet.');
+    }
+
+    const urlStr = String(b.pdf_url).trim();
+    const docMatch = urlStr.match(/\/documents\/([0-9a-f-]{36})/i);
+    if (docMatch) {
+      const [doc] = await this.db.query(
+        `SELECT original_filename, mime_type, data FROM uploaded_documents WHERE id = $1`,
+        [docMatch[1]],
+      );
+      if (doc) {
+        res.setHeader('Content-Type', doc.mime_type || 'application/pdf');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('Content-Disposition', `inline; filename="${String(doc.original_filename || 'ebook.pdf').replace(/["\r\n]/g, '')}"`);
+        res.setHeader('Content-Length', doc.data.length);
+        return res.status(200).send(doc.data);
+      }
+    }
+
+    if (/^https?:\/\//i.test(urlStr)) {
+      return res.redirect(302, urlStr);
+    }
+    throw new NotFoundException('E-Book PDF file could not be found.');
   }
 
   @Put('books/:id/progress')

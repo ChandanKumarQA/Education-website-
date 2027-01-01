@@ -355,12 +355,17 @@ export default function CourseDetailPage() {
                       : `${API_BASE}/notes/${n.id}/pdf`;
                     return (
                       <div key={n.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-card dark:border-slate-800 dark:bg-slate-900">
-                        <div className="min-w-0">
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${n.accessType === 'free' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-                            {n.accessType === 'free' ? 'FREE' : 'PASS'}
-                          </span>
-                          <p className="mt-1 truncate text-sm font-bold">{n.title}</p>
-                          {n.summary && <p className="truncate text-[11px] text-ink-muted">{n.summary}</p>}
+                        <div className="flex min-w-0 items-center gap-3">
+                          {n.thumbnailUrl && (
+                            <img src={resolveMediaUrl(n.thumbnailUrl)} alt={n.title} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                          )}
+                          <div className="min-w-0">
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${n.accessType === 'free' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                              {n.accessType === 'free' ? 'FREE' : 'PASS'}
+                            </span>
+                            <p className="mt-1 truncate text-sm font-bold">{n.title}</p>
+                            {n.summary && <p className="truncate text-[11px] text-ink-muted">{n.summary}</p>}
+                          </div>
                         </div>
                         {(n.accessType === 'free' || hasAccess) && (
                           <a href={href} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white">

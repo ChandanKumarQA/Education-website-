@@ -538,7 +538,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           { label: 'SuperCoaching', href: '/courses', icon: Sparkles },
           { label: 'Engineering Hub', href: '/engineering', icon: Wrench },
           { label: 'Live Classes', href: '/dashboard/student/live-classes', icon: Radio, badge: { text: 'LIVE', cls: 'bg-red-600 text-white' } },
-          { label: 'Books', href: '/books', icon: Library },
+          { label: 'E-Books', href: '/books', icon: Library },
         ],
       },
       {
@@ -619,6 +619,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                       ? pathname === '/'
                       : item.label === 'Live Tests & Quizzes'
                       ? false
+                      : item.href === '/books'
+                      ? pathname === '/books' || pathname?.startsWith('/books/') || pathname === '/ebooks' || pathname?.startsWith('/ebooks/')
                       : pathname === item.href || pathname?.startsWith(`${item.href}/`);
                   return (
                     <li key={item.label}>
@@ -791,7 +793,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
               <Link href="/courses" className={navLinkCls('/courses')}>Courses</Link>
               <Link href="/test-series" className={navLinkCls('/test-series')}>Test Series</Link>
-              <Link href="/books" className={navLinkCls('/books')}>Books</Link>
+              <Link href="/books" className={navLinkCls('/books')}>E-Books</Link>
               <Link href="/pass" className={navLinkCls('/pass')}>Pass</Link>
               <Link href="/current-affairs" className={navLinkCls('/current-affairs')}>Current Affairs</Link>
             </nav>
@@ -906,7 +908,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 ['Engineering Hub', '/engineering'],
                 ['Courses / Super Coaching', '/courses'],
                 ['Test Series', '/test-series'],
-                ['Books & Notes', '/books'],
+                ['E-Books & Notes', '/books'],
                 ['PrepArena Pass', '/pass'],
                 ['Current Affairs', '/current-affairs'],
                 ['Previous Year Papers', user ? '/previous-papers' : '/#section-pyp'],

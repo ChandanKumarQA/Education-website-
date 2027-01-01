@@ -249,14 +249,21 @@ export class PublicController {
          ORDER BY p.year DESC LIMIT 6`,
       ),
       this.db.query(
-        `SELECT id, title, author, description, cover_url AS "coverUrl", language, pages,
-                access_type AS "accessType", price_paise AS "pricePaise"
+        `SELECT id, title, author, description, cover_url AS "coverUrl",
+                book_category AS "bookCategory", is_featured AS "isFeatured", badge_label AS "badgeLabel",
+                language, pages, access_type AS "accessType",
+                original_price_paise AS "originalPricePaise", price_paise AS "pricePaise",
+                validity_label AS "validityLabel",
+                CASE WHEN original_price_paise > price_paise AND original_price_paise > 0
+                  THEN round(((original_price_paise - price_paise)::numeric / original_price_paise::numeric) * 100)::int
+                  ELSE 0 END AS "discountPercent"
          FROM books
          WHERE status = 'published' AND deleted_at IS NULL
-         ORDER BY created_at DESC LIMIT 6`,
+         ORDER BY is_featured DESC, created_at DESC LIMIT 8`,
       ),
       this.db.query(
-        `SELECT id, title, note_type AS "noteType", language, summary, access_type AS "accessType"
+        `SELECT id, title, note_type AS "noteType", language, summary,
+                thumbnail_url AS "thumbnailUrl", access_type AS "accessType"
          FROM study_notes
          WHERE status = 'published' AND deleted_at IS NULL
          ORDER BY created_at DESC LIMIT 6`,
@@ -653,7 +660,7 @@ export class PublicController {
       ),
       this.db.query(
         `SELECT id, title, note_type AS "noteType", summary, pdf_url AS "pdfUrl",
-                access_type AS "accessType"
+                thumbnail_url AS "thumbnailUrl", access_type AS "accessType"
          FROM study_notes
          WHERE course_id = $1 AND status = 'published' AND deleted_at IS NULL
          ORDER BY created_at DESC LIMIT 30`,

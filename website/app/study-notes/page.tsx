@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Download, ExternalLink, FileText, Lock, Search } from 'lucide-react';
 import AppShell from '@/components/AppShell';
-import { API_BASE, api, getAccessToken } from '@/services/api';
+import { API_BASE, api, getAccessToken, resolveMediaUrl } from '@/services/api';
 
 export default function StudyNotesPage() {
   const [notes, setNotes] = useState<any[]>([]);
@@ -130,28 +130,35 @@ export default function StudyNotesPage() {
                         : 'border-slate-200 bg-white hover:border-primary/50 dark:border-slate-800 dark:bg-slate-900'
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        {n.examShort && (
-                          <span className="rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-primary dark:bg-primary/20 dark:text-indigo-200">
-                            {n.examShort}
-                          </span>
-                        )}
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase dark:bg-slate-800">
-                          {n.noteType}
-                        </span>
-                        <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
-                          PDF
-                        </span>
-                      </div>
-                      {n.accessType !== 'free' && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-accent">
-                          <Lock className="h-3 w-3" /> PASS
-                        </span>
+                    <div className="flex items-start gap-3">
+                      {n.thumbnailUrl && (
+                        <img src={resolveMediaUrl(n.thumbnailUrl)} alt={n.title} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
                       )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            {n.examShort && (
+                              <span className="rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-primary dark:bg-primary/20 dark:text-indigo-200">
+                                {n.examShort}
+                              </span>
+                            )}
+                            <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase dark:bg-slate-800">
+                              {n.noteType}
+                            </span>
+                            <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                              PDF
+                            </span>
+                          </div>
+                          {n.accessType !== 'free' && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-accent">
+                              <Lock className="h-3 w-3" /> PASS
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="mt-2 text-sm font-bold">{n.title}</h2>
+                        {n.summary && <p className="mt-1 line-clamp-2 text-xs text-ink-muted">{n.summary}</p>}
+                      </div>
                     </div>
-                    <h2 className="mt-2 text-sm font-bold">{n.title}</h2>
-                    {n.summary && <p className="mt-1 line-clamp-2 text-xs text-ink-muted">{n.summary}</p>}
                   </button>
                 );
               })

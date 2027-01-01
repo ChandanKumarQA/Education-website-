@@ -90,6 +90,17 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
 
   Future<void> _loadMessages() async {
     try {
+      final st = await widget.api.dio.get('/live-classroom/${widget.id}/status');
+      final status = st.data is Map ? st.data['status']?.toString() : null;
+      if (status != null && mounted) {
+        setState(() {
+          if (join != null) join!['status'] = status;
+        });
+      }
+      if (status != null && status != 'live') {
+        if (mounted) setState(() => messages = []);
+        return;
+      }
       final r = await widget.api.dio.get('/live-classroom/${widget.id}/messages');
       if (mounted) setState(() => messages = List<dynamic>.from(r.data));
     } catch (_) {
@@ -151,14 +162,37 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                               style: const TextStyle(color: Colors.white, fontSize: 12.5),
                             ),
                             const SizedBox(height: 2),
-                            const Text('Live chat & hand-raise sync in real time with the web classroom.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                            Text(
+                              join!['isHost'] == true
+                                  ? 'Live chat active while live · All student messages visible to host.'
+                                  : join!['status'] == 'live'
+                                      ? 'Your messages are visible ONLY to your teacher during this live class.'
+                                      : 'Live chat opens only while the class is live.',
+                              style: const TextStyle(color: Colors.white70, fontSize: 11),
+                            ),
                           ],
                         ),
                       ),
                       Expanded(
-                        child: messages.isEmpty
-                            ? const Center(child: Text('No chat messages yet. Say hello!'))
-                            : ListView.builder(
+                        child: join!['status'] != 'live'
+                            ? Center(
+                                child: Text(
+                                  join!['status'] == 'scheduled'
+                                      ? 'Live chat will open when the teacher starts this live class.'
+                                      : 'Live class ended. Chat is closed.',
+                                  textAlign: TextAlign.center,
+                                ),
+                              )
+                            : messages.isEmpty
+                                ? Center(
+                                    child: Text(
+                                      join!['isHost'] == true
+                                          ? 'No student messages yet.'
+                                          : 'Ask your teacher — only your teacher can see it.',
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  )
+                                : ListView.builder(
                                 padding: const EdgeInsets.all(12),
                                 itemCount: messages.length,
                                 itemBuilder: (_, i) {
@@ -184,16 +218,19 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> {
                               Expanded(
                                 child: TextField(
                                   controller: _chatCtrl,
+                                  enabled: join!['status'] == 'live',
                                   onSubmitted: (_) => _send(),
-                                  decoration: const InputDecoration(
-                                    hintText: 'Type live message...',
+                                  decoration: InputDecoration(
+                                    hintText: join!['status'] == 'live'
+                                        ? (join!['isHost'] == true ? 'Reply to students...' : 'Message teacher (private)...')
+                                        : 'Chat closed (not live)',
                                     isDense: true,
-                                    border: OutlineInputBorder(),
+                                    border: const OutlineInputBorder(),
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              IconButton.filled(onPressed: _send, icon: const Icon(Icons.send)),
+                              IconButton.filled(onPressed: join!['status'] == 'live' ? _send : null, icon: const Icon(Icons.send)),
                             ],
                           ),
                         ),

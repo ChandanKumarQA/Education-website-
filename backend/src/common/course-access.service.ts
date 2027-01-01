@@ -33,7 +33,7 @@ export class CourseAccessService {
 
   async checkLiveClassAccess(studentId: string, liveClassId: string): Promise<boolean> {
     const rows = await this.db.query(
-      `SELECT lc.course_id, b.course_id AS batch_course_id
+      `SELECT lc.course_id, lc.access_type, b.course_id AS batch_course_id
        FROM live_classes lc
        JOIN batches b ON b.id = lc.batch_id
        WHERE lc.id = $1`,
@@ -41,6 +41,9 @@ export class CourseAccessService {
     );
     const lc = rows[0];
     if (!lc) throw new NotFoundException('Live class not found');
+    if (String(lc.access_type || '').toLowerCase() === 'free') {
+      return true;
+    }
     const courseId = lc.course_id || lc.batch_course_id;
     const valid = await this.checkCourseValidity(studentId, courseId);
     if (!valid) {
