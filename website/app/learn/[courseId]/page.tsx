@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import ProtectedVideoPlayer from '@/components/ProtectedVideoPlayer';
 import { api, authed, getAccessToken } from '@/services/api';
 
 function fmtTime(sec: number) {
@@ -31,8 +32,6 @@ export default function StudentCoursePlayerPage() {
 
   const [curriculum, setCurriculum] = useState<any>(null);
   const [playback, setPlayback] = useState<any>(null);
-  const [speed, setSpeed] = useState<number>(1);
-  const [quality, setQuality] = useState<string>('auto');
   const [bookmarkLabel, setBookmarkLabel] = useState('');
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -73,13 +72,6 @@ export default function StudentCoursePlayerPage() {
   useEffect(() => {
     if (courseId) loadCurriculum();
   }, [courseId]);
-
-  // Apply playback speed & resume position
-  useEffect(() => {
-    const v = videoRef.current;
-    if (!v) return;
-    v.playbackRate = speed;
-  }, [speed, playback?.lectureId]);
 
   // Auto-save watch progress every 10s
   useEffect(() => {
@@ -143,40 +135,24 @@ export default function StudentCoursePlayerPage() {
               <div className="flex aspect-video items-center justify-center p-6 text-center text-sm text-slate-300">
                 {playback ? 'Video is still processing or has no attached media yet.' : 'Select a lecture from the curriculum.'}
               </div>
-            ) : playback.playbackType === 'youtube' || playback.playbackType === 'vimeo' ? (
-              <iframe
-                src={playback.playbackUrl}
-                title={playback.title}
-                className="aspect-video w-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                allowFullScreen
-              />
             ) : (
-              <div className="relative">
-                <video
-                  ref={videoRef}
-                  key={playback.playbackUrl}
-                  src={playback.playbackUrl}
-                  controls
-                  controlsList={playback.allowDownload ? undefined : 'nodownload'}
-                  className="aspect-video w-full bg-black"
-                  onLoadedMetadata={(e) => {
-                    const el = e.currentTarget;
-                    if (playback.resumePositionSec > 2 && playback.resumePositionSec < el.duration) {
-                      el.currentTime = playback.resumePositionSec;
-                    }
-                    el.playbackRate = speed;
-                  }}
-                  onPause={saveNow}
-                  onEnded={saveNow}
-                  onError={() => setPlayerError('Video stream failed to load. Check URL or retry.')}
-                />
-                {playback.watermark && (
-                  <span className="pointer-events-none absolute right-3 top-3 rounded bg-black/40 px-2 py-0.5 font-mono text-[10px] text-white/60">
-                    {playback.watermark}
-                  </span>
-                )}
-              </div>
+              <ProtectedVideoPlayer
+                lectureId={playback.lectureId}
+                courseId={courseId}
+                title={playback.title}
+                teacherName={playback.teacherName}
+                playbackUrl={playback.playbackUrl}
+                playbackType={playback.playbackType}
+                resumePositionSec={playback.resumePositionSec || 0}
+                durationSec={playback.durationSec}
+                watermark={playback.watermark}
+                allowOfflineSave
+                onVideoElement={(el) => {
+                  videoRef.current = el;
+                }}
+                onPauseOrEnd={saveNow}
+                onError={(msg) => setPlayerError(msg)}
+              />
             )}
           </div>
 
@@ -189,25 +165,6 @@ export default function StudentCoursePlayerPage() {
                   {playback.description && <p className="mt-2 text-sm text-ink-muted dark:text-slate-300">{playback.description}</p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={speed}
-                    onChange={(e) => setSpeed(Number(e.target.value))}
-                    aria-label="Playback speed"
-                    className="rounded-lg border px-2 py-1 text-xs font-bold dark:border-slate-700 dark:bg-slate-800"
-                  >
-                    {[0.5, 0.75, 1, 1.25, 1.5, 2].map((s) => <option key={s} value={s}>{s}x</option>)}
-                  </select>
-                  <select
-                    value={quality}
-                    onChange={(e) => setQuality(e.target.value)}
-                    aria-label="Quality"
-                    className="rounded-lg border px-2 py-1 text-xs font-bold dark:border-slate-700 dark:bg-slate-800"
-                  >
-                    <option value="auto">Auto Quality</option>
-                    <option value="1080p">1080p</option>
-                    <option value="720p">720p</option>
-                    <option value="480p">480p</option>
-                  </select>
                   {playback.allowDownload && playback.attachmentPdfUrl && (
                     <a href={playback.attachmentPdfUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1 text-xs font-bold text-white">
                       <Download className="h-3.5 w-3.5" /> Notes PDF

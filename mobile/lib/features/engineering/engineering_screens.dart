@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
 import '../../core/theme.dart';
+import '../../services/offline_video_store.dart';
 import '../learn/video_screen.dart';
 import '../modules/preparena_screens.dart';
 import '../tests/exam_screen.dart';
@@ -549,34 +550,113 @@ class MyLearningScreen extends StatelessWidget {
   }
 }
 
-class DownloadsScreen extends StatelessWidget {
+class DownloadsScreen extends StatefulWidget {
   final ApiClient api;
   const DownloadsScreen({super.key, required this.api});
 
   @override
+  State<DownloadsScreen> createState() => _DownloadsScreenState();
+}
+
+class _DownloadsScreenState extends State<DownloadsScreen> {
+  List<OfflineVideoEntry> offlineVideos = [];
+  List<dynamic> pdfResources = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => loading = true);
+    final vids = await OfflineVideoStore.list();
+    List<dynamic> docs = [];
+    try {
+      final r = await widget.api.dio.get('/engineering/downloads');
+      final d = Map<String, dynamic>.from(r.data);
+      docs = [...List<dynamic>.from(d['saved'] ?? []), ...List<dynamic>.from(d['availableResources'] ?? [])];
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      offlineVideos = vids;
+      pdfResources = docs;
+      loading = false;
+    });
+  }
+
+  Future<void> _deleteVideo(String lectureId) async {
+    await OfflineVideoStore.remove(lectureId);
+    _load();
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Downloads')),
-        body: FutureBuilder(
-          future: api.dio.get('/engineering/downloads'),
-          builder: (_, snap) {
-            if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-            if (snap.hasError) return Center(child: Text(formatApiError(snap.error!)));
-            final d = Map<String, dynamic>.from(snap.data!.data);
-            final all = [...List<dynamic>.from(d['saved'] ?? []), ...List<dynamic>.from(d['availableResources'] ?? [])];
-            if (all.isEmpty) return const Center(child: Text('No downloaded or attached PDFs yet.'));
-            return ListView.builder(
-              padding: const EdgeInsets.all(14),
-              itemCount: all.length,
-              itemBuilder: (_, i) => Card(
-                child: ListTile(
-                  leading: const Icon(Icons.picture_as_pdf, color: primaryIndigo),
-                  title: Text(all[i]['title'] ?? ''),
-                  subtitle: Text(all[i]['resourceType'] ?? ''),
+        appBar: AppBar(title: const Text('Downloads (In-App Offline)')),
+        body: loading
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    const Text('Offline Videos (Private App Storage)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    if (offlineVideos.isEmpty)
+                      const Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(14),
+                          child: Text(
+                            'No offline videos saved yet. Open any lecture and tap "Save Offline in App". Videos stay strictly inside the app — never in Gallery/Downloads.',
+                            style: TextStyle(fontSize: 12, color: Colors.black54),
+                          ),
+                        ),
+                      )
+                    else
+                      for (final v in offlineVideos)
+                        Card(
+                          child: ListTile(
+                            leading: const CircleAvatar(
+                              backgroundColor: Color(0xFFDCFCE7),
+                              child: Icon(Icons.play_circle_fill, color: Color(0xFF047857)),
+                            ),
+                            title: Text(v.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                            subtitle: Text('${(v.sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB · In-App Only'),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.red),
+                              onPressed: () => _deleteVideo(v.lectureId),
+                            ),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => VideoScreen(api: widget.api, lectureId: v.lectureId, title: v.title),
+                              ),
+                            ).then((_) => _load()),
+                          ),
+                        ),
+                    const SizedBox(height: 18),
+                    const Text('Attached PDFs & Resources', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    if (pdfResources.isEmpty)
+                      const Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(14),
+                          child: Text('No attached PDFs yet.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                        ),
+                      )
+                    else
+                      for (final res in pdfResources)
+                        Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.picture_as_pdf, color: primaryIndigo),
+                            title: Text(res['title']?.toString() ?? ''),
+                            subtitle: Text(res['resourceType']?.toString() ?? ''),
+                          ),
+                        ),
+                  ],
                 ),
               ),
-            );
-          },
-        ),
       );
 }
 
