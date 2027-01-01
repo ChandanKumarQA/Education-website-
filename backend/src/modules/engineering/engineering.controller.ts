@@ -329,7 +329,11 @@ export class EngineeringController {
       `SELECT c.id, c.title, c.description, c.thumbnail_url AS "thumbnailUrl",
               c.course_type AS "courseType", c.stage_label AS "stageLabel",
               c.original_price_paise AS "originalPricePaise", c.price_paise AS "pricePaise",
-              c.validity_days AS "validityDays", c.access_type AS "accessType",
+              c.validity_days AS "validityDays", c.validity_label AS "validityLabel",
+              CASE WHEN c.original_price_paise > c.price_paise AND c.original_price_paise > 0
+                THEN round(((c.original_price_paise - c.price_paise)::numeric / c.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
+              c.access_type AS "accessType",
               c.total_lectures AS "totalLectures", c.total_duration_sec AS "totalDurationSec",
               c.rating_avg AS "ratingAvg", c.rating_count AS "ratingCount",
               e.id AS "examId", e.name AS "examName", e.short_name AS "examShort",
@@ -359,7 +363,11 @@ export class EngineeringController {
       `SELECT c.id, c.title, c.description, c.thumbnail_url AS "thumbnailUrl",
               c.course_type AS "courseType", c.stage_label AS "stageLabel",
               c.original_price_paise AS "originalPricePaise", c.price_paise AS "pricePaise",
-              c.validity_days AS "validityDays", c.access_type AS "accessType",
+              c.validity_days AS "validityDays", c.validity_label AS "validityLabel",
+              CASE WHEN c.original_price_paise > c.price_paise AND c.original_price_paise > 0
+                THEN round(((c.original_price_paise - c.price_paise)::numeric / c.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
+              c.access_type AS "accessType",
               c.total_lectures AS "totalLectures", c.total_duration_sec AS "totalDurationSec",
               c.rating_avg AS "ratingAvg", c.rating_count AS "ratingCount",
               e.name AS "examName", e.slug AS "examSlug", e.short_name AS "examShort",
@@ -497,8 +505,12 @@ export class EngineeringController {
     return this.db.query(
       `SELECT ts.id, ts.title, ts.description, ts.access_type AS "accessType",
               ts.series_type AS "seriesType", ts.stage_label AS "stageLabel",
+              ts.thumbnail_url AS "thumbnailUrl",
               ts.original_price_paise AS "originalPricePaise", ts.discount_price_paise AS "discountPricePaise",
-              ts.validity_days AS "validityDays",
+              ts.validity_days AS "validityDays", ts.validity_label AS "validityLabel",
+              CASE WHEN ts.original_price_paise > ts.discount_price_paise AND ts.original_price_paise > 0
+                THEN round(((ts.original_price_paise - ts.discount_price_paise)::numeric / ts.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
               e.id AS "examId", e.name AS "examName", e.short_name AS "examShort",
               b.id AS "branchId", b.code AS "branchCode", b.name AS "branchName",
               (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published AND t.deleted_at IS NULL) AS "testsCount"
