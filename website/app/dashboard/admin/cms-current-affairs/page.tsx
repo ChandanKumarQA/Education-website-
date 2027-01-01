@@ -13,8 +13,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import BatchPricingFields from '@/components/admin/BatchPricingFields';
 import ConfirmationDialog from '@/components/admin/ConfirmationDialog';
-import { authed, formatDateIST } from '@/services/api';
+import { authed, computeDiscountPercent, formatDateIST, formatINR, resolveMediaUrl } from '@/services/api';
 
 const CATEGORIES = [
   'national',
@@ -41,6 +42,12 @@ const EMPTY_FORM = {
   tags: '',
   sourceUrl: '',
   correctionNote: '',
+  thumbnailUrl: '',
+  accessType: 'free',
+  originalPriceRupees: '',
+  priceRupees: '0',
+  validityLabel: 'Till Exam',
+  validityDays: '365',
 };
 
 export default function AdminCurrentAffairsStudioPage() {
@@ -95,6 +102,12 @@ export default function AdminCurrentAffairsStudioPage() {
       tags: Array.isArray(item.tags) ? item.tags.join(', ') : '',
       sourceUrl: item.sourceUrl || '',
       correctionNote: item.correctionNote || '',
+      thumbnailUrl: item.thumbnailUrl || '',
+      accessType: item.accessType || 'free',
+      originalPriceRupees: item.originalPricePaise ? String(Math.round(Number(item.originalPricePaise) / 100)) : '',
+      priceRupees: String(Math.round(Number(item.pricePaise || 0) / 100)),
+      validityLabel: item.validityLabel || '',
+      validityDays: item.validityDays ? String(item.validityDays) : '365',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -112,6 +125,11 @@ export default function AdminCurrentAffairsStudioPage() {
       const payload = {
         ...form,
         tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean),
+        thumbnailUrl: form.thumbnailUrl.trim(),
+        originalPricePaise: Math.max(0, Math.round(Number(form.originalPriceRupees || 0) * 100)),
+        pricePaise: form.accessType === 'free' ? 0 : Math.max(0, Math.round(Number(form.priceRupees || 0) * 100)),
+        validityLabel: form.validityLabel.trim(),
+        validityDays: form.validityDays ? Number(form.validityDays) : null,
       };
       if (editingId) {
         await authed(`/admin/v2/current-affairs/${editingId}`, {
@@ -143,6 +161,19 @@ export default function AdminCurrentAffairsStudioPage() {
         body: JSON.stringify({ status: next }),
       });
       notify(`Article marked ${next}.`);
+      load();
+    } catch (e: any) {
+      setErr(e.message);
+    }
+  }
+
+  async function makeFree(item: any) {
+    try {
+      await authed(`/admin/v2/current-affairs/${item.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ accessType: 'free', pricePaise: 0 }),
+      });
+      notify(`"${item.title}" is now FREE.`);
       load();
     } catch (e: any) {
       setErr(e.message);
@@ -203,7 +234,47 @@ export default function AdminCurrentAffairsStudioPage() {
             {editingId ? <Edit3 className="h-4 w-4 text-primary" /> : <Plus className="h-4 w-4 text-primary" />}
             {editingId ? 'Edit Current Affairs Article' : 'Upload New Current Affairs Article'}
           </h3>
-          {editingId && (
+          <div>
+          <label className="mb-1 block text-[11px] font-bold">Access Type</label>
+          <select
+            value={form.accessType}
+            onChange={(e) => {
+              const next = e.target.value;
+              setForm((prev) => ({
+                ...prev,
+                accessType: next,
+                ...(next === 'free' ? { priceRupees: '0' } : {}),
+              }));
+            }}
+            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:max-w-xs"
+          >
+            <option value="free">Free</option>
+            <option value="paid">Paid</option>
+            <option value="pass">Included in Pass</option>
+          </select>
+        </div>
+
+        <BatchPricingFields
+          title={form.title}
+          thumbnailUrl={form.thumbnailUrl}
+          originalPriceRupees={form.originalPriceRupees}
+          priceRupees={form.priceRupees}
+          validityLabel={form.validityLabel}
+          validityDays={form.validityDays}
+          showValidityDays
+          isFree={form.accessType === 'free'}
+          onFreeToggle={(nextIsFree) =>
+            setForm((prev) => ({
+              ...prev,
+              accessType: nextIsFree ? 'free' : (prev.accessType === 'pass' ? 'pass' : 'paid'),
+            }))
+          }
+          labelPrefix="Current Affairs"
+          onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+          onError={setErr}
+        />
+
+        {editingId && (
             <button type="button" onClick={resetForm} className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-ink">
               <X className="h-3.5 w-3.5" /> Cancel Edit
             </button>
@@ -311,6 +382,46 @@ export default function AdminCurrentAffairsStudioPage() {
           />
         </div>
 
+        <div>
+          <label className="mb-1 block text-[11px] font-bold">Access Type</label>
+          <select
+            value={form.accessType}
+            onChange={(e) => {
+              const next = e.target.value;
+              setForm((prev) => ({
+                ...prev,
+                accessType: next,
+                ...(next === 'free' ? { priceRupees: '0' } : {}),
+              }));
+            }}
+            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:max-w-xs"
+          >
+            <option value="free">Free</option>
+            <option value="paid">Paid</option>
+            <option value="pass">Included in Pass</option>
+          </select>
+        </div>
+
+        <BatchPricingFields
+          title={form.title}
+          thumbnailUrl={form.thumbnailUrl}
+          originalPriceRupees={form.originalPriceRupees}
+          priceRupees={form.priceRupees}
+          validityLabel={form.validityLabel}
+          validityDays={form.validityDays}
+          showValidityDays
+          isFree={form.accessType === 'free'}
+          onFreeToggle={(nextIsFree) =>
+            setForm((prev) => ({
+              ...prev,
+              accessType: nextIsFree ? 'free' : (prev.accessType === 'pass' ? 'pass' : 'paid'),
+            }))
+          }
+          labelPrefix="Current Affairs"
+          onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+          onError={setErr}
+        />
+
         {editingId && (
           <div>
             <label className="mb-1 block text-[11px] font-bold">Correction Note (Optional)</label>
@@ -324,7 +435,47 @@ export default function AdminCurrentAffairsStudioPage() {
         )}
 
         <div className="flex justify-end gap-2">
-          {editingId && (
+          <div>
+          <label className="mb-1 block text-[11px] font-bold">Access Type</label>
+          <select
+            value={form.accessType}
+            onChange={(e) => {
+              const next = e.target.value;
+              setForm((prev) => ({
+                ...prev,
+                accessType: next,
+                ...(next === 'free' ? { priceRupees: '0' } : {}),
+              }));
+            }}
+            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:max-w-xs"
+          >
+            <option value="free">Free</option>
+            <option value="paid">Paid</option>
+            <option value="pass">Included in Pass</option>
+          </select>
+        </div>
+
+        <BatchPricingFields
+          title={form.title}
+          thumbnailUrl={form.thumbnailUrl}
+          originalPriceRupees={form.originalPriceRupees}
+          priceRupees={form.priceRupees}
+          validityLabel={form.validityLabel}
+          validityDays={form.validityDays}
+          showValidityDays
+          isFree={form.accessType === 'free'}
+          onFreeToggle={(nextIsFree) =>
+            setForm((prev) => ({
+              ...prev,
+              accessType: nextIsFree ? 'free' : (prev.accessType === 'pass' ? 'pass' : 'paid'),
+            }))
+          }
+          labelPrefix="Current Affairs"
+          onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+          onError={setErr}
+        />
+
+        {editingId && (
             <button type="button" onClick={resetForm} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold">
               Cancel
             </button>
@@ -380,7 +531,7 @@ export default function AdminCurrentAffairsStudioPage() {
               <tr>
                 <th className="px-3 py-2.5 font-bold">Title</th>
                 <th className="px-3 py-2.5 font-bold">Category</th>
-                <th className="px-3 py-2.5 font-bold">Lang</th>
+                <th className="px-3 py-2.5 font-bold">Price / Offer</th>
                 <th className="px-3 py-2.5 font-bold">Published On</th>
                 <th className="px-3 py-2.5 font-bold">Status</th>
                 <th className="px-3 py-2.5 font-bold text-right">Actions</th>
@@ -392,35 +543,64 @@ export default function AdminCurrentAffairsStudioPage() {
               ) : items.length === 0 ? (
                 <tr><td colSpan={6} className="px-3 py-8 text-center text-ink-muted">No current affairs articles found.</td></tr>
               ) : (
-                items.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="max-w-[280px] px-3 py-3">
-                      <p className="truncate font-semibold">{item.title}</p>
-                      {item.summary && <p className="truncate text-[10px] text-ink-muted">{item.summary}</p>}
-                    </td>
-                    <td className="px-3 py-3 capitalize">{item.category}</td>
-                    <td className="px-3 py-3 uppercase">{item.language}</td>
-                    <td className="px-3 py-3">{formatDateIST(item.publishedOn)}</td>
-                    <td className="px-3 py-3">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${item.status === 'published' ? 'bg-emerald-100 text-success' : 'bg-amber-100 text-warning'}`}>
-                        {item.status}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="flex justify-end gap-1.5">
-                        <button type="button" onClick={() => togglePublish(item)} className="rounded border border-slate-200 px-2 py-1 text-[10px] font-bold hover:bg-slate-100 dark:border-slate-700">
-                          {item.status === 'published' ? 'Unpublish' : 'Publish'}
-                        </button>
-                        <button type="button" onClick={() => startEdit(item)} className="rounded bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/20">
-                          Edit
-                        </button>
-                        <button type="button" onClick={() => setDelTarget(item)} className="rounded bg-red-50 p-1 text-danger hover:bg-red-100" aria-label="Delete">
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                items.map((item) => {
+                  const pct = computeDiscountPercent(item.originalPricePaise, item.pricePaise);
+                  const isFree = item.accessType === 'free' || Number(item.pricePaise || 0) === 0;
+                  return (
+                    <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="max-w-[280px] px-3 py-3">
+                        <div className="flex items-center gap-2.5">
+                          {item.thumbnailUrl ? (
+                            <img src={resolveMediaUrl(item.thumbnailUrl)} alt={item.title} className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                          ) : (
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[10px] font-bold text-slate-400 dark:bg-slate-800">IMG</div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold">{item.title}</p>
+                            {item.summary && <p className="truncate text-[10px] text-ink-muted">{item.summary}</p>}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 capitalize">{item.category} · <span className="uppercase text-ink-muted">{item.language}</span></td>
+                      <td className="px-3 py-3">
+                        <p className={`font-bold ${isFree ? 'text-emerald-600' : ''}`}>
+                          {isFree ? 'FREE' : formatINR(item.pricePaise)}
+                        </p>
+                        {pct > 0 && (
+                          <p className="text-[10px]">
+                            <span className="text-slate-400 line-through">{formatINR(item.originalPricePaise)}</span>{' '}
+                            <span className="font-bold text-emerald-600">({pct}% OFF)</span>
+                          </p>
+                        )}
+                        {item.validityLabel && <p className="text-[10px] text-ink-muted">for {item.validityLabel}</p>}
+                      </td>
+                      <td className="px-3 py-3">{formatDateIST(item.publishedOn)}</td>
+                      <td className="px-3 py-3">
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${item.status === 'published' ? 'bg-emerald-100 text-success' : 'bg-amber-100 text-warning'}`}>
+                          {item.status}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex justify-end gap-1.5">
+                          {!isFree && (
+                            <button type="button" onClick={() => makeFree(item)} className="rounded border border-emerald-300 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100">
+                              Make Free
+                            </button>
+                          )}
+                          <button type="button" onClick={() => togglePublish(item)} className="rounded border border-slate-200 px-2 py-1 text-[10px] font-bold hover:bg-slate-100 dark:border-slate-700">
+                            {item.status === 'published' ? 'Unpublish' : 'Publish'}
+                          </button>
+                          <button type="button" onClick={() => startEdit(item)} className="rounded bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/20">
+                            Edit
+                          </button>
+                          <button type="button" onClick={() => setDelTarget(item)} className="rounded bg-red-50 p-1 text-danger hover:bg-red-100" aria-label="Delete">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

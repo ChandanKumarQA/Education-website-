@@ -11,7 +11,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
-import { api, formatDuration, formatINR } from '@/services/api';
+import { api, computeDiscountPercent, formatDuration, formatINR, resolveMediaUrl } from '@/services/api';
 
 interface PublicCourse {
   id: string;
@@ -21,6 +21,8 @@ interface PublicCourse {
   pricePaise: number;
   originalPricePaise: number;
   validityDays: number;
+  validityLabel?: string;
+  discountPercent?: number;
   accessType: string;
   totalLectures: number;
   totalDurationSec: number;
@@ -194,7 +196,7 @@ export default function CoursesPage() {
                 >
                   <div>
                     {c.thumbnailUrl ? (
-                      <img src={c.thumbnailUrl} alt={c.title} className="h-40 w-full object-cover" />
+                      <img src={resolveMediaUrl(c.thumbnailUrl)} alt={c.title} className="h-40 w-full object-cover" />
                     ) : (
                       <div className="flex h-40 items-center justify-center bg-gradient-to-br from-primary/15 to-accent/15 text-primary">
                         <GraduationCap className="h-12 w-12" />
@@ -227,21 +229,29 @@ export default function CoursesPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-slate-100 p-4 dark:border-slate-800">
+                  <div className="flex items-center justify-between gap-2 border-t border-slate-100 p-4 dark:border-slate-800">
                     <div>
-                      <span className="text-lg font-black text-ink dark:text-white">
-                        {c.pricePaise === 0 ? 'Free' : formatINR(c.pricePaise)}
-                      </span>
-                      {c.originalPricePaise > c.pricePaise && (
-                        <span className="ml-1.5 text-xs text-ink-muted line-through">
-                          {formatINR(c.originalPricePaise)}
-                        </span>
+                      {computeDiscountPercent(c.originalPricePaise, c.pricePaise) > 0 && (
+                        <div className="flex items-center gap-1.5 text-xs">
+                          <span className="text-ink-muted line-through">
+                            {formatINR(c.originalPricePaise)}
+                          </span>
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                            ({c.discountPercent || computeDiscountPercent(c.originalPricePaise, c.pricePaise)}% OFF)
+                          </span>
+                        </div>
                       )}
-                      <p className="text-[10px] text-ink-muted">Validity: {c.validityDays || 365} days</p>
+                      <p className="text-lg font-black text-ink dark:text-white">
+                        {c.pricePaise === 0 ? 'Free' : formatINR(c.pricePaise)}
+                        {c.validityLabel ? <span className="text-xs font-bold"> for {c.validityLabel}</span> : null}
+                      </p>
+                      {!c.validityLabel && (
+                        <p className="text-[10px] text-ink-muted">Validity: {c.validityDays || 365} days</p>
+                      )}
                     </div>
                     <Link
                       href={`/courses/${c.id}`}
-                      className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-dark"
+                      className="shrink-0 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-dark"
                     >
                       View Details →
                     </Link>

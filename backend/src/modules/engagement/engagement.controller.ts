@@ -224,8 +224,14 @@ export class EngagementController {
       [id],
     );
     if (!doc) throw new NotFoundException('Document not found');
-    const disp = download === '1' || doc.mime_type !== 'application/pdf' ? 'attachment' : 'inline';
+    const isImage = typeof doc.mime_type === 'string' && /^image\/(png|jpeg|webp|gif)$/.test(doc.mime_type);
+    const isPdf = doc.mime_type === 'application/pdf';
+    const disp = download === '1' || (!isPdf && !isImage) ? 'attachment' : 'inline';
     res.setHeader('Content-Type', doc.mime_type);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (isImage) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    }
     res.setHeader('Content-Disposition', `${disp}; filename="${String(doc.original_filename).replace(/["\r\n]/g, '')}"`);
     res.setHeader('Content-Length', doc.data.length);
     return res.status(200).send(doc.data);
@@ -284,6 +290,12 @@ export class EngagementController {
   currentAffairs(@Query('category') category?: string, @Query('month') month?: string) {
     return this.db.query(
       `SELECT id, category, title, summary, body, language, source_url AS "sourceUrl", tags,
+              thumbnail_url AS "thumbnailUrl", access_type AS "accessType",
+              original_price_paise AS "originalPricePaise", price_paise AS "pricePaise",
+              validity_days AS "validityDays", validity_label AS "validityLabel",
+              CASE WHEN original_price_paise > price_paise AND original_price_paise > 0
+                THEN round(((original_price_paise - price_paise)::numeric / original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
               published_on AS "publishedOn", correction_note AS "correctionNote",
               corrected_at AS "correctedAt", related_quiz_id AS "relatedQuizId"
        FROM current_affairs

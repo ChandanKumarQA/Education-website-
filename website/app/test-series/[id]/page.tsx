@@ -14,7 +14,7 @@ import {
   MinusCircle,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
-import { api, formatINR, getAccessToken } from '@/services/api';
+import { api, computeDiscountPercent, formatINR, getAccessToken, resolveMediaUrl } from '@/services/api';
 
 export default function TestSeriesDetailPage() {
   const params = useParams<{ id: string }>();
@@ -98,13 +98,22 @@ export default function TestSeriesDetailPage() {
                   </div>
                 </div>
                 <div className="shrink-0 space-y-2 rounded-2xl bg-white/10 p-5 backdrop-blur-sm lg:w-64">
-                  <p className="text-xs text-slate-200">Test Series Price</p>
-                  <p className="text-2xl font-black">
-                    {series.discountPricePaise > 0 ? formatINR(series.discountPricePaise) : 'FREE'}
-                  </p>
-                  {series.originalPricePaise > series.discountPricePaise && (
-                    <p className="text-xs text-slate-300 line-through">{formatINR(series.originalPricePaise)}</p>
+                  {series.thumbnailUrl && (
+                    <img src={resolveMediaUrl(series.thumbnailUrl)} alt={series.title} className="h-28 w-full rounded-xl object-cover" />
                   )}
+                  <p className="text-xs text-slate-200">Test Series Price</p>
+                  {computeDiscountPercent(series.originalPricePaise, series.discountPricePaise) > 0 && (
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="text-slate-300 line-through">{formatINR(series.originalPricePaise)}</span>
+                      <span className="font-bold text-emerald-300">
+                        ({series.discountPercent || computeDiscountPercent(series.originalPricePaise, series.discountPricePaise)}% OFF)
+                      </span>
+                    </div>
+                  )}
+                  <p className="text-2xl font-black">
+                    {series.accessType === 'FREE' || Number(series.discountPricePaise || 0) === 0 ? 'FREE' : formatINR(series.discountPricePaise)}
+                    {series.validityLabel ? <span className="text-sm font-bold"> for {series.validityLabel}</span> : null}
+                  </p>
                   <Link href="/pass" className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-xs font-extrabold text-secondary hover:bg-indigo-50">
                     <Crown className="h-4 w-4 text-amber-500" /> Unlock with Pass
                   </Link>

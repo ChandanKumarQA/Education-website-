@@ -141,7 +141,10 @@ export default function StudentDashboardPage() {
                     id={course.id}
                     title={course.title}
                     description={course.description}
+                    thumbnailUrl={course.thumbnailUrl}
                     pricePaise={course.pricePaise}
+                    originalPricePaise={course.originalPricePaise}
+                    validityLabel={course.validityLabel}
                   />
                 ))}
               </div>

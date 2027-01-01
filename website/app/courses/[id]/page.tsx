@@ -8,14 +8,19 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
+  ExternalLink,
+  FileText,
   Lock,
+  Newspaper,
   PlayCircle,
+  Radio,
   UserCheck,
   X,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
-import { api, authed, formatDuration, formatINR, getAccessToken } from '@/services/api';
+import { API_BASE, api, authed, computeDiscountPercent, formatDateIST, formatDateTimeUserTZ, formatDuration, formatINR, getAccessToken, resolveMediaUrl } from '@/services/api';
 
 export default function CourseDetailPage() {
   const params = useParams<{ id: string }>();
@@ -131,18 +136,22 @@ export default function CourseDetailPage() {
 
                 <div className="shrink-0 space-y-2.5 rounded-2xl bg-white/10 p-5 backdrop-blur-sm lg:w-72">
                   {course.thumbnailUrl && (
-                    <img src={course.thumbnailUrl} alt={course.title} className="h-32 w-full rounded-xl object-cover" />
+                    <img src={resolveMediaUrl(course.thumbnailUrl)} alt={course.title} className="h-32 w-full rounded-xl object-cover" />
                   )}
                   <div>
                     <p className="text-xs text-slate-200">Course Fee</p>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-2xl font-black">
-                        {course.pricePaise === 0 ? 'FREE' : formatINR(course.pricePaise)}
-                      </span>
-                      {course.originalPricePaise > course.pricePaise && (
-                        <span className="text-xs text-slate-300 line-through">{formatINR(course.originalPricePaise)}</span>
-                      )}
-                    </div>
+                    {computeDiscountPercent(course.originalPricePaise, course.pricePaise) > 0 && (
+                      <div className="flex items-center gap-1.5 text-xs">
+                        <span className="text-slate-300 line-through">{formatINR(course.originalPricePaise)}</span>
+                        <span className="font-bold text-emerald-300">
+                          ({course.discountPercent || computeDiscountPercent(course.originalPricePaise, course.pricePaise)}% OFF)
+                        </span>
+                      </div>
+                    )}
+                    <p className="text-2xl font-black">
+                      {course.pricePaise === 0 ? 'FREE' : formatINR(course.pricePaise)}
+                      {course.validityLabel ? <span className="text-sm font-bold"> for {course.validityLabel}</span> : null}
+                    </p>
                   </div>
                   {hasAccess ? (
                     <Link
@@ -247,6 +256,146 @@ export default function CourseDetailPage() {
                 </div>
               )}
             </section>
+
+            {/* Linked Live Classes */}
+            {Array.isArray(course.liveClasses) && course.liveClasses.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="flex items-center gap-2 text-lg font-extrabold">
+                  <Radio className="h-5 w-5 text-red-500" /> Live Classes &amp; Demo Live
+                </h2>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {course.liveClasses.map((lc: any) => (
+                    <div key={lc.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-card dark:border-slate-800 dark:bg-slate-900">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${lc.accessType === 'free' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                            {lc.accessType === 'free' ? 'FREE LIVE' : 'PAID'}
+                          </span>
+                          <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            {lc.status}
+                          </span>
+                        </div>
+                        <p className="mt-1 truncate text-sm font-bold">{lc.title}</p>
+                        <p className="text-[11px] text-ink-muted">{formatDateTimeUserTZ(lc.startsAt)} · {lc.teacherName || 'Faculty'}</p>
+                      </div>
+                      {(hasAccess || lc.accessType === 'free') && (
+                        <Link href={`/live/${lc.id}`} className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white">
+                          Open
+                        </Link>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Linked Test Series & Free Tests */}
+            {Array.isArray(course.testSeries) && course.testSeries.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="flex items-center gap-2 text-lg font-extrabold">
+                  <ClipboardCheck className="h-5 w-5 text-emerald-600" /> Test Series &amp; Free Tests
+                </h2>
+                <div className="space-y-3">
+                  {course.testSeries.map((ts: any) => (
+                    <div key={ts.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-card dark:border-slate-800 dark:bg-slate-900">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <h3 className="text-sm font-extrabold">{ts.title}</h3>
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${String(ts.accessType).toUpperCase() === 'FREE' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                              {String(ts.accessType).toUpperCase() === 'FREE' ? 'FREE' : 'PAID / PASS'}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-ink-muted">
+                            {ts.totalTests} Tests ({ts.freeTests} Free)
+                            {ts.defaultTotalMarks != null ? ` · Total: ${ts.defaultTotalMarks} marks` : ''}
+                            {ts.defaultNegativeMarks != null ? ` · −${ts.defaultNegativeMarks} negative` : ''}
+                          </p>
+                        </div>
+                        <Link href={`/test-series/${ts.id}`} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white">
+                          Open Series
+                        </Link>
+                      </div>
+                      {Array.isArray(ts.tests) && ts.tests.length > 0 && (
+                        <ul className="mt-3 divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
+                          {ts.tests.map((t: any) => (
+                            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                              <div>
+                                <span className="font-semibold">{t.title}</span>
+                                <span className={`ml-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${t.accessType === 'free' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                                  {t.accessType === 'free' ? 'FREE TEST' : 'PAID'}
+                                </span>
+                                <p className="text-[11px] text-ink-muted">
+                                  {t.durationMin}m · Total: <strong>{t.totalMarks ?? '—'}</strong> marks · +{t.marksPerQuestion} / −{t.negativeMarks}
+                                </p>
+                              </div>
+                              <Link href={`/exam/${t.id}`} className="rounded-lg border border-primary/40 px-3 py-1 text-[11px] font-bold text-primary hover:bg-primary hover:text-white">
+                                {t.accessType === 'free' ? 'Start Free Test' : 'Open Test'}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Linked Study Material & Notes */}
+            {Array.isArray(course.studyNotes) && course.studyNotes.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="flex items-center gap-2 text-lg font-extrabold">
+                  <FileText className="h-5 w-5 text-primary" /> Free Study Material &amp; Notes
+                </h2>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {course.studyNotes.map((n: any) => {
+                    const href = n.pdfUrl
+                      ? (/^https?:\/\//i.test(n.pdfUrl) ? n.pdfUrl : `${API_BASE}${n.pdfUrl.startsWith('/') ? '' : '/'}${n.pdfUrl}`)
+                      : `${API_BASE}/notes/${n.id}/pdf`;
+                    return (
+                      <div key={n.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-card dark:border-slate-800 dark:bg-slate-900">
+                        <div className="min-w-0">
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${n.accessType === 'free' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                            {n.accessType === 'free' ? 'FREE' : 'PASS'}
+                          </span>
+                          <p className="mt-1 truncate text-sm font-bold">{n.title}</p>
+                          {n.summary && <p className="truncate text-[11px] text-ink-muted">{n.summary}</p>}
+                        </div>
+                        {(n.accessType === 'free' || hasAccess) && (
+                          <a href={href} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white">
+                            Open <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Linked Current Affairs */}
+            {Array.isArray(course.currentAffairs) && course.currentAffairs.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="flex items-center gap-2 text-lg font-extrabold">
+                  <Newspaper className="h-5 w-5 text-accent" /> Current Affairs
+                </h2>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {course.currentAffairs.map((ca: any) => (
+                    <Link key={ca.id} href="/current-affairs" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-card hover:border-primary dark:border-slate-800 dark:bg-slate-900">
+                      {ca.thumbnailUrl && (
+                        <img src={resolveMediaUrl(ca.thumbnailUrl)} alt={ca.title} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase text-primary">{ca.category} · {formatDateIST(ca.publishedOn)}</p>
+                        <p className="truncate text-sm font-bold">{ca.title}</p>
+                        {ca.summary && <p className="truncate text-[11px] text-ink-muted">{ca.summary}</p>}
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
           </>
         )}
 

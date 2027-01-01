@@ -7,15 +7,17 @@ import {
   Copy,
   Eye,
   FileSpreadsheet,
+  Pencil,
   Plus,
   Search,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
+import BatchPricingFields from '@/components/admin/BatchPricingFields';
 import ConfirmationDialog from '@/components/admin/ConfirmationDialog';
 import Modal from '@/components/admin/Modal';
-import { api, authed, formatDateIST, formatINR } from '@/services/api';
+import { api, authed, computeDiscountPercent, formatDateIST, formatINR, resolveMediaUrl } from '@/services/api';
 
 type ExamOption = {
   id: string;
@@ -60,15 +62,33 @@ export default function AdminTestSeriesCmsPage() {
     branchId: '',
     subjectId: '',
     accessType: 'FREE',
-    originalPriceRupees: '0',
+    defaultTotalMarks: '100',
+    defaultNegativeMarks: '0.25',
+    originalPriceRupees: '',
     discountPriceRupees: '0',
+    validityLabel: 'Till Exam',
+    validityDays: '365',
     thumbnailUrl: '',
     status: 'draft',
     scheduledPublishAt: '',
   });
+  const [editSeriesId, setEditSeriesId] = useState<string | null>(null);
+  const [editSeriesForm, setEditSeriesForm] = useState({
+    title: '',
+    description: '',
+    accessType: 'FREE',
+    defaultTotalMarks: '100',
+    defaultNegativeMarks: '0.25',
+    originalPriceRupees: '',
+    discountPriceRupees: '0',
+    validityLabel: '',
+    validityDays: '365',
+    thumbnailUrl: '',
+  });
   const [testForm, setTestForm] = useState({
     title: '',
     durationMin: '60',
+    totalMarks: '100',
     marksPerQuestion: '2',
     negativeMarks: '0.5',
     accessType: 'free',
@@ -250,9 +270,13 @@ export default function AdminTestSeriesCmsPage() {
           branchId: seriesForm.examId && seriesForm.branchId ? seriesForm.branchId : undefined,
           subjectId: seriesForm.subjectId || undefined,
           accessType: seriesForm.accessType,
-          originalPricePaise: Math.round(Number(seriesForm.originalPriceRupees || 0) * 100),
-          discountPricePaise: Math.round(Number(seriesForm.discountPriceRupees || 0) * 100),
-          thumbnailUrl: seriesForm.thumbnailUrl || undefined,
+          defaultTotalMarks: seriesForm.defaultTotalMarks !== '' ? Number(seriesForm.defaultTotalMarks) : undefined,
+          defaultNegativeMarks: seriesForm.defaultNegativeMarks !== '' ? Number(seriesForm.defaultNegativeMarks) : undefined,
+          originalPricePaise: Math.max(0, Math.round(Number(seriesForm.originalPriceRupees || 0) * 100)),
+          discountPricePaise: Math.max(0, Math.round(Number(seriesForm.discountPriceRupees || 0) * 100)),
+          validityDays: Number(seriesForm.validityDays || 365),
+          validityLabel: seriesForm.validityLabel.trim() || undefined,
+          thumbnailUrl: seriesForm.thumbnailUrl.trim() || undefined,
           status: seriesForm.status,
           scheduledPublishAt: seriesForm.scheduledPublishAt || undefined,
         }),
@@ -261,6 +285,10 @@ export default function AdminTestSeriesCmsPage() {
         ...seriesForm,
         title: '',
         description: '',
+        originalPriceRupees: '',
+        discountPriceRupees: '0',
+        validityLabel: 'Till Exam',
+        validityDays: '365',
         thumbnailUrl: '',
         scheduledPublishAt: '',
       });
@@ -272,6 +300,63 @@ export default function AdminTestSeriesCmsPage() {
       }
     } catch (e: any) {
       showErr(e, 'Could not create test series');
+    }
+  }
+
+  function openEditSeries(s: any) {
+    setEditSeriesId(s.id);
+    setEditSeriesForm({
+      title: s.title || '',
+      description: s.description || '',
+      accessType: s.accessType || 'FREE',
+      defaultTotalMarks: s.defaultTotalMarks != null ? String(s.defaultTotalMarks) : '',
+      defaultNegativeMarks: s.defaultNegativeMarks != null ? String(s.defaultNegativeMarks) : '',
+      originalPriceRupees: s.originalPricePaise ? String(Math.round(Number(s.originalPricePaise) / 100)) : '',
+      discountPriceRupees: String(Math.round(Number(s.discountPricePaise || 0) / 100)),
+      validityLabel: s.validityLabel || '',
+      validityDays: String(s.validityDays || 365),
+      thumbnailUrl: s.thumbnailUrl || '',
+    });
+  }
+
+  async function saveEditSeries(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editSeriesId) return;
+    setErr(null);
+    try {
+      await authed(`/admin/cms/test-series/${editSeriesId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title: editSeriesForm.title.trim(),
+          description: editSeriesForm.description,
+          accessType: editSeriesForm.accessType,
+          defaultTotalMarks: editSeriesForm.defaultTotalMarks !== '' ? Number(editSeriesForm.defaultTotalMarks) : null,
+          defaultNegativeMarks: editSeriesForm.defaultNegativeMarks !== '' ? Number(editSeriesForm.defaultNegativeMarks) : null,
+          originalPricePaise: Math.max(0, Math.round(Number(editSeriesForm.originalPriceRupees || 0) * 100)),
+          discountPricePaise: Math.max(0, Math.round(Number(editSeriesForm.discountPriceRupees || 0) * 100)),
+          validityLabel: editSeriesForm.validityLabel.trim(),
+          validityDays: Number(editSeriesForm.validityDays || 365),
+          thumbnailUrl: editSeriesForm.thumbnailUrl.trim(),
+        }),
+      });
+      setEditSeriesId(null);
+      notify('Test series updated!');
+      await loadAll();
+    } catch (e: any) {
+      showErr(e, 'Could not update test series');
+    }
+  }
+
+  async function makeSeriesFree(s: any) {
+    try {
+      await authed(`/admin/cms/test-series/${s.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ accessType: 'FREE', discountPricePaise: 0 }),
+      });
+      notify(`"${s.title}" is now FREE.`);
+      await loadAll();
+    } catch (e: any) {
+      showErr(e, 'Could not make test series free');
     }
   }
 
@@ -331,6 +416,7 @@ export default function AdminTestSeriesCmsPage() {
         body: JSON.stringify({
           ...testForm,
           durationMin: Number(testForm.durationMin),
+          totalMarks: testForm.totalMarks !== '' ? Number(testForm.totalMarks) : undefined,
           marksPerQuestion: Number(testForm.marksPerQuestion),
           negativeMarks: Number(testForm.negativeMarks),
           scheduledPublishAt: testForm.scheduledPublishAt || undefined,
@@ -553,12 +639,23 @@ export default function AdminTestSeriesCmsPage() {
         )}
 
         <input placeholder="Description" value={seriesForm.description} onChange={(e) => setSeriesForm({ ...seriesForm, description: e.target.value })} className="rounded-lg border px-3 py-2 text-xs md:col-span-2 dark:border-slate-700 dark:bg-slate-800" />
-        <input placeholder="Thumbnail HTTPS URL (optional)" value={seriesForm.thumbnailUrl} onChange={(e) => setSeriesForm({ ...seriesForm, thumbnailUrl: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
-        <select value={seriesForm.accessType} onChange={(e) => setSeriesForm({ ...seriesForm, accessType: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+        <input type="number" min={0} step="0.5" placeholder="Default Total Marks (e.g. 100)" value={seriesForm.defaultTotalMarks} onChange={(e) => setSeriesForm({ ...seriesForm, defaultTotalMarks: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+        <input type="number" min={0} step="0.05" placeholder="Default Negative Marking (e.g. 0.25)" value={seriesForm.defaultNegativeMarks} onChange={(e) => setSeriesForm({ ...seriesForm, defaultNegativeMarks: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+        <select
+          value={seriesForm.accessType}
+          onChange={(e) => {
+            const next = e.target.value;
+            setSeriesForm((prev) => ({
+              ...prev,
+              accessType: next,
+              ...(next === 'FREE' ? { discountPriceRupees: '0' } : {}),
+            }));
+          }}
+          className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+        >
           <option value="FREE">FREE</option>
           <option value="PAID">PAID / PASS</option>
         </select>
-        <input type="number" placeholder="Price (₹)" value={seriesForm.discountPriceRupees} onChange={(e) => setSeriesForm({ ...seriesForm, discountPriceRupees: e.target.value, originalPriceRupees: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
         <select value={seriesForm.status} onChange={(e) => setSeriesForm({ ...seriesForm, status: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
           <option value="draft">Save as Draft</option>
           <option value="published">Publish Now</option>
@@ -567,7 +664,34 @@ export default function AdminTestSeriesCmsPage() {
         {seriesForm.status === 'scheduled' && (
           <input type="datetime-local" value={seriesForm.scheduledPublishAt} onChange={(e) => setSeriesForm({ ...seriesForm, scheduledPublishAt: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
         )}
-        <button type="submit" className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-dark">
+        <div className="md:col-span-3">
+          <BatchPricingFields
+            title={seriesForm.title}
+            thumbnailUrl={seriesForm.thumbnailUrl}
+            originalPriceRupees={seriesForm.originalPriceRupees}
+            priceRupees={seriesForm.discountPriceRupees}
+            validityLabel={seriesForm.validityLabel}
+            validityDays={seriesForm.validityDays}
+            showValidityDays
+            isFree={seriesForm.accessType === 'FREE'}
+            onFreeToggle={(nextIsFree) =>
+              setSeriesForm((prev) => ({ ...prev, accessType: nextIsFree ? 'FREE' : 'PAID' }))
+            }
+            labelPrefix="Test Series"
+            onChange={(patch) =>
+              setSeriesForm((prev) => ({
+                ...prev,
+                ...(patch.thumbnailUrl !== undefined ? { thumbnailUrl: patch.thumbnailUrl } : {}),
+                ...(patch.originalPriceRupees !== undefined ? { originalPriceRupees: patch.originalPriceRupees } : {}),
+                ...(patch.priceRupees !== undefined ? { discountPriceRupees: patch.priceRupees } : {}),
+                ...(patch.validityLabel !== undefined ? { validityLabel: patch.validityLabel } : {}),
+                ...(patch.validityDays !== undefined ? { validityDays: patch.validityDays } : {}),
+              }))
+            }
+            onError={setErr}
+          />
+        </div>
+        <button type="submit" className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-dark md:col-span-3">
           <Plus className="h-4 w-4" /> Create Test Series
         </button>
       </form>
@@ -642,8 +766,9 @@ export default function AdminTestSeriesCmsPage() {
               <option value="free">Free</option>
               <option value="paid">Premium / Pass</option>
             </select>
+            <input type="number" min={0} step="0.5" placeholder="Total Marks (e.g. 100)" value={testForm.totalMarks} onChange={(e) => setTestForm({ ...testForm, totalMarks: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
             <input type="number" step="0.25" placeholder="Marks/Q" value={testForm.marksPerQuestion} onChange={(e) => setTestForm({ ...testForm, marksPerQuestion: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
-            <input type="number" step="0.25" placeholder="Negative Marks" value={testForm.negativeMarks} onChange={(e) => setTestForm({ ...testForm, negativeMarks: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <input type="number" min={0} step="0.05" placeholder="Negative Marks" value={testForm.negativeMarks} onChange={(e) => setTestForm({ ...testForm, negativeMarks: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
             <select value={testForm.status} onChange={(e) => setTestForm({ ...testForm, status: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
               <option value="draft">Draft</option>
               <option value="published">Published</option>
@@ -677,7 +802,7 @@ export default function AdminTestSeriesCmsPage() {
                       </span>
                     </p>
                     <p className="text-ink-muted">
-                      {t.durationMin}m · {t.questionCount} Qs · +{t.marksPerQuestion}/−{t.negativeMarks} · {t.attemptsCount} attempts · Avg {t.avgScore ?? '—'}
+                      {t.durationMin}m · Total: <strong>{t.totalMarks ?? '—'}</strong> marks · {t.questionCount} Qs · +{t.marksPerQuestion}/−{t.negativeMarks} · {t.attemptsCount} attempts · Avg {t.avgScore ?? '—'}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -863,12 +988,37 @@ export default function AdminTestSeriesCmsPage() {
             ) : (
               filteredSeries.map((s) => (
                 <tr key={s.id} className={selectedSeries?.id === s.id ? 'border-l-4 border-l-primary bg-primary-light/40 dark:bg-primary/10' : ''}>
-                  <td className="px-4 py-3 font-bold">{s.title}</td>
+                  <td className="px-4 py-3 font-bold">
+                    <div className="flex items-center gap-2.5">
+                      {s.thumbnailUrl ? (
+                        <img src={resolveMediaUrl(s.thumbnailUrl)} alt={s.title} className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                      ) : (
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[10px] font-bold text-slate-400 dark:bg-slate-800">IMG</div>
+                      )}
+                      <span>{s.title}</span>
+                    </div>
+                  </td>
                   <td className="px-4 py-3 text-ink-muted">
                     {s.examName || '—'}{s.branchCode ? ` · ${s.branchCode}` : ''} / {s.subjectName || 'All'}
                   </td>
-                  <td className="px-4 py-3">{s.accessType} {s.discountPricePaise > 0 ? `(${formatINR(s.discountPricePaise)})` : ''}</td>
-                  <td className="px-4 py-3">{s.testsCount} tests · {s.attemptsCount} attempts</td>
+                  <td className="px-4 py-3">
+                    <p className="font-bold">{s.accessType} {s.discountPricePaise > 0 ? `(${formatINR(s.discountPricePaise)})` : ''}</p>
+                    {computeDiscountPercent(s.originalPricePaise, s.discountPricePaise) > 0 && (
+                      <p className="text-[10px]">
+                        <span className="text-slate-400 line-through">{formatINR(s.originalPricePaise)}</span>{' '}
+                        <span className="font-bold text-emerald-600">({computeDiscountPercent(s.originalPricePaise, s.discountPricePaise)}% OFF)</span>
+                      </p>
+                    )}
+                    {s.validityLabel && <p className="text-[10px] text-ink-muted">for {s.validityLabel}</p>}
+                  </td>
+                  <td className="px-4 py-3">
+                    <p>{s.testsCount} tests · {s.attemptsCount} attempts</p>
+                    {(s.defaultTotalMarks != null || s.defaultNegativeMarks != null) && (
+                      <p className="text-[10px] text-ink-muted">
+                        Total: <strong>{s.defaultTotalMarks ?? '—'}</strong>M · −{s.defaultNegativeMarks ?? 0} neg
+                      </p>
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${s.isPublished ? 'bg-emerald-100 text-success' : 'bg-amber-100 text-warning'}`}>
                       {s.status || (s.isPublished ? 'published' : 'draft')}
@@ -878,6 +1028,12 @@ export default function AdminTestSeriesCmsPage() {
                     <button type="button" onClick={() => openManageTests(s)} className="rounded bg-primary px-2 py-1 text-[10px] font-bold text-white">
                       {selectedSeries?.id === s.id ? 'Managing' : 'Manage Tests'}
                     </button>
+                    {String(s.accessType || 'FREE').toUpperCase() !== 'FREE' && (
+                      <button type="button" onClick={() => makeSeriesFree(s)} className="rounded border border-emerald-300 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700">
+                        Make Free
+                      </button>
+                    )}
+                    <button type="button" onClick={() => openEditSeries(s)} className="inline-flex items-center gap-0.5 rounded border px-2 py-1 text-[10px] font-bold"><Pencil className="h-3 w-3" /> Edit</button>
                     <button type="button" onClick={() => updateSeriesStatus(s.id, s.isPublished ? 'unpublished' : 'published')} className="rounded border px-2 py-1 text-[10px] font-bold">{s.isPublished ? 'Unpublish' : 'Publish'}</button>
                     <button type="button" onClick={() => duplicateSeries(s.id)} className="inline-flex items-center gap-0.5 rounded border px-2 py-1 text-[10px] font-bold"><Copy className="h-3 w-3" /> Dup</button>
                     <button type="button" onClick={() => setDeleteTarget({ type: 'series', id: s.id, title: s.title })} className="rounded border border-red-200 px-2 py-1 text-[10px] font-bold text-danger"><Trash2 className="h-3 w-3" /></button>
@@ -890,6 +1046,61 @@ export default function AdminTestSeriesCmsPage() {
       </div>
 
       {/* Preview Modal */}
+      <Modal open={Boolean(editSeriesId)} title="Edit Test Series Image / Price / Offer" onClose={() => setEditSeriesId(null)}>
+        <form onSubmit={saveEditSeries} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <input required placeholder="Test Series Title" value={editSeriesForm.title} onChange={(e) => setEditSeriesForm({ ...editSeriesForm, title: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2" />
+            <input placeholder="Description" value={editSeriesForm.description} onChange={(e) => setEditSeriesForm({ ...editSeriesForm, description: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <input type="number" min={0} step="0.5" placeholder="Default Total Marks" value={editSeriesForm.defaultTotalMarks} onChange={(e) => setEditSeriesForm({ ...editSeriesForm, defaultTotalMarks: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <input type="number" min={0} step="0.05" placeholder="Default Negative Marks" value={editSeriesForm.defaultNegativeMarks} onChange={(e) => setEditSeriesForm({ ...editSeriesForm, defaultNegativeMarks: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <select
+              value={editSeriesForm.accessType}
+              onChange={(e) => {
+                const next = e.target.value;
+                setEditSeriesForm((prev) => ({
+                  ...prev,
+                  accessType: next,
+                  ...(next === 'FREE' ? { discountPriceRupees: '0' } : {}),
+                }));
+              }}
+              className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+            >
+              <option value="FREE">FREE</option>
+              <option value="PAID">PAID / PASS</option>
+            </select>
+          </div>
+          <BatchPricingFields
+            title={editSeriesForm.title}
+            thumbnailUrl={editSeriesForm.thumbnailUrl}
+            originalPriceRupees={editSeriesForm.originalPriceRupees}
+            priceRupees={editSeriesForm.discountPriceRupees}
+            validityLabel={editSeriesForm.validityLabel}
+            validityDays={editSeriesForm.validityDays}
+            showValidityDays
+            isFree={editSeriesForm.accessType === 'FREE'}
+            onFreeToggle={(nextIsFree) =>
+              setEditSeriesForm((prev) => ({ ...prev, accessType: nextIsFree ? 'FREE' : 'PAID' }))
+            }
+            labelPrefix="Test Series"
+            onChange={(patch) =>
+              setEditSeriesForm((prev) => ({
+                ...prev,
+                ...(patch.thumbnailUrl !== undefined ? { thumbnailUrl: patch.thumbnailUrl } : {}),
+                ...(patch.originalPriceRupees !== undefined ? { originalPriceRupees: patch.originalPriceRupees } : {}),
+                ...(patch.priceRupees !== undefined ? { discountPriceRupees: patch.priceRupees } : {}),
+                ...(patch.validityLabel !== undefined ? { validityLabel: patch.validityLabel } : {}),
+                ...(patch.validityDays !== undefined ? { validityDays: patch.validityDays } : {}),
+              }))
+            }
+            onError={setErr}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setEditSeriesId(null)} className="rounded-lg border px-4 py-2 text-xs font-bold dark:border-slate-700">Cancel</button>
+            <button type="submit" className="rounded-lg bg-primary px-5 py-2 text-xs font-bold text-white">Save Changes</button>
+          </div>
+        </form>
+      </Modal>
+
       <Modal open={Boolean(previewData)} title={`Preview: ${previewData?.test?.title || ''}`} onClose={() => setPreviewData(null)}>
         <div className="max-h-[65vh] space-y-3 overflow-y-auto text-xs">
           {previewData?.questions?.length === 0 && (

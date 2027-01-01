@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { FileSpreadsheet, Layers, Package, Plus, Trash2, Upload } from 'lucide-react';
+import { FileSpreadsheet, Layers, Package, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import BatchPricingFields, { BatchCardPreview } from '@/components/admin/BatchPricingFields';
+import Modal from '@/components/admin/Modal';
 import { authed } from '@/services/api';
 
 type Tab = 'branches' | 'subjects' | 'nodes' | 'packages' | 'questions';
@@ -26,7 +28,9 @@ export default function AdminEngineeringCmsPage() {
   const [subForm, setSubForm] = useState({ code: '', name: '', subjectType: 'technical', sortOrder: 0 });
   const [sylForm, setSylForm] = useState({ examId: '', branchId: '', subjectId: '', categoryType: 'technical', stageLabel: '' });
   const [nodeForm, setNodeForm] = useState({ subjectId: '', parentId: '', name: '', sortOrder: 0 });
-  const [pkgForm, setPkgForm] = useState({ name: '', packageType: 'exam_bundle', examId: '', branchId: '', validityDays: 365, originalPriceRupees: 9999, priceRupees: 3999, description: '' });
+  const [pkgForm, setPkgForm] = useState({ name: '', packageType: 'exam_bundle', examId: '', branchId: '', validityDays: 365, validityLabel: 'Till Exam', thumbnailUrl: '', originalPriceRupees: '9999', priceRupees: '3999', description: '' });
+  const [editPkgId, setEditPkgId] = useState<string | null>(null);
+  const [editPkgForm, setEditPkgForm] = useState({ ...pkgForm });
 
   // Question / Bulk Import
   const [selSeriesId, setSelSeriesId] = useState('');
@@ -140,12 +144,52 @@ export default function AdminEngineeringCmsPage() {
           ...pkgForm,
           examId: pkgForm.examId || null,
           branchId: pkgForm.branchId || null,
-          originalPricePaise: Math.round(Number(pkgForm.originalPriceRupees) * 100),
-          pricePaise: Math.round(Number(pkgForm.priceRupees) * 100),
+          thumbnailUrl: pkgForm.thumbnailUrl.trim() || null,
+          validityLabel: pkgForm.validityLabel.trim() || null,
+          originalPricePaise: Math.max(0, Math.round(Number(pkgForm.originalPriceRupees || 0) * 100)),
+          pricePaise: Math.max(0, Math.round(Number(pkgForm.priceRupees || 0) * 100)),
         }),
       });
-      setPkgForm({ ...pkgForm, name: '', description: '' });
+      setPkgForm({ ...pkgForm, name: '', description: '', thumbnailUrl: '' });
       flash('Package created!');
+      loadAll();
+    } catch (ex: any) { flash(undefined, ex.message); }
+  }
+
+  function openEditPackage(p: any) {
+    setEditPkgId(p.id);
+    setEditPkgForm({
+      name: p.name || '',
+      packageType: p.packageType || 'exam_bundle',
+      examId: p.examId || '',
+      branchId: p.branchId || '',
+      validityDays: Number(p.validityDays || 365),
+      validityLabel: p.validityLabel || '',
+      thumbnailUrl: p.thumbnailUrl || '',
+      originalPriceRupees: p.originalPricePaise ? String(Math.round(Number(p.originalPricePaise) / 100)) : '',
+      priceRupees: String(Math.round(Number(p.pricePaise || 0) / 100)),
+      description: p.description || '',
+    });
+  }
+
+  async function saveEditPackage(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editPkgId) return;
+    try {
+      await authed(`/admin/engineering/packages/${editPkgId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editPkgForm.name.trim(),
+          description: editPkgForm.description,
+          validityDays: Number(editPkgForm.validityDays || 365),
+          validityLabel: editPkgForm.validityLabel.trim(),
+          thumbnailUrl: editPkgForm.thumbnailUrl.trim(),
+          originalPricePaise: Math.max(0, Math.round(Number(editPkgForm.originalPriceRupees || 0) * 100)),
+          pricePaise: Math.max(0, Math.round(Number(editPkgForm.priceRupees || 0) * 100)),
+        }),
+      });
+      setEditPkgId(null);
+      flash('Package updated!');
       loadAll();
     } catch (ex: any) { flash(undefined, ex.message); }
   }
@@ -396,25 +440,83 @@ export default function AdminEngineeringCmsPage() {
                 <option value={730}>24 Months (730 days)</option>
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <input type="number" placeholder="Original Price (₹)" value={pkgForm.originalPriceRupees} onChange={(e) => setPkgForm({ ...pkgForm, originalPriceRupees: Number(e.target.value) })} className="rounded-lg border px-3 py-2 text-xs dark:bg-slate-800" />
-              <input type="number" placeholder="Selling Price (₹)" value={pkgForm.priceRupees} onChange={(e) => setPkgForm({ ...pkgForm, priceRupees: Number(e.target.value) })} className="rounded-lg border px-3 py-2 text-xs dark:bg-slate-800" />
-            </div>
             <textarea placeholder="Description" value={pkgForm.description} onChange={(e) => setPkgForm({ ...pkgForm, description: e.target.value })} className="w-full rounded-lg border px-3 py-2 text-xs dark:bg-slate-800" rows={2} />
+            <BatchPricingFields
+              title={pkgForm.name}
+              thumbnailUrl={pkgForm.thumbnailUrl}
+              originalPriceRupees={pkgForm.originalPriceRupees}
+              priceRupees={pkgForm.priceRupees}
+              validityLabel={pkgForm.validityLabel}
+              validityDays={String(pkgForm.validityDays)}
+              labelPrefix="Package"
+              onChange={(patch) =>
+                setPkgForm((prev) => ({
+                  ...prev,
+                  ...(patch.thumbnailUrl !== undefined ? { thumbnailUrl: patch.thumbnailUrl } : {}),
+                  ...(patch.originalPriceRupees !== undefined ? { originalPriceRupees: patch.originalPriceRupees } : {}),
+                  ...(patch.priceRupees !== undefined ? { priceRupees: patch.priceRupees } : {}),
+                  ...(patch.validityLabel !== undefined ? { validityLabel: patch.validityLabel } : {}),
+                }))
+              }
+              onError={(msg) => flash(undefined, msg || undefined)}
+            />
             <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">Create Package</button>
           </form>
-          <div className="space-y-2 rounded-xl border bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
+          <div className="space-y-3 rounded-xl border bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
             <h2 className="text-sm font-extrabold">Active Packages ({packages.length}) — {courses.length} Courses Available</h2>
             {packages.map((p) => (
-              <div key={p.id} className="flex items-center justify-between rounded border p-3 text-xs dark:border-slate-800">
-                <div>
-                  <p className="font-bold">{p.name}</p>
-                  <p className="text-ink-muted">{p.validityDays}d · ₹{Number(p.pricePaise) / 100} ({p.itemsCount} items)</p>
+              <div key={p.id} className="space-y-2 rounded-xl border p-2.5 text-xs dark:border-slate-800">
+                <BatchCardPreview
+                  title={p.name}
+                  thumbnailUrl={p.thumbnailUrl}
+                  originalPricePaise={p.originalPricePaise}
+                  pricePaise={p.pricePaise}
+                  validityLabel={p.validityLabel}
+                  validityDays={p.validityDays}
+                />
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-[11px] text-ink-muted">{p.validityDays}d · {p.itemsCount} items</span>
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => openEditPackage(p)} className="inline-flex items-center gap-1 rounded bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
+                      <Pencil className="h-3 w-3" /> Edit
+                    </button>
+                    <button type="button" onClick={async () => { await authed(`/admin/engineering/packages/${p.id}`, { method: 'DELETE' }); loadAll(); }} className="text-danger"><Trash2 className="h-4 w-4" /></button>
+                  </div>
                 </div>
-                <button type="button" onClick={async () => { await authed(`/admin/engineering/packages/${p.id}`, { method: 'DELETE' }); loadAll(); }} className="text-danger"><Trash2 className="h-4 w-4" /></button>
               </div>
             ))}
           </div>
+          <Modal open={Boolean(editPkgId)} title="Edit Package" onClose={() => setEditPkgId(null)}>
+            <form onSubmit={saveEditPackage} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1">
+              <input required placeholder="Package Name" value={editPkgForm.name} onChange={(e) => setEditPkgForm({ ...editPkgForm, name: e.target.value })} className="w-full rounded-lg border px-3 py-2 text-xs dark:bg-slate-800" />
+              <textarea rows={2} placeholder="Description" value={editPkgForm.description} onChange={(e) => setEditPkgForm({ ...editPkgForm, description: e.target.value })} className="w-full rounded-lg border px-3 py-2 text-xs dark:bg-slate-800" />
+              <BatchPricingFields
+                title={editPkgForm.name}
+                thumbnailUrl={editPkgForm.thumbnailUrl}
+                originalPriceRupees={editPkgForm.originalPriceRupees}
+                priceRupees={editPkgForm.priceRupees}
+                validityLabel={editPkgForm.validityLabel}
+                validityDays={String(editPkgForm.validityDays)}
+                showValidityDays
+                labelPrefix="Package"
+                onChange={(patch) =>
+                  setEditPkgForm((prev) => ({
+                    ...prev,
+                    ...(patch.thumbnailUrl !== undefined ? { thumbnailUrl: patch.thumbnailUrl } : {}),
+                    ...(patch.originalPriceRupees !== undefined ? { originalPriceRupees: patch.originalPriceRupees } : {}),
+                    ...(patch.priceRupees !== undefined ? { priceRupees: patch.priceRupees } : {}),
+                    ...(patch.validityLabel !== undefined ? { validityLabel: patch.validityLabel } : {}),
+                    ...(patch.validityDays !== undefined ? { validityDays: Number(patch.validityDays || 365) } : {}),
+                  }))
+                }
+                onError={(msg) => flash(undefined, msg || undefined)}
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditPkgId(null)} className="rounded-lg border px-4 py-2 text-xs font-bold">Cancel</button>
+                <button type="submit" className="rounded-lg bg-primary px-5 py-2 text-xs font-bold text-white">Save Changes</button>
+              </div>
+            </form>
+          </Modal>
         </div>
       )}
 

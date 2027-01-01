@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CheckCircle2, CloudUpload, Film, Link2, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, CloudUpload, Film, Layers, Link2, Pencil, Plus, Trash2 } from 'lucide-react';
+import BatchContentManager from '@/components/admin/BatchContentManager';
+import BatchPricingFields, { BatchCardPreview } from '@/components/admin/BatchPricingFields';
 import ConfirmationDialog from '@/components/admin/ConfirmationDialog';
+import Modal from '@/components/admin/Modal';
 import { api, authed } from '@/services/api';
 
 const STATUS_OPTIONS = ['pending', 'uploading', 'processing', 'ready', 'failed', 'published', 'unpublished'];
@@ -20,7 +23,23 @@ export default function AdminVideosCmsPage() {
   const [uploadPct, setUploadPct] = useState<number>(0);
   const [deleteLecture, setDeleteLecture] = useState<any>(null);
 
-  const [courseForm, setCourseForm] = useState({ title: '', description: '', examId: '', subjectId: '', teacherId: '', accessType: 'free', priceRupees: '0', status: 'published' });
+  const [courseForm, setCourseForm] = useState({
+    title: '',
+    description: '',
+    examId: '',
+    subjectId: '',
+    teacherId: '',
+    accessType: 'paid',
+    thumbnailUrl: '',
+    originalPriceRupees: '',
+    priceRupees: '0',
+    validityLabel: 'Till Exam',
+    validityDays: '365',
+    status: 'published',
+  });
+  const [editCourseId, setEditCourseId] = useState<string | null>(null);
+  const [editCourseForm, setEditCourseForm] = useState({ ...courseForm });
+  const [contentManagerOpen, setContentManagerOpen] = useState(false);
   const [sectionTitle, setSectionTitle] = useState('');
   const [lecForm, setLecForm] = useState({ sectionId: '', title: '', description: '', teacherId: '', sortOrder: '0', accessType: 'free', allowDownload: false, status: 'draft', externalUrl: '', thumbnailUrl: '' });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -68,24 +87,91 @@ export default function AdminVideosCmsPage() {
 
   async function createCourse(e: React.FormEvent) {
     e.preventDefault();
-    const created = await authed<any>('/admin/cms/courses', {
-      method: 'POST',
-      body: JSON.stringify({
-        title: courseForm.title,
-        description: courseForm.description,
-        examId: courseForm.examId || undefined,
-        subjectId: courseForm.subjectId || undefined,
-        teacherId: courseForm.teacherId || undefined,
-        accessType: courseForm.accessType,
-        pricePaise: Math.round(Number(courseForm.priceRupees || 0) * 100),
-        status: courseForm.status,
-      }),
+    setErr(null);
+    try {
+      const created = await authed<any>('/admin/cms/courses', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: courseForm.title.trim(),
+          description: courseForm.description,
+          examId: courseForm.examId || undefined,
+          subjectId: courseForm.subjectId || undefined,
+          teacherId: courseForm.teacherId || undefined,
+          accessType: courseForm.accessType,
+          thumbnailUrl: courseForm.thumbnailUrl.trim() || undefined,
+          originalPricePaise: Math.max(0, Math.round(Number(courseForm.originalPriceRupees || 0) * 100)),
+          pricePaise: Math.max(0, Math.round(Number(courseForm.priceRupees || 0) * 100)),
+          validityLabel: courseForm.validityLabel.trim() || undefined,
+          validityDays: Number(courseForm.validityDays || 365),
+          status: courseForm.status,
+        }),
+      });
+      setCourseForm({
+        ...courseForm,
+        title: '',
+        description: '',
+        thumbnailUrl: '',
+        originalPriceRupees: '',
+        priceRupees: '0',
+        validityLabel: 'Till Exam',
+        validityDays: '365',
+      });
+      notify('Course / batch created! Ab videos, live classes, tests & material add karein.');
+      await loadAll();
+      setSelectedCourseId(created.id);
+      loadTree(created.id);
+      setContentManagerOpen(true);
+    } catch (e: any) {
+      setErr(e?.message || 'Failed to create course');
+    }
+  }
+
+  function openEditCourse(c: any) {
+    setEditCourseId(c.id);
+    setEditCourseForm({
+      title: c.title || '',
+      description: c.description || '',
+      examId: c.examId || '',
+      subjectId: c.subjectId || '',
+      teacherId: c.teacherId || '',
+      accessType: c.accessType || 'paid',
+      thumbnailUrl: c.thumbnailUrl || '',
+      originalPriceRupees: c.originalPricePaise ? String(Math.round(Number(c.originalPricePaise) / 100)) : '',
+      priceRupees: String(Math.round(Number(c.pricePaise || 0) / 100)),
+      validityLabel: c.validityLabel || '',
+      validityDays: String(c.validityDays || 365),
+      status: c.status || (c.isPublished ? 'published' : 'draft'),
     });
-    setCourseForm({ ...courseForm, title: '', description: '' });
-    notify('Course created!');
-    await loadAll();
-    setSelectedCourseId(created.id);
-    loadTree(created.id);
+  }
+
+  async function saveEditCourse(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editCourseId) return;
+    setErr(null);
+    try {
+      await authed(`/admin/cms/courses/${editCourseId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title: editCourseForm.title.trim(),
+          description: editCourseForm.description,
+          examId: editCourseForm.examId,
+          subjectId: editCourseForm.subjectId,
+          teacherId: editCourseForm.teacherId,
+          accessType: editCourseForm.accessType,
+          thumbnailUrl: editCourseForm.thumbnailUrl.trim(),
+          originalPricePaise: Math.max(0, Math.round(Number(editCourseForm.originalPriceRupees || 0) * 100)),
+          pricePaise: Math.max(0, Math.round(Number(editCourseForm.priceRupees || 0) * 100)),
+          validityLabel: editCourseForm.validityLabel.trim(),
+          validityDays: Number(editCourseForm.validityDays || 365),
+          status: editCourseForm.status,
+        }),
+      });
+      setEditCourseId(null);
+      notify('Course / batch updated!');
+      await loadAll();
+    } catch (e: any) {
+      setErr(e?.message || 'Failed to update course');
+    }
   }
 
   async function addSection(e: React.FormEvent) {
@@ -233,40 +319,105 @@ export default function AdminVideosCmsPage() {
       {err && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-danger">{err}</div>}
 
       {/* Create Course */}
-      <form onSubmit={createCourse} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900 md:grid-cols-3">
-        <h3 className="md:col-span-3 text-sm font-bold">1. Create Course</h3>
-        <input required placeholder="Course Title" value={courseForm.title} onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
-        <select value={courseForm.examId} onChange={(e) => setCourseForm({ ...courseForm, examId: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
-          <option value="">Exam (optional)</option>
-          {exams.map((ex) => <option key={ex.id} value={ex.id}>{ex.name}</option>)}
-        </select>
-        <select value={courseForm.subjectId} onChange={(e) => setCourseForm({ ...courseForm, subjectId: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
-          <option value="">Subject (optional)</option>
-          {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <select value={courseForm.accessType} onChange={(e) => setCourseForm({ ...courseForm, accessType: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
-          <option value="free">Free</option>
-          <option value="pass">Included in Pass</option>
-          <option value="paid">Paid Course</option>
-        </select>
-        <input type="number" placeholder="Price (₹)" value={courseForm.priceRupees} onChange={(e) => setCourseForm({ ...courseForm, priceRupees: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
-        <button type="submit" className="inline-flex items-center justify-center gap-1 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">
-          <Plus className="h-4 w-4" /> Create Course
+      <form onSubmit={createCourse} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
+        <h3 className="text-sm font-bold">1. Create Course / Batch</h3>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <input required placeholder="Batch / Course Title (e.g. RRB ALP 2026)" value={courseForm.title} onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 md:col-span-2" />
+          <select value={courseForm.accessType} onChange={(e) => setCourseForm({ ...courseForm, accessType: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+            <option value="paid">Paid Course</option>
+            <option value="free">Free</option>
+            <option value="pass">Included in Pass</option>
+          </select>
+          <select value={courseForm.examId} onChange={(e) => setCourseForm({ ...courseForm, examId: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+            <option value="">Exam (optional)</option>
+            {exams.map((ex) => <option key={ex.id} value={ex.id}>{ex.name}</option>)}
+          </select>
+          <select value={courseForm.subjectId} onChange={(e) => setCourseForm({ ...courseForm, subjectId: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+            <option value="">Subject (optional)</option>
+            {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <select value={courseForm.teacherId} onChange={(e) => setCourseForm({ ...courseForm, teacherId: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+            <option value="">Teacher (optional)</option>
+            {teachers.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
+          </select>
+          <input placeholder="Course Description (optional)" value={courseForm.description} onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 md:col-span-2" />
+          <select value={courseForm.status} onChange={(e) => setCourseForm({ ...courseForm, status: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+            <option value="published">Published (Live)</option>
+            <option value="draft">Draft</option>
+          </select>
+        </div>
+
+        <BatchPricingFields
+          title={courseForm.title}
+          thumbnailUrl={courseForm.thumbnailUrl}
+          originalPriceRupees={courseForm.originalPriceRupees}
+          priceRupees={courseForm.priceRupees}
+          validityLabel={courseForm.validityLabel}
+          validityDays={courseForm.validityDays}
+          showValidityDays
+          isFree={courseForm.accessType === 'free'}
+          onFreeToggle={(nextIsFree) =>
+            setCourseForm((prev) => ({
+              ...prev,
+              accessType: nextIsFree ? 'free' : (prev.accessType === 'pass' ? 'pass' : 'paid'),
+            }))
+          }
+          labelPrefix="Course / Batch"
+          onChange={(patch) => setCourseForm((prev) => ({ ...prev, ...patch }))}
+          onError={setErr}
+        />
+
+        <button type="submit" className="inline-flex items-center justify-center gap-1 rounded-lg bg-primary px-5 py-2.5 text-xs font-bold text-white hover:bg-primary-dark">
+          <Plus className="h-4 w-4" /> Create Course / Batch
         </button>
       </form>
 
       {/* Select Course + Manage Sections/Lectures */}
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="text-xs font-bold">2. Select Course:</label>
-          <select
-            value={selectedCourseId}
-            onChange={(e) => { setSelectedCourseId(e.target.value); loadTree(e.target.value); }}
-            className="rounded-lg border px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
-          >
-            {courses.map((c) => <option key={c.id} value={c.id}>{c.title} ({c.sectionsCount} sections, {c.lecturesCount} lectures)</option>)}
-          </select>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-xs font-bold">2. Select Course:</label>
+            <select
+              value={selectedCourseId}
+              onChange={(e) => { setSelectedCourseId(e.target.value); loadTree(e.target.value); }}
+              className="rounded-lg border px-3 py-2 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800"
+            >
+              {courses.map((c) => <option key={c.id} value={c.id}>{c.title} ({c.sectionsCount} sections, {c.lecturesCount} lectures)</option>)}
+            </select>
+          </div>
+          {courses.find((c) => c.id === selectedCourseId) && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setContentManagerOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+              >
+                <Layers className="h-3.5 w-3.5" /> Add Live / Tests / Material / CA
+              </button>
+              <button
+                type="button"
+                onClick={() => openEditCourse(courses.find((c) => c.id === selectedCourseId))}
+                className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/5 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
+              >
+                <Pencil className="h-3.5 w-3.5" /> Edit Selected Course Image / Price / Offer
+              </button>
+            </div>
+          )}
         </div>
+
+        {courses.find((c) => c.id === selectedCourseId) && (() => {
+          const sel = courses.find((c) => c.id === selectedCourseId);
+          return (
+            <BatchCardPreview
+              title={sel.title}
+              thumbnailUrl={sel.thumbnailUrl}
+              originalPricePaise={sel.originalPricePaise}
+              pricePaise={sel.pricePaise}
+              validityLabel={sel.validityLabel}
+              validityDays={sel.validityDays}
+            />
+          );
+        })()}
 
         <form onSubmit={addSection} className="flex gap-2">
           <input required placeholder="New Section Title (e.g. Module 1: Percentage & Profit)" value={sectionTitle} onChange={(e) => setSectionTitle(e.target.value)} className="flex-1 rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
@@ -365,6 +516,71 @@ export default function AdminVideosCmsPage() {
         message={`Soft-delete lecture "${deleteLecture?.title}"?`}
         onConfirm={confirmDeleteLecture}
         onCancel={() => setDeleteLecture(null)}
+      />
+
+      <Modal open={Boolean(editCourseId)} title="Edit Course / Batch" onClose={() => setEditCourseId(null)}>
+        <form onSubmit={saveEditCourse} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <input required placeholder="Course / Batch Title" value={editCourseForm.title} onChange={(e) => setEditCourseForm({ ...editCourseForm, title: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2" />
+            <select value={editCourseForm.accessType} onChange={(e) => setEditCourseForm({ ...editCourseForm, accessType: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+              <option value="paid">Paid Course</option>
+              <option value="free">Free</option>
+              <option value="pass">Included in Pass</option>
+            </select>
+            <select value={editCourseForm.status} onChange={(e) => setEditCourseForm({ ...editCourseForm, status: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+              <option value="unpublished">Unpublished</option>
+            </select>
+            <select value={editCourseForm.examId} onChange={(e) => setEditCourseForm({ ...editCourseForm, examId: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+              <option value="">Exam (optional)</option>
+              {exams.map((ex) => <option key={ex.id} value={ex.id}>{ex.name}</option>)}
+            </select>
+            <select value={editCourseForm.teacherId} onChange={(e) => setEditCourseForm({ ...editCourseForm, teacherId: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+              <option value="">Teacher (optional)</option>
+              {teachers.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
+            </select>
+            <input placeholder="Description" value={editCourseForm.description} onChange={(e) => setEditCourseForm({ ...editCourseForm, description: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2" />
+          </div>
+
+          <BatchPricingFields
+            title={editCourseForm.title}
+            thumbnailUrl={editCourseForm.thumbnailUrl}
+            originalPriceRupees={editCourseForm.originalPriceRupees}
+            priceRupees={editCourseForm.priceRupees}
+            validityLabel={editCourseForm.validityLabel}
+            validityDays={editCourseForm.validityDays}
+            showValidityDays
+            isFree={editCourseForm.accessType === 'free'}
+            onFreeToggle={(nextIsFree) =>
+              setEditCourseForm((prev) => ({
+                ...prev,
+                accessType: nextIsFree ? 'free' : (prev.accessType === 'pass' ? 'pass' : 'paid'),
+              }))
+            }
+            labelPrefix="Course / Batch"
+            onChange={(patch) => setEditCourseForm((prev) => ({ ...prev, ...patch }))}
+            onError={setErr}
+          />
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setEditCourseId(null)} className="rounded-lg border px-4 py-2 text-xs font-bold dark:border-slate-700">Cancel</button>
+            <button type="submit" className="rounded-lg bg-primary px-5 py-2 text-xs font-bold text-white">Save Changes</button>
+          </div>
+        </form>
+      </Modal>
+
+      <BatchContentManager
+        open={contentManagerOpen && Boolean(selectedCourseId)}
+        courseId={selectedCourseId}
+        courseTitle={courses.find((c) => c.id === selectedCourseId)?.title || ''}
+        thumbnailUrl={courses.find((c) => c.id === selectedCourseId)?.thumbnailUrl}
+        teachers={teachers}
+        onClose={() => {
+          setContentManagerOpen(false);
+          loadAll();
+          if (selectedCourseId) loadTree(selectedCourseId);
+        }}
       />
     </div>
   );

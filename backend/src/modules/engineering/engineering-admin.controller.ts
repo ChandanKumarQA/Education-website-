@@ -260,8 +260,13 @@ export class EngineeringAdminController {
     return this.db.query(
       `SELECT p.id, p.slug, p.name, p.description, p.package_type AS "packageType",
               p.exam_id AS "examId", e.name AS "examName", p.branch_id AS "branchId", b.code AS "branchCode",
-              p.validity_days AS "validityDays", p.original_price_paise AS "originalPricePaise",
+              p.validity_days AS "validityDays", p.validity_label AS "validityLabel",
+              p.thumbnail_url AS "thumbnailUrl",
+              p.original_price_paise AS "originalPricePaise",
               p.price_paise AS "pricePaise", p.is_featured AS "isFeatured", p.status,
+              CASE WHEN p.original_price_paise > p.price_paise AND p.original_price_paise > 0
+                THEN round(((p.original_price_paise - p.price_paise)::numeric / p.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
               (SELECT count(*)::int FROM course_package_items pi WHERE pi.package_id = p.id) AS "itemsCount"
        FROM course_packages p
        LEFT JOIN exams e ON e.id = p.exam_id
@@ -276,8 +281,8 @@ export class EngineeringAdminController {
     const slug = (d.slug || `${d.name}-${Date.now()}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const [row] = await this.db.query(
       `INSERT INTO course_packages
-       (slug, name, description, package_type, exam_id, branch_id, validity_days, original_price_paise, price_paise, is_featured, status, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id, name, slug, status`,
+       (slug, name, description, package_type, exam_id, branch_id, validity_days, validity_label, thumbnail_url, original_price_paise, price_paise, is_featured, status, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id, name, slug, status`,
       [
         slug,
         d.name.trim(),
@@ -286,8 +291,10 @@ export class EngineeringAdminController {
         d.examId || null,
         d.branchId || null,
         Number(d.validityDays || 365),
-        Number(d.originalPricePaise || d.pricePaise || 0),
-        Number(d.pricePaise || 0),
+        d.validityLabel?.trim() || null,
+        d.thumbnailUrl?.trim() || null,
+        Math.max(0, Number(d.originalPricePaise || d.pricePaise || 0)),
+        Math.max(0, Number(d.pricePaise || 0)),
         Boolean(d.isFeatured),
         d.status || 'active',
         u.id,
@@ -304,10 +311,12 @@ export class EngineeringAdminController {
          name = COALESCE($2, name),
          description = COALESCE($3, description),
          validity_days = COALESCE($4, validity_days),
-         original_price_paise = COALESCE($5, original_price_paise),
-         price_paise = COALESCE($6, price_paise),
-         status = COALESCE($7, status),
-         is_featured = COALESCE($8, is_featured),
+         validity_label = CASE WHEN $5::boolean THEN NULLIF($6, '') ELSE validity_label END,
+         thumbnail_url = CASE WHEN $7::boolean THEN NULLIF($8, '') ELSE thumbnail_url END,
+         original_price_paise = COALESCE($9, original_price_paise),
+         price_paise = COALESCE($10, price_paise),
+         status = COALESCE($11, status),
+         is_featured = COALESCE($12, is_featured),
          updated_at = now()
        WHERE id = $1 AND deleted_at IS NULL RETURNING id, name, status`,
       [
@@ -315,8 +324,12 @@ export class EngineeringAdminController {
         d.name ?? null,
         d.description ?? null,
         d.validityDays != null ? Number(d.validityDays) : null,
-        d.originalPricePaise != null ? Number(d.originalPricePaise) : null,
-        d.pricePaise != null ? Number(d.pricePaise) : null,
+        'validityLabel' in d,
+        String(d.validityLabel ?? '').trim(),
+        'thumbnailUrl' in d,
+        String(d.thumbnailUrl ?? '').trim(),
+        d.originalPricePaise != null ? Math.max(0, Number(d.originalPricePaise)) : null,
+        d.pricePaise != null ? Math.max(0, Number(d.pricePaise)) : null,
         d.status ?? null,
         d.isFeatured ?? null,
       ],

@@ -16,7 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
-import { api, authed, getAccessToken } from '@/services/api';
+import { api, authed, computeDiscountPercent, getAccessToken, resolveMediaUrl } from '@/services/api';
 
 function inr(paise: number | string | null | undefined) {
   const n = Number(paise || 0) / 100;
@@ -252,6 +252,9 @@ export default function EngineeringHubPage() {
                       href={`/engineering/courses/${c.id}`}
                       className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-card transition hover:border-primary dark:border-slate-800 dark:bg-slate-900"
                     >
+                      {c.thumbnailUrl && (
+                        <img src={resolveMediaUrl(c.thumbnailUrl)} alt={c.title} className="mb-3 h-32 w-full rounded-lg object-cover" />
+                      )}
                       <div className="flex items-center justify-between text-[10px] font-bold uppercase text-primary">
                         <span>{c.examShort || 'Engineering'}{c.branchCode ? ` · ${c.branchCode}` : ''}</span>
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">{c.courseType}</span>
@@ -267,11 +270,19 @@ export default function EngineeringHubPage() {
                           </span>
                         )}
                       </div>
-                      <div className="mt-auto flex items-baseline gap-2 pt-3">
-                        <span className="text-base font-black text-accent">{inr(c.pricePaise)}</span>
-                        {Number(c.originalPricePaise) > Number(c.pricePaise) && (
-                          <span className="text-xs text-slate-400 line-through">{inr(c.originalPricePaise)}</span>
+                      <div className="mt-auto space-y-0.5 pt-3">
+                        {computeDiscountPercent(c.originalPricePaise, c.pricePaise) > 0 && (
+                          <div className="flex items-center gap-1.5 text-[11px]">
+                            <span className="text-slate-400 line-through">{inr(c.originalPricePaise)}</span>
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                              ({c.discountPercent || computeDiscountPercent(c.originalPricePaise, c.pricePaise)}% OFF)
+                            </span>
+                          </div>
                         )}
+                        <p className="text-base font-black text-accent">
+                          {inr(c.pricePaise)}
+                          {c.validityLabel ? <span className="text-xs font-bold text-ink dark:text-white"> for {c.validityLabel}</span> : null}
+                        </p>
                       </div>
                     </Link>
                   ))}
@@ -341,17 +352,28 @@ export default function EngineeringHubPage() {
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {data.packages.map((p: any) => (
                     <div key={p.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-card dark:border-slate-800 dark:bg-slate-900">
+                      {p.thumbnailUrl && (
+                        <img src={resolveMediaUrl(p.thumbnailUrl)} alt={p.name} className="mb-3 h-32 w-full rounded-lg object-cover" />
+                      )}
                       <span className="w-fit rounded bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-accent">
-                        {p.validityDays} Days Validity
+                        {p.validityLabel || `${p.validityDays} Days Validity`}
                       </span>
                       <h3 className="mt-2 text-sm font-bold">{p.name}</h3>
                       <p className="mt-1 text-xs text-ink-muted">{p.description}</p>
                       <div className="mt-auto pt-4">
-                        <div className="mb-2 flex items-baseline gap-2">
-                          <span className="text-lg font-black">{inr(p.pricePaise)}</span>
-                          {Number(p.originalPricePaise) > Number(p.pricePaise) && (
-                            <span className="text-xs text-slate-400 line-through">{inr(p.originalPricePaise)}</span>
+                        <div className="mb-2 space-y-0.5">
+                          {computeDiscountPercent(p.originalPricePaise, p.pricePaise) > 0 && (
+                            <div className="flex items-center gap-1.5 text-[11px]">
+                              <span className="text-slate-400 line-through">{inr(p.originalPricePaise)}</span>
+                              <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                ({p.discountPercent || computeDiscountPercent(p.originalPricePaise, p.pricePaise)}% OFF)
+                              </span>
+                            </div>
                           )}
+                          <p className="text-lg font-black">
+                            {inr(p.pricePaise)}
+                            {p.validityLabel ? <span className="text-xs font-bold"> for {p.validityLabel}</span> : null}
+                          </p>
                         </div>
                         <button
                           type="button"

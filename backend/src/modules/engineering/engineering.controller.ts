@@ -60,7 +60,10 @@ export class EngineeringController {
                 c.original_price_paise AS "originalPricePaise", c.price_paise AS "pricePaise",
                 c.total_lectures AS "totalLectures", c.total_duration_sec AS "totalDurationSec",
                 c.rating_avg AS "ratingAvg", c.rating_count AS "ratingCount",
-                c.validity_days AS "validityDays",
+                c.validity_days AS "validityDays", c.validity_label AS "validityLabel",
+                CASE WHEN c.original_price_paise > c.price_paise AND c.original_price_paise > 0
+                  THEN round(((c.original_price_paise - c.price_paise)::numeric / c.original_price_paise::numeric) * 100)::int
+                  ELSE 0 END AS "discountPercent",
                 e.name AS "examName", e.short_name AS "examShort", e.slug AS "examSlug",
                 b.code AS "branchCode", b.name AS "branchName",
                 s.name AS "subjectName", t.full_name AS "teacherName"
@@ -77,7 +80,11 @@ export class EngineeringController {
         `SELECT ts.id, ts.title, ts.description, ts.access_type AS "accessType",
                 ts.series_type AS "seriesType", ts.stage_label AS "stageLabel",
                 ts.original_price_paise AS "originalPricePaise", ts.discount_price_paise AS "discountPricePaise",
-                ts.validity_days AS "validityDays",
+                ts.thumbnail_url AS "thumbnailUrl",
+                ts.validity_days AS "validityDays", ts.validity_label AS "validityLabel",
+                CASE WHEN ts.original_price_paise > ts.discount_price_paise AND ts.original_price_paise > 0
+                  THEN round(((ts.original_price_paise - ts.discount_price_paise)::numeric / ts.original_price_paise::numeric) * 100)::int
+                  ELSE 0 END AS "discountPercent",
                 e.name AS "examName", e.short_name AS "examShort", b.code AS "branchCode", b.name AS "branchName",
                 (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published AND t.deleted_at IS NULL) AS "testsCount"
          FROM test_series ts
@@ -126,8 +133,14 @@ export class EngineeringController {
       ),
       this.db.query(
         `SELECT p.id, p.slug, p.name, p.description, p.package_type AS "packageType",
-                p.validity_days AS "validityDays", p.original_price_paise AS "originalPricePaise",
-                p.price_paise AS "pricePaise", e.short_name AS "examShort", b.code AS "branchCode",
+                p.thumbnail_url AS "thumbnailUrl",
+                p.validity_days AS "validityDays", p.validity_label AS "validityLabel",
+                p.original_price_paise AS "originalPricePaise",
+                p.price_paise AS "pricePaise",
+                CASE WHEN p.original_price_paise > p.price_paise AND p.original_price_paise > 0
+                  THEN round(((p.original_price_paise - p.price_paise)::numeric / p.original_price_paise::numeric) * 100)::int
+                  ELSE 0 END AS "discountPercent",
+                e.short_name AS "examShort", b.code AS "branchCode",
                 (SELECT count(*)::int FROM course_package_items pi WHERE pi.package_id = p.id) AS "itemsCount"
          FROM course_packages p
          LEFT JOIN exams e ON e.id = p.exam_id

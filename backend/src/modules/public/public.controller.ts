@@ -162,7 +162,11 @@ export class PublicController {
       this.db.query(
         `SELECT c.id, c.title, c.description, c.thumbnail_url AS "thumbnailUrl",
                 c.price_paise AS "pricePaise", c.original_price_paise AS "originalPricePaise",
-                c.validity_days AS "validityDays", c.access_type AS "accessType",
+                c.validity_days AS "validityDays", c.validity_label AS "validityLabel",
+                CASE WHEN c.original_price_paise > c.price_paise AND c.original_price_paise > 0
+                  THEN round(((c.original_price_paise - c.price_paise)::numeric / c.original_price_paise::numeric) * 100)::int
+                  ELSE 0 END AS "discountPercent",
+                c.access_type AS "accessType",
                 c.total_lectures AS "totalLectures", c.total_duration_sec AS "totalDurationSec",
                 c.rating_avg AS "ratingAvg", c.rating_count AS "ratingCount",
                 c.is_popular AS "isPopular",
@@ -186,7 +190,11 @@ export class PublicController {
         `SELECT ts.id, ts.title, ts.description, ts.access_type AS "accessType",
                 ts.series_type AS "seriesType", ts.thumbnail_url AS "thumbnailUrl",
                 ts.original_price_paise AS "originalPricePaise", ts.discount_price_paise AS "discountPricePaise",
-                ts.validity_days AS "validityDays", ts.is_featured AS "isFeatured",
+                ts.validity_days AS "validityDays", ts.validity_label AS "validityLabel",
+                CASE WHEN ts.original_price_paise > ts.discount_price_paise AND ts.original_price_paise > 0
+                  THEN round(((ts.original_price_paise - ts.discount_price_paise)::numeric / ts.original_price_paise::numeric) * 100)::int
+                  ELSE 0 END AS "discountPercent",
+                ts.is_featured AS "isFeatured",
                 COALESCE(
                   (SELECT array_agg(DISTINCT lang) FROM tests tx, unnest(tx.languages) AS lang WHERE tx.series_id = ts.id AND tx.is_published = true AND tx.deleted_at IS NULL),
                   e.languages,
@@ -254,7 +262,13 @@ export class PublicController {
          ORDER BY created_at DESC LIMIT 6`,
       ),
       this.db.query(
-        `SELECT id, category, title, summary, published_on AS "publishedOn"
+        `SELECT id, category, title, summary, published_on AS "publishedOn",
+                thumbnail_url AS "thumbnailUrl", access_type AS "accessType",
+                original_price_paise AS "originalPricePaise", price_paise AS "pricePaise",
+                validity_days AS "validityDays", validity_label AS "validityLabel",
+                CASE WHEN original_price_paise > price_paise AND original_price_paise > 0
+                  THEN round(((original_price_paise - price_paise)::numeric / original_price_paise::numeric) * 100)::int
+                  ELSE 0 END AS "discountPercent"
          FROM current_affairs WHERE status = 'published' ORDER BY published_on DESC LIMIT 6`,
       ),
       this.db.query(
@@ -400,7 +414,11 @@ export class PublicController {
       this.db.query(
         `SELECT DISTINCT c.id, c.title, c.description, c.thumbnail_url AS "thumbnailUrl",
                 c.price_paise AS "pricePaise", c.original_price_paise AS "originalPricePaise",
-                c.validity_days AS "validityDays", c.access_type AS "accessType",
+                c.validity_days AS "validityDays", c.validity_label AS "validityLabel",
+                CASE WHEN c.original_price_paise > c.price_paise AND c.original_price_paise > 0
+                  THEN round(((c.original_price_paise - c.price_paise)::numeric / c.original_price_paise::numeric) * 100)::int
+                  ELSE 0 END AS "discountPercent",
+                c.access_type AS "accessType",
                 c.total_lectures AS "totalLectures", c.total_duration_sec AS "totalDurationSec",
                 c.rating_avg AS "ratingAvg", t.full_name AS "teacherName", b.code AS "branchCode",
                 (CASE WHEN c.title ILIKE '[DEMO]%' THEN 1 ELSE 0 END) AS "demoRank",
@@ -420,8 +438,13 @@ export class PublicController {
       ),
       this.db.query(
         `SELECT DISTINCT ts.id, ts.title, ts.description, ts.access_type AS "accessType",
-                ts.series_type AS "seriesType", ts.original_price_paise AS "originalPricePaise",
+                ts.series_type AS "seriesType", ts.thumbnail_url AS "thumbnailUrl",
+                ts.original_price_paise AS "originalPricePaise",
                 ts.discount_price_paise AS "discountPricePaise", ts.validity_days AS "validityDays",
+                ts.validity_label AS "validityLabel",
+                CASE WHEN ts.original_price_paise > ts.discount_price_paise AND ts.original_price_paise > 0
+                  THEN round(((ts.original_price_paise - ts.discount_price_paise)::numeric / ts.original_price_paise::numeric) * 100)::int
+                  ELSE 0 END AS "discountPercent",
                 (CASE WHEN ts.title ILIKE '[DEMO]%' THEN 1 ELSE 0 END) AS "demoRank",
                 COALESCE(
                   (SELECT array_agg(DISTINCT lang) FROM tests tx, unnest(tx.languages) AS lang WHERE tx.series_id = ts.id AND tx.is_published = true AND tx.deleted_at IS NULL),
@@ -514,7 +537,11 @@ export class PublicController {
     return this.db.query(
       `SELECT c.id, c.title, c.description, c.thumbnail_url AS "thumbnailUrl",
               c.price_paise AS "pricePaise", c.original_price_paise AS "originalPricePaise",
-              c.validity_days AS "validityDays", c.access_type AS "accessType",
+              c.validity_days AS "validityDays", c.validity_label AS "validityLabel",
+              CASE WHEN c.original_price_paise > c.price_paise AND c.original_price_paise > 0
+                THEN round(((c.original_price_paise - c.price_paise)::numeric / c.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
+              c.access_type AS "accessType",
               c.course_type AS "courseType", c.stage_label AS "stageLabel",
               c.total_lectures AS "totalLectures", c.total_duration_sec AS "totalDurationSec",
               c.rating_avg AS "ratingAvg", c.rating_count AS "ratingCount",
@@ -547,7 +574,11 @@ export class PublicController {
     const [course] = await this.db.query(
       `SELECT c.id, c.title, c.description, c.thumbnail_url AS "thumbnailUrl",
               c.price_paise AS "pricePaise", c.original_price_paise AS "originalPricePaise",
-              c.validity_days AS "validityDays", c.access_type AS "accessType",
+              c.validity_days AS "validityDays", c.validity_label AS "validityLabel",
+              CASE WHEN c.original_price_paise > c.price_paise AND c.original_price_paise > 0
+                THEN round(((c.original_price_paise - c.price_paise)::numeric / c.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
+              c.access_type AS "accessType",
               c.course_type AS "courseType", c.stage_label AS "stageLabel",
               c.total_lectures AS "totalLectures", c.total_duration_sec AS "totalDurationSec",
               c.rating_avg AS "ratingAvg", c.rating_count AS "ratingCount",
@@ -566,7 +597,7 @@ export class PublicController {
     );
     if (!course) throw new NotFoundException('Course not found');
 
-    const [sections, lectures] = await Promise.all([
+    const [sections, lectures, liveClasses, courseTestSeries, studyNotes, currentAffairs] = await Promise.all([
       this.db.query(
         `SELECT id, title, description, sort_order AS "sortOrder"
          FROM course_sections
@@ -588,6 +619,56 @@ export class PublicController {
          ORDER BY l.sort_order ASC, l.created_at ASC`,
         [id],
       ),
+      this.db.query(
+        `SELECT lc.id, lc.title, lc.description, lc.provider, lc.starts_at AS "startsAt",
+                lc.ends_at AS "endsAt", lc.status, lc.access_type AS "accessType",
+                u.full_name AS "teacherName"
+         FROM live_classes lc
+         LEFT JOIN batches b ON b.id = lc.batch_id
+         LEFT JOIN users u ON u.id = lc.teacher_id
+         WHERE coalesce(lc.course_id, b.course_id) = $1
+         ORDER BY lc.starts_at DESC LIMIT 30`,
+        [id],
+      ),
+      this.db.query(
+        `SELECT ts.id, ts.title, ts.description, ts.access_type AS "accessType",
+                ts.default_total_marks AS "defaultTotalMarks",
+                ts.default_negative_marks AS "defaultNegativeMarks",
+                ts.original_price_paise AS "originalPricePaise",
+                ts.discount_price_paise AS "discountPricePaise",
+                ts.validity_label AS "validityLabel",
+                ts.thumbnail_url AS "thumbnailUrl",
+                (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL) AS "totalTests",
+                (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL AND lower(coalesce(t.access_type,'free')) = 'free') AS "freeTests",
+                (SELECT coalesce(json_agg(json_build_object(
+                  'id', t.id, 'title', t.title, 'durationMin', t.duration_min,
+                  'totalMarks', t.total_marks, 'marksPerQuestion', t.marks_per_question,
+                  'negativeMarks', t.negative_marks, 'accessType', lower(coalesce(t.access_type,'free'))
+                ) ORDER BY t.created_at ASC), '[]'::json)
+                 FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL) AS tests
+         FROM test_series ts
+         WHERE ts.course_id = $1 AND ts.is_published = true AND ts.deleted_at IS NULL
+         ORDER BY ts.created_at DESC LIMIT 20`,
+        [id],
+      ),
+      this.db.query(
+        `SELECT id, title, note_type AS "noteType", summary, pdf_url AS "pdfUrl",
+                access_type AS "accessType"
+         FROM study_notes
+         WHERE course_id = $1 AND status = 'published' AND deleted_at IS NULL
+         ORDER BY created_at DESC LIMIT 30`,
+        [id],
+      ),
+      this.db.query(
+        `SELECT id, category, title, summary, published_on AS "publishedOn",
+                thumbnail_url AS "thumbnailUrl", access_type AS "accessType",
+                original_price_paise AS "originalPricePaise", price_paise AS "pricePaise",
+                validity_label AS "validityLabel"
+         FROM current_affairs
+         WHERE course_id = $1 AND status = 'published'
+         ORDER BY published_on DESC, created_at DESC LIMIT 30`,
+        [id],
+      ),
     ]);
 
     const grouped = sections.map((sec: any) => ({
@@ -598,6 +679,10 @@ export class PublicController {
     return {
       ...course,
       sections: grouped,
+      liveClasses,
+      testSeries: courseTestSeries,
+      studyNotes,
+      currentAffairs,
       demoLecturesCount: lectures.filter((l: any) => l.isFreePreview).length,
       totalLecturesCount: lectures.length,
     };
@@ -658,7 +743,11 @@ export class PublicController {
                 ARRAY['en','hi']::text[]
               ) AS languages,
               ts.original_price_paise AS "originalPricePaise", ts.discount_price_paise AS "discountPricePaise",
-              ts.validity_days AS "validityDays", ts.is_featured AS "isFeatured",
+              ts.validity_days AS "validityDays", ts.validity_label AS "validityLabel",
+              CASE WHEN ts.original_price_paise > ts.discount_price_paise AND ts.original_price_paise > 0
+                THEN round(((ts.original_price_paise - ts.discount_price_paise)::numeric / ts.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
+              ts.is_featured AS "isFeatured",
               e.id AS "examId", e.name AS "examName", e.slug AS "examSlug",
               b.code AS "branchCode", b.name AS "branchName",
               (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id AND t.is_published = true AND t.deleted_at IS NULL) AS "totalTests",
@@ -692,7 +781,12 @@ export class PublicController {
                 ARRAY['en','hi']::text[]
               ) AS languages,
               ts.original_price_paise AS "originalPricePaise", ts.discount_price_paise AS "discountPricePaise",
-              ts.validity_days AS "validityDays",
+              ts.validity_days AS "validityDays", ts.validity_label AS "validityLabel",
+              ts.default_total_marks AS "defaultTotalMarks",
+              ts.default_negative_marks AS "defaultNegativeMarks",
+              CASE WHEN ts.original_price_paise > ts.discount_price_paise AND ts.original_price_paise > 0
+                THEN round(((ts.original_price_paise - ts.discount_price_paise)::numeric / ts.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
               e.id AS "examId", e.name AS "examName", e.slug AS "examSlug",
               b.code AS "branchCode", b.name AS "branchName"
        FROM test_series ts
@@ -710,7 +804,7 @@ export class PublicController {
               COALESCE(t.test_type, 'full_mock') AS "testType",
               t.paper_stage AS "paperStage", t.languages,
               (SELECT count(*)::int FROM questions q WHERE q.test_id = t.id) AS "questionCount",
-              (SELECT coalesce(sum(COALESCE(q.marks, t.marks_per_question)), 0)::numeric FROM questions q WHERE q.test_id = t.id) AS "totalMarks"
+              COALESCE(t.total_marks, (SELECT coalesce(sum(COALESCE(q.marks, t.marks_per_question)), 0)::numeric FROM questions q WHERE q.test_id = t.id)) AS "totalMarks"
        FROM tests t
        WHERE t.series_id = $1 AND t.is_published = true AND t.deleted_at IS NULL
        ORDER BY t.created_at ASC`,

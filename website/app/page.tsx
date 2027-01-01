@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import ExamIcon from '@/components/ExamIcon';
-import { api, formatDateIST, formatDuration, formatINR, getAccessToken } from '@/services/api';
+import { api, computeDiscountPercent, formatDateIST, formatDuration, formatINR, getAccessToken, resolveMediaUrl } from '@/services/api';
 import { branchUrlSegment } from '@/lib/seo';
 
 interface OverviewPayload {
@@ -75,6 +75,8 @@ interface OverviewPayload {
     pricePaise: number;
     originalPricePaise: number;
     validityDays: number;
+    validityLabel?: string;
+    discountPercent?: number;
     totalLectures: number;
     recordedVideos: number;
     liveClassesCount: number;
@@ -90,6 +92,7 @@ interface OverviewPayload {
     id: string;
     title: string;
     description: string;
+    thumbnailUrl?: string;
     accessType: string;
     totalTests: number;
     freeTests: number;
@@ -100,7 +103,9 @@ interface OverviewPayload {
     languages?: string[];
     discountPricePaise: number;
     originalPricePaise: number;
+    discountPercent?: number;
     validityDays: number;
+    validityLabel?: string;
     examName?: string;
     examSlug?: string;
     branchCode?: string;
@@ -135,7 +140,19 @@ interface OverviewPayload {
   }>;
   books: Array<{ id: string; title: string; author?: string; accessType: string; pricePaise: number; pages: number }>;
   notes: Array<{ id: string; title: string; noteType: string; accessType: string }>;
-  currentAffairs: Array<{ id: string; category: string; title: string; summary: string; publishedOn: string }>;
+  currentAffairs: Array<{
+    id: string;
+    category: string;
+    title: string;
+    summary: string;
+    publishedOn: string;
+    thumbnailUrl?: string;
+    accessType?: string;
+    originalPricePaise?: number;
+    pricePaise?: number;
+    validityLabel?: string;
+    discountPercent?: number;
+  }>;
   selections: Array<{ id: string; studentName: string; year: number; rankLabel: string; postName: string; testimonial: string }>;
   passPlans: Array<{
     id: string;
@@ -319,7 +336,7 @@ export default function HomePage() {
                   <div key={c.id} className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
                     <div>
                       {c.thumbnailUrl ? (
-                        <img src={c.thumbnailUrl} alt={c.title} loading="lazy" className="h-36 w-full object-cover" />
+                        <img src={resolveMediaUrl(c.thumbnailUrl)} alt={c.title} loading="lazy" className="h-36 w-full object-cover" />
                       ) : (
                         <div className="flex h-36 items-center justify-center bg-gradient-to-br from-indigo-50 to-teal-50 text-primary dark:from-slate-800 dark:to-slate-800">
                           <PlayCircle className="h-11 w-11" />
@@ -350,9 +367,22 @@ export default function HomePage() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 dark:border-slate-800">
-                      <span className="text-sm font-black">{c.pricePaise === 0 ? 'FREE' : formatINR(c.pricePaise)}</span>
-                      <Link href={`/courses/${c.id}`} className="rounded-lg bg-primary px-3 py-1.5 text-[11px] font-bold text-white hover:bg-primary-dark">
+                    <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+                      <div>
+                        {computeDiscountPercent(c.originalPricePaise, c.pricePaise) > 0 && (
+                          <div className="flex items-center gap-1 text-[10px]">
+                            <span className="text-slate-400 line-through">{formatINR(c.originalPricePaise)}</span>
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                              ({c.discountPercent || computeDiscountPercent(c.originalPricePaise, c.pricePaise)}% OFF)
+                            </span>
+                          </div>
+                        )}
+                        <p className="text-sm font-black">
+                          {c.pricePaise === 0 ? 'FREE' : formatINR(c.pricePaise)}
+                          {c.validityLabel ? <span className="text-[11px] font-bold"> for {c.validityLabel}</span> : null}
+                        </p>
+                      </div>
+                      <Link href={`/courses/${c.id}`} className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-[11px] font-bold text-white hover:bg-primary-dark">
                         View Course
                       </Link>
                     </div>
@@ -382,6 +412,9 @@ export default function HomePage() {
               return (
                 <div key={ts.id} className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-500 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
                   <div className="space-y-2.5">
+                    {ts.thumbnailUrl && (
+                      <img src={resolveMediaUrl(ts.thumbnailUrl)} alt={ts.title} loading="lazy" className="h-28 w-full rounded-xl object-cover" />
+                    )}
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40">
                         <ClipboardCheck className="h-5 w-5" />
@@ -402,9 +435,25 @@ export default function HomePage() {
                       <p>Languages: {(ts.languages || ['en', 'hi']).map((l) => l.toUpperCase()).join(', ')}</p>
                     </div>
                   </div>
-                  <Link href={`/test-series/${ts.id}`} className="mt-3 inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white hover:bg-emerald-700">
-                    View Test Series
-                  </Link>
+                  <div className="mt-3 space-y-2">
+                    <div>
+                      {computeDiscountPercent(ts.originalPricePaise, ts.discountPricePaise) > 0 && (
+                        <div className="flex items-center gap-1 text-[10px]">
+                          <span className="text-slate-400 line-through">{formatINR(ts.originalPricePaise)}</span>
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                            ({ts.discountPercent || computeDiscountPercent(ts.originalPricePaise, ts.discountPricePaise)}% OFF)
+                          </span>
+                        </div>
+                      )}
+                      <p className="text-sm font-black">
+                        {ts.accessType === 'FREE' || Number(ts.discountPricePaise || 0) === 0 ? 'FREE' : formatINR(ts.discountPricePaise)}
+                        {ts.validityLabel ? <span className="text-[11px] font-bold"> for {ts.validityLabel}</span> : null}
+                      </p>
+                    </div>
+                    <Link href={`/test-series/${ts.id}`} className="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+                      View Test Series
+                    </Link>
+                  </div>
                 </div>
               );
             })}
@@ -560,13 +609,41 @@ export default function HomePage() {
             <Link href="/current-affairs" className="text-xs font-bold text-primary hover:underline">Read All →</Link>
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {data.currentAffairs.slice(0, 3).map((ca) => (
-              <Link key={ca.id} href="/current-affairs" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-primary dark:border-slate-800 dark:bg-slate-900">
-                <p className="text-[10px] font-bold uppercase text-primary">{ca.category} · {formatDateIST(ca.publishedOn)}</p>
-                <h3 className="mt-1 line-clamp-2 text-sm font-bold">{ca.title}</h3>
-                {ca.summary && <p className="mt-1 line-clamp-2 text-xs text-ink-muted">{ca.summary}</p>}
-              </Link>
-            ))}
+            {data.currentAffairs.slice(0, 3).map((ca) => {
+              const isFree = !ca.accessType || ca.accessType === 'free' || Number(ca.pricePaise || 0) === 0;
+              const pct = ca.discountPercent || computeDiscountPercent(ca.originalPricePaise, ca.pricePaise);
+              return (
+                <Link key={ca.id} href="/current-affairs" className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-primary dark:border-slate-800 dark:bg-slate-900">
+                  <div>
+                    {ca.thumbnailUrl && (
+                      <img src={resolveMediaUrl(ca.thumbnailUrl)} alt={ca.title} loading="lazy" className="mb-2.5 h-28 w-full rounded-xl object-cover" />
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-bold uppercase text-primary">{ca.category} · {formatDateIST(ca.publishedOn)}</p>
+                      <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${isFree ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                        {isFree ? 'FREE' : String(ca.accessType).toUpperCase()}
+                      </span>
+                    </div>
+                    <h3 className="mt-1 line-clamp-2 text-sm font-bold">{ca.title}</h3>
+                    {ca.summary && <p className="mt-1 line-clamp-2 text-xs text-ink-muted">{ca.summary}</p>}
+                  </div>
+                  {(pct > 0 || !isFree) && (
+                    <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      {pct > 0 && (
+                        <div className="flex items-center gap-1 text-[10px]">
+                          <span className="text-slate-400 line-through">{formatINR(ca.originalPricePaise)}</span>
+                          <span className="font-bold text-emerald-600">({pct}% OFF)</span>
+                        </div>
+                      )}
+                      <p className="text-xs font-black">
+                        {isFree ? 'FREE' : formatINR(ca.pricePaise)}
+                        {ca.validityLabel ? <span className="font-bold"> for {ca.validityLabel}</span> : null}
+                      </p>
+                    </div>
+                  )}
+                </Link>
+              );
+            })}
           </div>
         </section>
       ),

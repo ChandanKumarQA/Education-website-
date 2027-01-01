@@ -6,6 +6,8 @@ import { useParams } from 'next/navigation';
 import { CheckCircle2, RefreshCw, Upload } from 'lucide-react';
 import FinanceOrdersView from '@/components/admin/FinanceOrdersView';
 import CourseAccessView from '@/components/admin/CourseAccessView';
+import AdminCoursesView from '@/components/admin/AdminCoursesView';
+import AdminBatchesView from '@/components/admin/AdminBatchesView';
 import { api, authed, formatDateIST, formatINR } from '@/services/api';
 
 const ENDPOINT_MAP: Record<string, string> = {
@@ -65,7 +67,7 @@ export default function AdminSectionPage() {
   const [csvText, setCsvText] = useState('');
 
   async function load() {
-    if (section === 'course-access' || ['course-orders', 'payments', 'successful-payments', 'pending-payments', 'failed-payments', 'refunds', 'revenue-reports'].includes(section)) {
+    if (section === 'courses' || section === 'batches' || section === 'course-access' || ['course-orders', 'payments', 'successful-payments', 'pending-payments', 'failed-payments', 'refunds', 'revenue-reports'].includes(section)) {
       setLoading(false);
       return;
     }
@@ -97,6 +99,8 @@ export default function AdminSectionPage() {
     setTimeout(() => setToast(null), 3000);
   }
 
+  if (section === 'courses') return <AdminCoursesView />;
+  if (section === 'batches') return <AdminBatchesView />;
   if (section === 'course-access') return <CourseAccessView />;
   const financeStatusMap: Record<string, string> = {
     'course-orders': 'all',

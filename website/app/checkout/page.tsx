@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ShieldCheck, ArrowRight, Tag, Loader2 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import PaymentMethodsPanel, { PaymentMethodTab } from '@/components/PaymentMethodsPanel';
-import { api, authed, token, Course } from '@/services/api';
+import { api, authed, computeDiscountPercent, token, Course, resolveMediaUrl } from '@/services/api';
 
 function CheckoutContent() {
   const params = useSearchParams();
@@ -87,7 +87,11 @@ function CheckoutContent() {
   }
 
   const priceRupees = Math.round(course.pricePaise / 100);
-  const originalRupees = Math.round(priceRupees * 1.4);
+  const originalRupees = course.originalPricePaise && course.originalPricePaise > course.pricePaise
+    ? Math.round(course.originalPricePaise / 100)
+    : priceRupees;
+  const offPct = computeDiscountPercent(course.originalPricePaise, course.pricePaise);
+  const imgSrc = resolveMediaUrl(course.thumbnailUrl);
 
   return (
     <AppShell>
@@ -101,15 +105,30 @@ function CheckoutContent() {
             </p>
 
             <div className="mt-4 flex flex-col gap-4 rounded-xl border border-slate-100 bg-surface p-4 dark:border-slate-800 dark:bg-slate-800/50 sm:flex-row sm:items-center">
-              <div className="flex h-20 w-full shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-secondary to-primary text-xs font-bold text-white sm:w-32">
-                PrepArena
-              </div>
+              {imgSrc ? (
+                <img src={imgSrc} alt={course.title} className="h-24 w-24 shrink-0 rounded-xl object-cover" />
+              ) : (
+                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-secondary to-primary text-xs font-bold text-white">
+                  PrepArena
+                </div>
+              )}
               <div>
                 <h2 className="text-base font-bold text-ink dark:text-white">{course.title}</h2>
-                <p className="mt-0.5 text-xs text-ink-muted">Validity: Exact 365 Days (365 × 24h from purchase confirmation)</p>
-                <p className="mt-1 text-sm font-bold text-primary">
-                  {course.pricePaise === 0 ? 'Free' : `₹${priceRupees.toLocaleString('en-IN')}`}
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  Validity: {course.validityLabel || `${course.validityDays || 365} Days`}
                 </p>
+                <div className="mt-1.5 space-y-0.5">
+                  {offPct > 0 && (
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="text-ink-muted line-through">₹{originalRupees.toLocaleString('en-IN')}</span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">({offPct}% OFF)</span>
+                    </div>
+                  )}
+                  <p className="text-sm font-extrabold text-primary">
+                    {course.pricePaise === 0 ? 'Free' : `₹${priceRupees.toLocaleString('en-IN')}`}
+                    {course.validityLabel ? ` for ${course.validityLabel}` : ''}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -144,14 +163,18 @@ function CheckoutContent() {
           </div>
 
           <div className="space-y-2.5 border-t border-slate-100 pt-4 text-xs dark:border-slate-800">
-            <div className="flex justify-between text-ink-muted">
-              <span>Original Price</span>
-              <span className="line-through">₹{originalRupees.toLocaleString('en-IN')}</span>
-            </div>
-            <div className="flex justify-between text-emerald-600">
-              <span>Discount</span>
-              <span>-₹{(originalRupees - priceRupees).toLocaleString('en-IN')}</span>
-            </div>
+            {offPct > 0 && (
+              <>
+                <div className="flex justify-between text-ink-muted">
+                  <span>Original Price</span>
+                  <span className="line-through">₹{originalRupees.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between text-emerald-600">
+                  <span>Offer Discount ({offPct}% OFF)</span>
+                  <span>-₹{(originalRupees - priceRupees).toLocaleString('en-IN')}</span>
+                </div>
+              </>
+            )}
             <div className="flex justify-between text-ink-muted">
               <span>Selected Method</span>
               <span className="font-bold uppercase text-ink dark:text-white">{method}</span>

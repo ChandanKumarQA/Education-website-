@@ -48,6 +48,10 @@ export interface Course {
   title: string;
   description?: string;
   pricePaise: number;
+  originalPricePaise?: number;
+  validityDays?: number;
+  validityLabel?: string;
+  discountPercent?: number;
   thumbnailUrl?: string;
 }
 
@@ -141,6 +145,59 @@ export function safeNextPath(raw?: string | null): string | null {
     return null;
   }
   return trimmed;
+}
+
+export function computeDiscountPercent(
+  originalPaise?: number | string | null,
+  sellingPaise?: number | string | null,
+): number {
+  const orig = Number(originalPaise || 0);
+  const price = Number(sellingPaise || 0);
+  if (orig <= 0 || orig <= price) return 0;
+  return Math.round(((orig - price) / orig) * 100);
+}
+
+export function resolveMediaUrl(url?: string | null): string {
+  if (!url) return '';
+  const trimmed = String(url).trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('data:image/')) return trimmed;
+  const origin = API_BASE.replace(/\/api\/v1\/?$/, '');
+  if (trimmed.startsWith('/api/v1/')) return `${origin}${trimmed}`;
+  return `${API_BASE}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+}
+
+export async function uploadAdminImage(file: File): Promise<{
+  id: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  url: string;
+  relativePath: string;
+}> {
+  const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+  const lower = file.name.toLowerCase();
+  const extOk = /\.(png|jpe?g|webp|gif)$/.test(lower);
+  if (!allowed.includes(file.type) && !extOk) {
+    throw new Error('Only PNG, JPG/JPEG, WEBP, and GIF images are allowed.');
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('Image size must be 5 MB or smaller.');
+  }
+  const base64Data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.readAsDataURL(file);
+  });
+  return authed('/admin/v2/images/upload', {
+    method: 'POST',
+    body: JSON.stringify({
+      filename: file.name,
+      mimeType: file.type,
+      base64Data,
+    }),
+  });
 }
 
 export function formatDuration(seconds?: number | null): string {

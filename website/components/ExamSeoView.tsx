@@ -13,7 +13,7 @@ import {
 import AppShell from '@/components/AppShell';
 import Breadcrumbs from '@/components/Breadcrumbs';
 import { branchUrlSegment, SeoOverride } from '@/lib/seo';
-import { formatDuration, formatINR } from '@/services/api';
+import { computeDiscountPercent, formatDuration, formatINR, resolveMediaUrl } from '@/services/api';
 
 export default function ExamSeoView({
   data,
@@ -203,25 +203,43 @@ export default function ExamSeoView({
                   href={`/courses/${c.id}`}
                   className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-card hover:border-primary dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap gap-1.5">
-                      {c.branchCode && (
-                        <span className="rounded bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">{c.branchCode}</span>
-                      )}
-                      {c.demoLecturesCount > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                          <PlayCircle className="h-3 w-3" /> {c.demoLecturesCount} Free Demo
-                        </span>
-                      )}
+                  <div className="flex items-start gap-3">
+                    {c.thumbnailUrl && (
+                      <img src={resolveMediaUrl(c.thumbnailUrl)} alt={c.title} className="h-20 w-20 shrink-0 rounded-xl object-cover" />
+                    )}
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        {c.branchCode && (
+                          <span className="rounded bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">{c.branchCode}</span>
+                        )}
+                        {c.demoLecturesCount > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            <PlayCircle className="h-3 w-3" /> {c.demoLecturesCount} Free Demo
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-sm font-bold text-ink dark:text-white">{c.title}</h3>
+                      <p className="text-[11px] text-ink-muted">
+                        {c.teacherName || 'PrepArena Faculty'} · {c.totalLectures} lectures · {formatDuration(c.totalDurationSec)}
+                      </p>
                     </div>
-                    <h3 className="text-sm font-bold text-ink dark:text-white">{c.title}</h3>
-                    <p className="text-[11px] text-ink-muted">
-                      {c.teacherName || 'PrepArena Faculty'} · {c.totalLectures} lectures · {formatDuration(c.totalDurationSec)}
-                    </p>
                   </div>
-                  <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-xs dark:border-slate-800">
-                    <span className="font-black">{c.pricePaise === 0 ? 'FREE' : formatINR(c.pricePaise)}</span>
-                    <span className="font-bold text-primary">View Course →</span>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs dark:border-slate-800">
+                    <div>
+                      {computeDiscountPercent(c.originalPricePaise, c.pricePaise) > 0 && (
+                        <div className="flex items-center gap-1 text-[10px]">
+                          <span className="text-slate-400 line-through">{formatINR(c.originalPricePaise)}</span>
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                            ({c.discountPercent || computeDiscountPercent(c.originalPricePaise, c.pricePaise)}% OFF)
+                          </span>
+                        </div>
+                      )}
+                      <span className="font-black">
+                        {c.pricePaise === 0 ? 'FREE' : formatINR(c.pricePaise)}
+                        {c.validityLabel ? <span className="font-bold"> for {c.validityLabel}</span> : null}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-bold text-primary">View Course →</span>
                   </div>
                 </Link>
               ))}
@@ -245,6 +263,9 @@ export default function ExamSeoView({
                   className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-card hover:border-primary dark:border-slate-800 dark:bg-slate-900"
                 >
                   <div className="space-y-2">
+                    {ts.thumbnailUrl && (
+                      <img src={resolveMediaUrl(ts.thumbnailUrl)} alt={ts.title} className="h-28 w-full rounded-xl object-cover" />
+                    )}
                     <div className="flex items-center justify-between">
                       <span className="rounded bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
                         {ts.branchCode || 'All Branches'}
@@ -258,9 +279,22 @@ export default function ExamSeoView({
                       {ts.totalTests} tests · {ts.freeTests} free · {ts.paidTests} paid · {ts.validityDays || 365}d validity
                     </p>
                   </div>
-                  <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-xs dark:border-slate-800">
-                    <span className="font-black">{ts.discountPricePaise > 0 ? formatINR(ts.discountPricePaise) : 'FREE'}</span>
-                    <span className="font-bold text-primary">Open Series →</span>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs dark:border-slate-800">
+                    <div>
+                      {computeDiscountPercent(ts.originalPricePaise, ts.discountPricePaise) > 0 && (
+                        <div className="flex items-center gap-1 text-[10px]">
+                          <span className="text-slate-400 line-through">{formatINR(ts.originalPricePaise)}</span>
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                            ({ts.discountPercent || computeDiscountPercent(ts.originalPricePaise, ts.discountPricePaise)}% OFF)
+                          </span>
+                        </div>
+                      )}
+                      <span className="font-black">
+                        {ts.accessType === 'FREE' || Number(ts.discountPricePaise || 0) === 0 ? 'FREE' : formatINR(ts.discountPricePaise)}
+                        {ts.validityLabel ? <span className="font-bold"> for {ts.validityLabel}</span> : null}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-bold text-primary">Open Series →</span>
                   </div>
                 </Link>
               ))}

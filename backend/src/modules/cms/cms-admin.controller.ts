@@ -60,12 +60,23 @@ export class CmsAdminController {
   // =========================================================
 
   @Get('test-series')
-  listTestSeries(@Query('search') search?: string, @Query('examId') examId?: string) {
+  listTestSeries(
+    @Query('search') search?: string,
+    @Query('examId') examId?: string,
+    @Query('courseId') courseId?: string,
+  ) {
     return this.db.query(
       `SELECT ts.id, ts.title, ts.description, ts.category, ts.access_type AS "accessType",
+              ts.course_id AS "courseId",
+              ts.default_total_marks AS "defaultTotalMarks",
+              ts.default_negative_marks AS "defaultNegativeMarks",
               ts.original_price_paise AS "originalPricePaise", ts.discount_price_paise AS "discountPricePaise",
               ts.thumbnail_url AS "thumbnailUrl", ts.exam_id AS "examId", ts.branch_id AS "branchId",
               ts.subject_id AS "subjectId", ts.category_id AS "categoryId", ts.validity_days AS "validityDays",
+              ts.validity_label AS "validityLabel",
+              CASE WHEN ts.original_price_paise > ts.discount_price_paise AND ts.original_price_paise > 0
+                THEN round(((ts.original_price_paise - ts.discount_price_paise)::numeric / ts.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
               ts.is_published AS "isPublished", ts.status,
               ts.scheduled_publish_at AS "scheduledPublishAt", ts.created_at AS "createdAt",
               e.name AS "examName", ec.name AS "categoryName",
@@ -81,8 +92,9 @@ export class CmsAdminController {
        WHERE ts.deleted_at IS NULL
          AND ($1::text IS NULL OR ts.title ILIKE '%' || $1 || '%' OR COALESCE(e.name, '') ILIKE '%' || $1 || '%')
          AND ($2::uuid IS NULL OR ts.exam_id = $2::uuid)
+         AND ($3::uuid IS NULL OR ts.course_id = $3::uuid)
        ORDER BY (CASE WHEN ts.title ILIKE '[DEMO]%' THEN 1 ELSE 0 END) ASC, ts.created_at DESC`,
-      [search?.trim() || null, examId || null],
+      [search?.trim() || null, examId || null, courseId || null],
     );
   }
 
@@ -95,24 +107,33 @@ export class CmsAdminController {
     const row = await this.db.tx(async (c) => {
       const { rows: [created] } = await c.query(
         `INSERT INTO test_series
-         (title, description, exam_id, branch_id, subject_id, category_id, category, access_type,
-          original_price_paise, discount_price_paise, thumbnail_url, validity_days,
+         (title, description, course_id, exam_id, branch_id, subject_id, category_id, category, access_type,
+          default_total_marks, default_negative_marks,
+          original_price_paise, discount_price_paise, thumbnail_url, validity_days, validity_label,
           is_published, status, scheduled_publish_at, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
-         RETURNING id, title, exam_id AS "examId", branch_id AS "branchId", status, is_published AS "isPublished"`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+         RETURNING id, title, course_id AS "courseId", exam_id AS "examId", branch_id AS "branchId",
+                   default_total_marks AS "defaultTotalMarks", default_negative_marks AS "defaultNegativeMarks",
+                   status, is_published AS "isPublished"`,
         [
           d.title.trim(),
           d.description || '',
+          d.courseId || null,
           examId,
           branchId,
           d.subjectId || null,
           d.categoryId || null,
           d.category || (d.accessType === 'FREE' ? 'free' : 'paid'),
           d.accessType || 'FREE',
-          Number(d.originalPricePaise || 0),
-          Number(d.discountPricePaise ?? d.originalPricePaise ?? 0),
-          d.thumbnailUrl || null,
+          d.defaultTotalMarks != null && d.defaultTotalMarks !== '' ? Math.max(0, Number(d.defaultTotalMarks)) : null,
+          d.defaultNegativeMarks != null && d.defaultNegativeMarks !== '' ? Math.max(0, Number(d.defaultNegativeMarks)) : null,
+          Math.max(0, Number(d.originalPricePaise || 0)),
+          String(d.accessType || 'FREE').toUpperCase() === 'FREE'
+            ? 0
+            : Math.max(0, Number(d.discountPricePaise ?? d.originalPricePaise ?? 0)),
+          d.thumbnailUrl?.trim() || null,
           d.validityDays ? Number(d.validityDays) : 365,
+          d.validityLabel?.trim() || null,
           isPub,
           d.status || (isPub ? 'published' : 'draft'),
           d.scheduledPublishAt || null,
@@ -159,13 +180,20 @@ export class CmsAdminController {
            access_type = COALESCE($8, access_type),
            original_price_paise = COALESCE($9, original_price_paise),
            discount_price_paise = COALESCE($10, discount_price_paise),
-           thumbnail_url = COALESCE($11, thumbnail_url),
-           status = COALESCE($12, status),
-           is_published = $13,
-           scheduled_publish_at = COALESCE($14, scheduled_publish_at),
+           thumbnail_url = CASE WHEN $11::boolean THEN NULLIF($12, '') ELSE thumbnail_url END,
+           validity_days = COALESCE($13, validity_days),
+           validity_label = CASE WHEN $14::boolean THEN NULLIF($15, '') ELSE validity_label END,
+           status = COALESCE($16, status),
+           is_published = $17,
+           scheduled_publish_at = COALESCE($18, scheduled_publish_at),
+           course_id = CASE WHEN $19::boolean THEN NULLIF($20, '')::uuid ELSE course_id END,
+           default_total_marks = CASE WHEN $21::boolean THEN $22::numeric ELSE default_total_marks END,
+           default_negative_marks = CASE WHEN $23::boolean THEN $24::numeric ELSE default_negative_marks END,
            updated_at = now()
          WHERE id = $1
-         RETURNING id, title, exam_id AS "examId", branch_id AS "branchId", status, is_published AS "isPublished"`,
+         RETURNING id, title, course_id AS "courseId", exam_id AS "examId", branch_id AS "branchId",
+                   default_total_marks AS "defaultTotalMarks", default_negative_marks AS "defaultNegativeMarks",
+                   status, is_published AS "isPublished"`,
         [
           id,
           d.title ?? null,
@@ -175,12 +203,24 @@ export class CmsAdminController {
           d.subjectId ?? null,
           d.categoryId ?? null,
           d.accessType ?? null,
-          d.originalPricePaise != null ? Number(d.originalPricePaise) : null,
-          d.discountPricePaise != null ? Number(d.discountPricePaise) : null,
-          d.thumbnailUrl ?? null,
+          d.originalPricePaise != null ? Math.max(0, Number(d.originalPricePaise)) : null,
+          String(d.accessType || '').toUpperCase() === 'FREE'
+            ? 0
+            : (d.discountPricePaise != null ? Math.max(0, Number(d.discountPricePaise)) : null),
+          'thumbnailUrl' in d,
+          d.thumbnailUrl?.trim() ?? '',
+          d.validityDays != null ? Number(d.validityDays) : null,
+          'validityLabel' in d,
+          d.validityLabel?.trim() ?? '',
           d.status ?? null,
           isPub,
           d.scheduledPublishAt ?? null,
+          'courseId' in d,
+          String(d.courseId ?? '').trim(),
+          'defaultTotalMarks' in d,
+          d.defaultTotalMarks != null && d.defaultTotalMarks !== '' ? Math.max(0, Number(d.defaultTotalMarks)) : null,
+          'defaultNegativeMarks' in d,
+          d.defaultNegativeMarks != null && d.defaultNegativeMarks !== '' ? Math.max(0, Number(d.defaultNegativeMarks)) : null,
         ],
       );
 
@@ -220,8 +260,8 @@ export class CmsAdminController {
       const { rows: [copy] } = await c.query(
         `INSERT INTO test_series
          (title, description, exam_id, branch_id, subject_id, category_id, category, access_type,
-          original_price_paise, discount_price_paise, thumbnail_url, validity_days, is_published, status, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,false,'draft',$13)
+          original_price_paise, discount_price_paise, thumbnail_url, validity_days, validity_label, is_published, status, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,false,'draft',$14)
          RETURNING id, title, status`,
         [
           `${src.title} (Copy)`,
@@ -236,6 +276,7 @@ export class CmsAdminController {
           src.discount_price_paise,
           src.thumbnail_url,
           src.validity_days,
+          src.validity_label ?? null,
           u.id,
         ],
       );
@@ -284,6 +325,7 @@ export class CmsAdminController {
   listSeriesTests(@Param('id', ParseUUIDPipe) id: string) {
     return this.db.query(
       `SELECT t.id, t.title, t.duration_min AS "durationMin", t.marks_per_question AS "marksPerQuestion",
+              t.total_marks AS "totalMarks",
               t.negative_marks AS "negativeMarks", t.access_type AS "accessType", t.test_type AS "testType",
               t.is_published AS "isPublished", t.status, t.starts_at AS "startsAt", t.ends_at AS "endsAt",
               t.scheduled_publish_at AS "scheduledPublishAt", t.instructions,
@@ -301,25 +343,37 @@ export class CmsAdminController {
   async createTestInSeries(@Param('id', ParseUUIDPipe) seriesId: string, @Body() d: any, @CurrentUser() u: AuthUser) {
     if (!d.title?.trim()) throw new BadRequestException('Test title is required');
     const [series] = await this.db.query(
-      `SELECT id, exam_id, branch_id FROM test_series WHERE id = $1 AND deleted_at IS NULL`,
+      `SELECT id, course_id, exam_id, branch_id, default_total_marks, default_negative_marks
+       FROM test_series WHERE id = $1 AND deleted_at IS NULL`,
       [seriesId],
     );
     if (!series) throw new NotFoundException('Test series not found');
     const isPub = d.status === 'published' || Boolean(d.isPublished);
+    const totalMarks =
+      d.totalMarks != null && d.totalMarks !== ''
+        ? Math.max(0, Number(d.totalMarks))
+        : (series.default_total_marks != null ? Number(series.default_total_marks) : null);
+    const negativeMarks =
+      d.negativeMarks != null && d.negativeMarks !== ''
+        ? Math.max(0, Number(d.negativeMarks))
+        : (series.default_negative_marks != null ? Number(series.default_negative_marks) : 0.5);
     const [row] = await this.db.query(
       `INSERT INTO tests
-       (series_id, exam_id, branch_id, title, duration_min, marks_per_question, negative_marks, access_type,
+       (series_id, course_id, exam_id, branch_id, title, duration_min, total_marks, marks_per_question, negative_marks, access_type,
         test_type, instructions, starts_at, ends_at, scheduled_publish_at, is_published, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-       RETURNING id, title, status, is_published AS "isPublished"`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+       RETURNING id, title, total_marks AS "totalMarks", negative_marks AS "negativeMarks",
+                 marks_per_question AS "marksPerQuestion", access_type AS "accessType", status, is_published AS "isPublished"`,
       [
         seriesId,
+        d.courseId || series.course_id || null,
         series.exam_id || null,
         series.branch_id || null,
         d.title.trim(),
         Number(d.durationMin || 60),
+        totalMarks,
         Number(d.marksPerQuestion ?? 2),
-        Number(d.negativeMarks ?? 0.5),
+        negativeMarks,
         d.accessType || 'free',
         d.testType || 'full_mock',
         d.instructions || null,
@@ -345,22 +399,25 @@ export class CmsAdminController {
          duration_min = COALESCE($3, duration_min),
          marks_per_question = COALESCE($4, marks_per_question),
          negative_marks = COALESCE($5, negative_marks),
-         access_type = COALESCE($6, access_type),
-         instructions = COALESCE($7, instructions),
-         starts_at = COALESCE($8, starts_at),
-         ends_at = COALESCE($9, ends_at),
-         scheduled_publish_at = COALESCE($10, scheduled_publish_at),
-         status = COALESCE($11, status),
-         is_published = $12,
+         total_marks = CASE WHEN $6::boolean THEN $7::numeric ELSE total_marks END,
+         access_type = COALESCE($8, access_type),
+         instructions = COALESCE($9, instructions),
+         starts_at = COALESCE($10, starts_at),
+         ends_at = COALESCE($11, ends_at),
+         scheduled_publish_at = COALESCE($12, scheduled_publish_at),
+         status = COALESCE($13, status),
+         is_published = $14,
          updated_at = now()
        WHERE id = $1
-       RETURNING id, title, status, is_published AS "isPublished"`,
+       RETURNING id, title, total_marks AS "totalMarks", negative_marks AS "negativeMarks", status, is_published AS "isPublished"`,
       [
         id,
         d.title ?? null,
         d.durationMin != null ? Number(d.durationMin) : null,
         d.marksPerQuestion != null ? Number(d.marksPerQuestion) : null,
-        d.negativeMarks != null ? Number(d.negativeMarks) : null,
+        d.negativeMarks != null ? Math.max(0, Number(d.negativeMarks)) : null,
+        'totalMarks' in d,
+        d.totalMarks != null && d.totalMarks !== '' ? Math.max(0, Number(d.totalMarks)) : null,
         d.accessType ?? null,
         d.instructions ?? null,
         d.startsAt ?? null,
@@ -533,9 +590,15 @@ export class CmsAdminController {
   @Get('courses')
   listCourses() {
     return this.db.query(
-      `SELECT c.id, c.title, c.description, c.price_paise AS "pricePaise", c.thumbnail_url AS "thumbnailUrl",
+      `SELECT c.id, c.title, c.description, c.price_paise AS "pricePaise",
+              c.original_price_paise AS "originalPricePaise",
+              c.validity_days AS "validityDays", c.validity_label AS "validityLabel",
+              c.thumbnail_url AS "thumbnailUrl",
               c.exam_id AS "examId", c.subject_id AS "subjectId", c.teacher_id AS "teacherId",
               c.access_type AS "accessType", c.status, c.is_published AS "isPublished",
+              CASE WHEN c.original_price_paise > c.price_paise AND c.original_price_paise > 0
+                THEN round(((c.original_price_paise - c.price_paise)::numeric / c.original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
               e.name AS "examName", s.name AS "subjectName", t.full_name AS "teacherName",
               (SELECT count(*)::int FROM course_sections cs WHERE cs.course_id = c.id AND cs.deleted_at IS NULL) AS "sectionsCount",
               (SELECT count(*)::int FROM course_lectures cl WHERE cl.course_id = c.id AND cl.deleted_at IS NULL) AS "lecturesCount"
@@ -552,15 +615,23 @@ export class CmsAdminController {
   async createCourse(@Body() d: any, @CurrentUser() u: AuthUser) {
     if (!d.title?.trim()) throw new BadRequestException('Course title is required');
     const isPub = d.status === 'published' || Boolean(d.isPublished);
+    const pricePaise = Math.max(0, Math.round(Number(d.pricePaise || 0)));
+    const originalPricePaise = Math.max(0, Math.round(Number(d.originalPricePaise ?? 0)));
+    const validityDays = d.validityDays ? Math.max(1, Math.round(Number(d.validityDays))) : 365;
     const [row] = await this.db.query(
-      `INSERT INTO courses (title, description, price_paise, thumbnail_url, exam_id, subject_id, teacher_id, access_type, status, is_published, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-       RETURNING id, title, status, is_published AS "isPublished"`,
+      `INSERT INTO courses (title, description, price_paise, original_price_paise, validity_days, validity_label, thumbnail_url, exam_id, subject_id, teacher_id, access_type, status, is_published, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+       RETURNING id, title, price_paise AS "pricePaise", original_price_paise AS "originalPricePaise",
+                 validity_days AS "validityDays", validity_label AS "validityLabel",
+                 thumbnail_url AS "thumbnailUrl", status, is_published AS "isPublished"`,
       [
         d.title.trim(),
         d.description || '',
-        Number(d.pricePaise || 0),
-        d.thumbnailUrl || null,
+        pricePaise,
+        originalPricePaise,
+        validityDays,
+        d.validityLabel?.trim() || null,
+        d.thumbnailUrl?.trim() || null,
         d.examId || null,
         d.subjectId || null,
         d.teacherId || null,
@@ -571,6 +642,67 @@ export class CmsAdminController {
       ],
     );
     await this.audit(u, 'course.create', 'courses', row.id, d);
+    return row;
+  }
+
+  @Patch('courses/:id')
+  async updateCourse(@Param('id', ParseUUIDPipe) id: string, @Body() d: any, @CurrentUser() u: AuthUser) {
+    const [before] = await this.db.query(`SELECT * FROM courses WHERE id = $1 AND deleted_at IS NULL`, [id]);
+    if (!before) throw new NotFoundException('Course not found');
+    const nextIsPub =
+      d.status === 'published'
+        ? true
+        : d.status === 'draft' || d.status === 'unpublished'
+          ? false
+          : d.isPublished != null
+            ? Boolean(d.isPublished)
+            : before.is_published;
+    const nextStatus =
+      d.status ?? (d.isPublished === true ? 'published' : d.isPublished === false ? 'unpublished' : before.status);
+
+    const [row] = await this.db.query(
+      `UPDATE courses SET
+         title = COALESCE($2, title),
+         description = COALESCE($3, description),
+         price_paise = COALESCE($4, price_paise),
+         original_price_paise = COALESCE($5, original_price_paise),
+         validity_days = COALESCE($6, validity_days),
+         validity_label = CASE WHEN $7::boolean THEN NULLIF($8, '') ELSE validity_label END,
+         thumbnail_url = CASE WHEN $9::boolean THEN NULLIF($10, '') ELSE thumbnail_url END,
+         exam_id = CASE WHEN $11::boolean THEN NULLIF($12, '')::uuid ELSE exam_id END,
+         subject_id = CASE WHEN $13::boolean THEN NULLIF($14, '')::uuid ELSE subject_id END,
+         teacher_id = CASE WHEN $15::boolean THEN NULLIF($16, '')::uuid ELSE teacher_id END,
+         access_type = COALESCE($17, access_type),
+         status = $18,
+         is_published = $19,
+         updated_at = now()
+       WHERE id = $1 AND deleted_at IS NULL
+       RETURNING id, title, description, price_paise AS "pricePaise", original_price_paise AS "originalPricePaise",
+                 validity_days AS "validityDays", validity_label AS "validityLabel",
+                 thumbnail_url AS "thumbnailUrl", access_type AS "accessType", status, is_published AS "isPublished"`,
+      [
+        id,
+        d.title != null ? String(d.title).trim() : null,
+        d.description != null ? String(d.description) : null,
+        d.pricePaise != null ? Math.max(0, Math.round(Number(d.pricePaise))) : null,
+        d.originalPricePaise != null ? Math.max(0, Math.round(Number(d.originalPricePaise))) : null,
+        d.validityDays != null ? Math.max(1, Math.round(Number(d.validityDays))) : null,
+        'validityLabel' in d,
+        String(d.validityLabel ?? '').trim(),
+        'thumbnailUrl' in d,
+        String(d.thumbnailUrl ?? '').trim(),
+        'examId' in d,
+        String(d.examId ?? '').trim(),
+        'subjectId' in d,
+        String(d.subjectId ?? '').trim(),
+        'teacherId' in d,
+        String(d.teacherId ?? '').trim(),
+        d.accessType ?? null,
+        nextStatus,
+        nextIsPub,
+      ],
+    );
+    await this.audit(u, 'course.update', 'courses', id, row, before);
     return row;
   }
 

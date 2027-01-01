@@ -456,23 +456,75 @@ export class AdminPreparenaController {
     };
   }
 
-  @Get('notes') adminNotes() {
+  @Post('images/upload')
+  @Roles('admin', 'super_admin', 'content_manager')
+  async uploadImage(
+    @Body() d: { filename?: string; mimeType?: string; base64Data?: string },
+    @CurrentUser() u: AuthUser,
+  ) {
+    const filename = String(d.filename || '').trim();
+    const rawB64 = String(d.base64Data || '').replace(/^data:[^;]+;base64,/, '').trim();
+    if (!filename || !rawB64) {
+      throw new BadRequestException('Image filename and data are required.');
+    }
+    const buf = Buffer.from(rawB64, 'base64');
+    if (buf.length === 0) throw new BadRequestException('Uploaded image is empty.');
+    if (buf.length > 5 * 1024 * 1024) {
+      throw new BadRequestException('Maximum image size is 5 MB.');
+    }
+
+    // Verify magic bytes (never allow SVG/HTML to prevent inline XSS)
+    let detectedMime: string | null = null;
+    if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 && buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a) {
+      detectedMime = 'image/png';
+    } else if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+      detectedMime = 'image/jpeg';
+    } else if (buf.length >= 6 && (buf.subarray(0, 6).toString('ascii') === 'GIF87a' || buf.subarray(0, 6).toString('ascii') === 'GIF89a')) {
+      detectedMime = 'image/gif';
+    } else if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') {
+      detectedMime = 'image/webp';
+    }
+    if (!detectedMime) {
+      throw new BadRequestException('Only PNG, JPG/JPEG, WEBP, and GIF images are allowed.');
+    }
+
+    const [row] = await this.db.query(
+      `INSERT INTO uploaded_documents (original_filename, mime_type, size_bytes, data, uploaded_by)
+       VALUES ($1,$2,$3,$4,$5)
+       RETURNING id, original_filename AS filename, mime_type AS "mimeType", size_bytes AS "sizeBytes"`,
+      [filename.slice(0, 180), detectedMime, buf.length, buf, u.id],
+    );
+    await this.audit(u, 'image.upload', 'uploaded_documents', row.id, { filename: row.filename, mimeType: detectedMime, sizeBytes: row.sizeBytes });
+    const apiBase = (process.env.PUBLIC_API_URL || '').replace(/\/$/, '');
+    const relativeUrl = `/api/v1/documents/${row.id}`;
+    return {
+      ...row,
+      url: apiBase ? `${apiBase}/documents/${row.id}` : relativeUrl,
+      relativePath: `/documents/${row.id}`,
+    };
+  }
+
+  @Get('notes') adminNotes(@Query('courseId') courseId?: string) {
     return this.db.query(
       `SELECT n.id, n.title, n.note_type AS "noteType", n.access_type AS "accessType",
-              n.pdf_url AS "pdfUrl", n.exam_id AS "examId", e.short_name AS "examShort",
+              n.pdf_url AS "pdfUrl", n.exam_id AS "examId", n.course_id AS "courseId",
+              e.short_name AS "examShort",
               n.status, n.revised_at AS "revisedAt"
        FROM study_notes n LEFT JOIN exams e ON e.id = n.exam_id
-       WHERE n.deleted_at IS NULL ORDER BY n.updated_at DESC LIMIT 250`,
+       WHERE n.deleted_at IS NULL
+         AND ($1::uuid IS NULL OR n.course_id = $1::uuid)
+       ORDER BY n.updated_at DESC LIMIT 250`,
+      [courseId || null],
     );
   }
   @Post('notes') async addNote(@Body() d: any, @CurrentUser() u: AuthUser) {
     const [row] = await this.db.query(
-      `INSERT INTO study_notes (exam_id, subject_id, title, note_type, language, summary, body, pdf_url, access_type, status, author_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'published',$10)
-       RETURNING id, title, pdf_url AS "pdfUrl"`,
-      [d.examId || null, d.subjectId || null, d.title, d.noteType || 'notes', d.language || 'en', d.summary ?? null, d.body || '', d.pdfUrl?.trim() || null, d.accessType || 'free', u.id],
+      `INSERT INTO study_notes (exam_id, subject_id, course_id, title, note_type, language, summary, body, pdf_url, access_type, status, author_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'published',$11)
+       RETURNING id, title, course_id AS "courseId", access_type AS "accessType", pdf_url AS "pdfUrl"`,
+      [d.examId || null, d.subjectId || null, d.courseId || null, d.title, d.noteType || 'notes', d.language || 'en', d.summary ?? null, d.body || '', d.pdfUrl?.trim() || null, d.accessType || 'free', u.id],
     );
-    await this.audit(u, 'note.create', 'study_notes', row.id, { title: d.title, hasFile: Boolean(d.pdfUrl) });
+    await this.audit(u, 'note.create', 'study_notes', row.id, { title: d.title, courseId: d.courseId || null, hasFile: Boolean(d.pdfUrl) });
     return row;
   }
 
@@ -495,9 +547,21 @@ export class AdminPreparenaController {
 
   // Current Affairs — Full CRUD
   @Get('current-affairs')
-  adminCA(@Query('category') category?: string, @Query('status') status?: string, @Query('search') search?: string) {
+  adminCA(
+    @Query('category') category?: string,
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+    @Query('courseId') courseId?: string,
+  ) {
     return this.db.query(
       `SELECT id, category, title, summary, body, trim(language) AS language, source_url AS "sourceUrl",
+              course_id AS "courseId",
+              thumbnail_url AS "thumbnailUrl", access_type AS "accessType",
+              original_price_paise AS "originalPricePaise", price_paise AS "pricePaise",
+              validity_days AS "validityDays", validity_label AS "validityLabel",
+              CASE WHEN original_price_paise > price_paise AND original_price_paise > 0
+                THEN round(((original_price_paise - price_paise)::numeric / original_price_paise::numeric) * 100)::int
+                ELSE 0 END AS "discountPercent",
               tags, published_on AS "publishedOn", correction_note AS "correctionNote",
               corrected_at AS "correctedAt", related_quiz_id AS "relatedQuizId",
               status, created_at AS "createdAt", updated_at AS "updatedAt"
@@ -505,8 +569,9 @@ export class AdminPreparenaController {
        WHERE ($1::text IS NULL OR category = $1)
          AND ($2::text IS NULL OR status = $2)
          AND ($3::text IS NULL OR title ILIKE '%' || $3 || '%' OR coalesce(summary,'') ILIKE '%' || $3 || '%')
+         AND ($4::uuid IS NULL OR course_id = $4::uuid)
        ORDER BY published_on DESC, created_at DESC LIMIT 250`,
-      [category || null, status || null, search?.trim() || null],
+      [category || null, status || null, search?.trim() || null, courseId || null],
     );
   }
   @Post('current-affairs')
@@ -520,18 +585,49 @@ export class AdminPreparenaController {
     const tags = Array.isArray(d.tags)
       ? d.tags.map((t: any) => String(t).trim()).filter(Boolean)
       : String(d.tags || '').split(',').map((t) => t.trim()).filter(Boolean);
+    const originalPricePaise = Math.max(0, Math.round(Number(d.originalPricePaise || 0)));
+    const rawPricePaise = Math.max(0, Math.round(Number(d.pricePaise || 0)));
+    const accessType = ['free', 'paid', 'pass'].includes(String(d.accessType || '').toLowerCase())
+      ? String(d.accessType).toLowerCase()
+      : (rawPricePaise > 0 ? 'paid' : 'free');
+    const pricePaise = accessType === 'free' ? 0 : rawPricePaise;
+    const validityDays = d.validityDays ? Math.max(1, Math.round(Number(d.validityDays))) : null;
     const [row] = await this.db.query(
-      `INSERT INTO current_affairs (category, title, summary, body, language, source_url, tags, published_on, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7::text[],coalesce($8::date, CURRENT_DATE),$9)
-       RETURNING id, category, title, published_on AS "publishedOn", status`,
-      [d.category || 'national', title, d.summary?.trim() || null, body, lang, d.sourceUrl?.trim() || null, tags, d.publishedOn || null, status],
+      `INSERT INTO current_affairs
+       (category, title, summary, body, language, source_url, tags, published_on, status,
+        course_id, thumbnail_url, access_type, original_price_paise, price_paise, validity_days, validity_label)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::text[],coalesce($8::date, CURRENT_DATE),$9,$10,$11,$12,$13,$14,$15,$16)
+       RETURNING id, category, title, course_id AS "courseId", published_on AS "publishedOn", status, access_type AS "accessType",
+                 original_price_paise AS "originalPricePaise", price_paise AS "pricePaise",
+                 thumbnail_url AS "thumbnailUrl", validity_label AS "validityLabel"`,
+      [
+        d.category || 'national',
+        title,
+        d.summary?.trim() || null,
+        body,
+        lang,
+        d.sourceUrl?.trim() || null,
+        tags,
+        d.publishedOn || null,
+        status,
+        d.courseId || null,
+        d.thumbnailUrl?.trim() || null,
+        accessType,
+        originalPricePaise,
+        pricePaise,
+        validityDays,
+        d.validityLabel?.trim() || null,
+      ],
     );
-    await this.audit(u, 'current_affairs.create', 'current_affairs', row.id, { title, status });
+    await this.audit(u, 'current_affairs.create', 'current_affairs', row.id, { title, status, accessType, pricePaise });
     return row;
   }
   @Patch('current-affairs/:id')
   async patchCA(@Param('id', ParseUUIDPipe) id: string, @Body() d: any, @CurrentUser() u: AuthUser) {
-    const [existing] = await this.db.query(`SELECT id, title, status, correction_note FROM current_affairs WHERE id = $1`, [id]);
+    const [existing] = await this.db.query(
+      `SELECT id, title, status, correction_note, access_type, price_paise FROM current_affairs WHERE id = $1`,
+      [id],
+    );
     if (!existing) throw new NotFoundException('Current affairs article not found');
     const lang = d.language !== undefined ? (d.language === 'hi' ? 'hi' : 'en') : null;
     const status = d.status !== undefined && ['draft', 'published', 'archived'].includes(d.status) ? d.status : null;
@@ -539,6 +635,14 @@ export class AdminPreparenaController {
       ? (Array.isArray(d.tags) ? d.tags.map((t: any) => String(t).trim()).filter(Boolean) : String(d.tags || '').split(',').map((t) => t.trim()).filter(Boolean))
       : null;
     const correctionChanged = d.correctionNote !== undefined && d.correctionNote !== existing.correction_note;
+    const nextAccessType = d.accessType !== undefined && ['free', 'paid', 'pass'].includes(String(d.accessType).toLowerCase())
+      ? String(d.accessType).toLowerCase()
+      : null;
+    const nextPricePaise = nextAccessType === 'free'
+      ? 0
+      : d.pricePaise !== undefined
+        ? Math.max(0, Math.round(Number(d.pricePaise || 0)))
+        : null;
     const [row] = await this.db.query(
       `UPDATE current_affairs SET
          category = coalesce($2, category),
@@ -552,9 +656,17 @@ export class AdminPreparenaController {
          status = coalesce($12, status),
          correction_note = CASE WHEN $13::boolean THEN $14 ELSE correction_note END,
          corrected_at = CASE WHEN $15::boolean THEN now() ELSE corrected_at END,
+         thumbnail_url = CASE WHEN $16::boolean THEN NULLIF($17, '') ELSE thumbnail_url END,
+         access_type = coalesce($18, access_type),
+         original_price_paise = coalesce($19, original_price_paise),
+         price_paise = coalesce($20, price_paise),
+         validity_days = CASE WHEN $21::boolean THEN $22 ELSE validity_days END,
+         validity_label = CASE WHEN $23::boolean THEN NULLIF($24, '') ELSE validity_label END,
          updated_at = now()
        WHERE id = $1
-       RETURNING id, title, category, published_on AS "publishedOn", status`,
+       RETURNING id, title, category, published_on AS "publishedOn", status,
+                 access_type AS "accessType", original_price_paise AS "originalPricePaise",
+                 price_paise AS "pricePaise", thumbnail_url AS "thumbnailUrl", validity_label AS "validityLabel"`,
       [
         id,
         d.category ?? null,
@@ -571,9 +683,18 @@ export class AdminPreparenaController {
         d.correctionNote !== undefined,
         d.correctionNote?.trim() || null,
         correctionChanged,
+        'thumbnailUrl' in d,
+        String(d.thumbnailUrl ?? '').trim(),
+        nextAccessType,
+        d.originalPricePaise !== undefined ? Math.max(0, Math.round(Number(d.originalPricePaise || 0))) : null,
+        nextPricePaise,
+        'validityDays' in d,
+        d.validityDays ? Math.max(1, Math.round(Number(d.validityDays))) : null,
+        'validityLabel' in d,
+        String(d.validityLabel ?? '').trim(),
       ],
     );
-    await this.audit(u, 'current_affairs.update', 'current_affairs', id, { status: row.status, title: row.title }, existing);
+    await this.audit(u, 'current_affairs.update', 'current_affairs', id, { status: row.status, title: row.title, accessType: row.accessType, pricePaise: row.pricePaise }, existing);
     return row;
   }
   @Delete('current-affairs/:id')
@@ -694,12 +815,17 @@ export class AdminPreparenaController {
 
   // Live Classes — Full Admin CRUD (Schedule, Stream Link, Recording Replay Link)
   @Get('live-classes')
-  adminLiveClasses(@Query('status') status?: string, @Query('search') search?: string) {
+  adminLiveClasses(
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+    @Query('courseId') courseId?: string,
+  ) {
     return this.db.query(
       `SELECT lc.id, lc.title, lc.description,
               lc.batch_id AS "batchId", b.name AS "batchName",
               coalesce(lc.course_id, b.course_id) AS "courseId", c.title AS "courseTitle",
               lc.teacher_id AS "teacherId", t.full_name AS "teacherName",
+              lc.access_type AS "accessType",
               lc.provider, lc.room_name AS "roomName", lc.meeting_reference AS "meetingReference",
               lc.starts_at AS "startsAt", lc.ends_at AS "endsAt",
               lc.recording_url_key AS "recordingUrlKey", lc.recording_enabled AS "recordingEnabled",
@@ -710,8 +836,9 @@ export class AdminPreparenaController {
        LEFT JOIN users t ON t.id = lc.teacher_id
        WHERE ($1::text IS NULL OR lc.status = $1)
          AND ($2::text IS NULL OR lc.title ILIKE '%' || $2 || '%' OR coalesce(c.title,'') ILIKE '%' || $2 || '%')
+         AND ($3::uuid IS NULL OR coalesce(lc.course_id, b.course_id) = $3::uuid)
        ORDER BY lc.starts_at DESC LIMIT 250`,
-      [status || null, search?.trim() || null],
+      [status || null, search?.trim() || null, courseId || null],
     );
   }
   @Post('live-classes')
@@ -751,13 +878,14 @@ export class AdminPreparenaController {
 
     const status = ['scheduled', 'live', 'completed', 'cancelled'].includes(d.status) ? d.status : 'scheduled';
     const provider = ['livekit', 'youtube', 'zoom', 'external'].includes(d.provider) ? d.provider : 'livekit';
+    const accessType = ['free', 'paid', 'pass'].includes(String(d.accessType || '').toLowerCase()) ? String(d.accessType).toLowerCase() : 'paid';
     const endsAtIso = d.endsAt && !Number.isNaN(new Date(d.endsAt).getTime()) ? new Date(d.endsAt).toISOString() : null;
     const [row] = await this.db.query(
       `INSERT INTO live_classes
          (batch_id, course_id, teacher_id, title, description, provider, room_name, meeting_reference,
-          starts_at, ends_at, recording_url_key, recording_enabled, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
-       RETURNING id, title, status, starts_at AS "startsAt"`,
+          starts_at, ends_at, recording_url_key, recording_enabled, status, access_type)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+       RETURNING id, title, access_type AS "accessType", status, starts_at AS "startsAt"`,
       [
         batchId,
         courseId,
@@ -772,6 +900,7 @@ export class AdminPreparenaController {
         d.recordingUrlKey?.trim() || null,
         Boolean(d.recordingEnabled),
         status,
+        accessType,
       ],
     );
     await this.audit(u, 'live_class.create', 'live_classes', row.id, { title, status, provider });
@@ -783,6 +912,9 @@ export class AdminPreparenaController {
     if (!existing) throw new NotFoundException('Live class not found');
     const status = d.status !== undefined && ['scheduled', 'live', 'completed', 'cancelled'].includes(d.status) ? d.status : null;
     const provider = d.provider !== undefined && ['livekit', 'youtube', 'zoom', 'external'].includes(d.provider) ? d.provider : null;
+    const accessType = d.accessType !== undefined && ['free', 'paid', 'pass'].includes(String(d.accessType).toLowerCase())
+      ? String(d.accessType).toLowerCase()
+      : null;
     const startsAtIso = d.startsAt && !Number.isNaN(new Date(d.startsAt).getTime()) ? new Date(d.startsAt).toISOString() : null;
     const endsAtIso = d.endsAt && !Number.isNaN(new Date(d.endsAt).getTime()) ? new Date(d.endsAt).toISOString() : null;
     const [row] = await this.db.query(
@@ -798,9 +930,10 @@ export class AdminPreparenaController {
          recording_url_key = CASE WHEN $14::boolean THEN $15 ELSE recording_url_key END,
          recording_enabled = coalesce($16, recording_enabled),
          status = coalesce($17, status),
+         access_type = coalesce($18, access_type),
          updated_at = now()
        WHERE id = $1
-       RETURNING id, title, status, starts_at AS "startsAt"`,
+       RETURNING id, title, access_type AS "accessType", status, starts_at AS "startsAt"`,
       [
         id,
         d.title !== undefined ? String(d.title).trim() : null,
@@ -814,6 +947,7 @@ export class AdminPreparenaController {
         d.recordingUrlKey !== undefined, d.recordingUrlKey?.trim() || null,
         d.recordingEnabled !== undefined ? Boolean(d.recordingEnabled) : null,
         status,
+        accessType,
       ],
     );
     await this.audit(u, 'live_class.update', 'live_classes', id, row, existing);
