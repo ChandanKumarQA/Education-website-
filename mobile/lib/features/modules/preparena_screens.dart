@@ -20,13 +20,12 @@ String _dateShort(dynamic raw) {
 // 1. TEST SERIES + DRILL INTO TESTS
 class TestSeriesListScreen extends StatelessWidget {
   final ApiClient api;
-  const TestSeriesListScreen({super.key, required this.api});
+  final bool showAppBar;
+  const TestSeriesListScreen({super.key, required this.api, this.showAppBar = true});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Test Series')),
-      body: AsyncList(
+    final body = AsyncList(
         load: () async => List<dynamic>.from((await api.dio.get('/test-series-market')).data),
         empty: 'No published test series yet.',
         item: (ctx, x) => Padding(
@@ -55,7 +54,11 @@ class TestSeriesListScreen extends StatelessWidget {
             ),
           ),
         ),
-      ),
+      );
+    if (!showAppBar) return body;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Test Series')),
+      body: body,
     );
   }
 }
@@ -326,7 +329,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
 // 4. PASS & SUBSCRIPTION PLANS
 class PassPlansScreen extends StatefulWidget {
   final ApiClient api;
-  const PassPlansScreen({super.key, required this.api});
+  final bool showAppBar;
+  const PassPlansScreen({super.key, required this.api, this.showAppBar = true});
   @override
   State<PassPlansScreen> createState() => _PassPlansScreenState();
 }
@@ -395,9 +399,7 @@ class _PassPlansScreenState extends State<PassPlansScreen> {
         );
     final planBenefits = List<dynamic>.from(selectedPlan?['benefits'] ?? catalog?['benefits'] ?? []);
     final renewalRuleText = (status?['renewalRuleText'] ?? catalog?['renewalRuleText'])?.toString();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Get Access to All Exams')),
-      body: loading
+    final body = loading
           ? const Center(child: CircularProgressIndicator())
           : err != null
               ? Center(child: Text(err!))
@@ -500,7 +502,11 @@ class _PassPlansScreenState extends State<PassPlansScreen> {
                       ),
                     ],
                   ),
-                ),
+                );
+    if (!widget.showAppBar) return body;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Get Access to All Exams')),
+      body: body,
     );
   }
 }

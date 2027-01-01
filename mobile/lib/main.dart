@@ -14,7 +14,6 @@ import 'features/engineering/engineering_screens.dart';
 import 'features/exam_selection/exam_selection_screens.dart';
 import 'features/practice_hub/practice_hub_screens.dart';
 import 'features/ecosystem/ecosystem_screens.dart';
-import 'features/parity/web_parity_screens.dart';
 import 'services/push_service.dart';
 
 void main() => runApp(const LmsApp());
@@ -163,25 +162,88 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
+class _DrawerItem {
+  final String label;
+  final IconData icon;
+  final bool active;
+  final String? badge;
+  final Color? badgeBg;
+  final Color? badgeFg;
+  final VoidCallback onTap;
+
+  const _DrawerItem({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.active = false,
+    this.badge,
+    this.badgeBg,
+    this.badgeFg,
+  });
+}
+
 class _HomeShellState extends State<HomeShell> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   int i = 0;
+  bool showHomeSearch = false;
+  String userName = 'Account';
+  String passState = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHeaderMeta();
+  }
+
+  Future<void> _loadHeaderMeta() async {
+    try {
+      final res = await Future.wait([
+        widget.api.dio.get('/me').then((r) => Map<String, dynamic>.from(r.data)).catchError((_) => <String, dynamic>{}),
+        widget.api.dio.get('/pass/me').then((r) => Map<String, dynamic>.from(r.data)).catchError((_) => <String, dynamic>{}),
+      ]);
+      if (!mounted) return;
+      final me = res[0];
+      final pass = res[1];
+      final name = (me['fullName'] ?? me['name'] ?? '').toString().trim();
+      setState(() {
+        if (name.isNotEmpty) userName = name.split(' ').first;
+        passState = (pass['state'] ?? '').toString();
+      });
+    } catch (_) {}
+  }
 
   void _open(Widget screen) {
     Navigator.pop(context); // close drawer
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
+  void _selectTab(int idx) {
+    Navigator.pop(context); // close drawer
+    setState(() => i = idx);
+  }
+
   @override
   Widget build(BuildContext c) {
+    final userInitial = userName.isNotEmpty ? userName[0].toUpperCase() : 'U';
+
     final pages = [
-      PersonalizedDashboardScreen(api: widget.api, onSwitchTab: (idx) => setState(() => i = idx)),
+      HomeDashboardScreen(
+        api: widget.api,
+        onSwitchTab: (idx) => setState(() => i = idx),
+        showSearch: showHomeSearch,
+        onCloseSearch: () => setState(() => showHomeSearch = false),
+      ),
       DefaultTabController(
         length: 3,
         child: Column(
           children: [
             const Material(
               color: Colors.white,
-              child: TabBar(labelColor: primaryIndigo, tabs: [Tab(text: 'All Courses'), Tab(text: 'My Courses'), Tab(text: 'Live')]),
+              child: TabBar(
+                labelColor: primaryIndigo,
+                indicatorColor: primaryIndigo,
+                tabs: [Tab(text: 'All Courses'), Tab(text: 'My Courses'), Tab(text: 'Live')],
+              ),
             ),
             Expanded(
               child: TabBarView(
@@ -195,75 +257,418 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
       ),
-      TestSeriesListScreen(api: widget.api),
-      PassPlansScreen(api: widget.api),
+      TestSeriesListScreen(api: widget.api, showAppBar: false),
+      PassPlansScreen(api: widget.api, showAppBar: false),
       ProfileScreen(api: widget.api, onLogout: widget.onLogout),
     ];
 
+    final passBadge = passState == 'active'
+        ? ('ACTIVE', const Color(0xFF059669), Colors.white)
+        : ('PRO', primaryIndigo.withValues(alpha: 0.45), const Color(0xFFC7D2FE));
+
     return Scaffold(
-      appBar: i == 2 || i == 3 ? null : AppBar(title: const Text('PrepArena', style: TextStyle(fontWeight: FontWeight.w800))),
-      drawer: Drawer(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            const DrawerHeader(
-              decoration: BoxDecoration(color: navy),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
+      key: _scaffoldKey,
+      // Clean White Top Bar (Matches Website Responsive Header Screenshot)
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(60),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
                 children: [
-                  Text('PrepArena', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
-                  Text('Competitive Exam Prep', style: TextStyle(color: Color(0xFF5EEAD4), fontSize: 12)),
+                  IconButton(
+                    icon: const Icon(Icons.menu_rounded, color: Color(0xFF334155)),
+                    onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                    tooltip: 'Open menu',
+                  ),
+                  const Spacer(),
+                  if (i == 0)
+                    IconButton(
+                      icon: Icon(showHomeSearch ? Icons.close_rounded : Icons.search_rounded, color: const Color(0xFF475569), size: 22),
+                      onPressed: () => setState(() => showHomeSearch = !showHomeSearch),
+                      tooltip: 'Search',
+                    ),
+                  // Green "Get Pass" Pill Button
+                  FilledButton.icon(
+                    onPressed: () => setState(() => i = 3),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF059669),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.workspace_premium, size: 15),
+                    label: Text(
+                      passState == 'active' ? 'Pass' : 'Get Pass',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.notifications_none_rounded, color: Color(0xFF475569), size: 22),
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobsScreen(api: widget.api))),
+                    tooltip: 'Notifications',
+                  ),
+                  // User Avatar + Name Pill
+                  InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () => setState(() => i = 4),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(3, 3, 8, 3),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircleAvatar(
+                            radius: 13,
+                            backgroundColor: primaryIndigo,
+                            child: Text(userInitial, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                          ),
+                          const SizedBox(width: 6),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 64),
+                            child: Text(
+                              userName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: navy),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-            ListTile(leading: const Icon(Icons.home), title: const Text('My Exam Dashboard'), onTap: () { Navigator.pop(context); setState(() => i = 0); }),
-            ListTile(leading: const Icon(Icons.swap_horiz), title: const Text('Select / Change Exam'), onTap: () => _open(ExamSelectionScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.explore), title: const Text('All PrepArena Home'), onTap: () => _open(Scaffold(appBar: AppBar(title: const Text('PrepArena Explore')), body: HomeDashboardScreen(api: widget.api, onSwitchTab: (idx) { Navigator.pop(context); setState(() => i = idx); })))),
-            ListTile(leading: const Icon(Icons.engineering), title: const Text('Engineering Exams (SSC JE / GATE / RRB JE)'), onTap: () => _open(EngineeringHubScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.school), title: const Text('Courses'), onTap: () { Navigator.pop(context); setState(() => i = 1); }),
-            ListTile(leading: const Icon(Icons.assignment), title: const Text('Test Series'), onTap: () { Navigator.pop(context); setState(() => i = 2); }),
-            ListTile(leading: const Icon(Icons.track_changes), title: const Text('Practice Hub (All Exams)'), onTap: () => _open(PracticeHubScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.bolt), title: const Text('Quick Practice Bank'), onTap: () => _open(PracticeScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.calendar_today), title: const Text('Study Planner'), onTap: () => _open(StudyPlannerScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.analytics), title: const Text('Performance Analytics'), onTap: () => _open(AnalyticsScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.auto_stories), title: const Text('Smart Revision'), onTap: () => _open(SmartRevisionScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.calendar_month), title: const Text('Exam Calendar'), onTap: () => _open(ExamCalendarScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.live_tv), title: const Text('Live Classes'), onTap: () => _open(Scaffold(appBar: AppBar(title: const Text('Live Classes')), body: LiveScreen(api: widget.api)))),
-            ListTile(leading: const Icon(Icons.play_lesson), title: const Text('My Learning'), onTap: () => _open(MyLearningScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.download_for_offline), title: const Text('Downloads'), onTap: () => _open(DownloadsScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.receipt_long), title: const Text('My Purchases'), onTap: () => _open(MyPurchasesScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.person), title: const Text('Profile'), onTap: () { Navigator.pop(context); setState(() => i = 4); }),
-            const Divider(),
-            ListTile(leading: const Icon(Icons.local_fire_department), title: const Text('Free & Daily Quizzes'), onTap: () => _open(QuizzesScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.history_edu), title: const Text('Previous Year Papers'), onTap: () => _open(PypScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.description), title: const Text('Study Notes & Formulas'), onTap: () => _open(StudyNotesScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.menu_book), title: const Text('Books Library'), onTap: () => _open(BooksScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.newspaper), title: const Text('Current Affairs'), onTap: () => _open(CurrentAffairsScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.work_outline), title: const Text('Govt. Job Updates'), onTap: () => _open(JobsScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.trending_up), title: const Text('Rank Predictor'), onTap: () => _open(RankPredictorScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.history), title: const Text('Attempted Tests'), onTap: () => _open(AttemptHistoryScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.help_outline), title: const Text('Doubt Support'), onTap: () => _open(DoubtsScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.share), title: const Text('Refer & Earn'), onTap: () => _open(ReferScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.emoji_events), title: const Text('Our Selections'), onTap: () => _open(SelectionsScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.school), title: const Text('Teacher Training'), onTap: () => _open(TeacherTrainingScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.mail_outline), title: const Text('Contact Us'), onTap: () => _open(ContactScreen(api: widget.api))),
-            ListTile(leading: const Icon(Icons.badge_outlined), title: const Text('Careers'), onTap: () => _open(CareersScreen(api: widget.api))),
+          ),
+        ),
+      ),
+
+      // Dark Left Navigation Drawer (#16191D — Matches Website Screenshot Verbatim)
+      drawer: Drawer(
+        width: 286,
+        backgroundColor: const Color(0xFF16191D),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Drawer Brand Header
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
+                ),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: Image.asset('assets/icon/app_icon.png', width: 34, height: 34, fit: BoxFit.cover),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('PrepArena', style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w900, height: 1.1)),
+                          Text('STUDENT PORTAL', style: TextStyle(color: Color(0xFFA5B4FC), fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, color: Color(0xFF94A3B8), size: 22),
+                      onPressed: () => Navigator.pop(context),
+                      tooltip: 'Close menu',
+                    ),
+                  ],
+                ),
+              ),
+
+              // Grouped Navigation Items
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                  children: [
+                    _drawerTile(_DrawerItem(
+                      label: 'Home',
+                      icon: Icons.home_outlined,
+                      active: i == 0,
+                      onTap: () => _selectTab(0),
+                    )),
+                    _drawerSection('LEARN'),
+                    _drawerTile(_DrawerItem(
+                      label: 'SuperCoaching',
+                      icon: Icons.auto_awesome_outlined,
+                      active: i == 1,
+                      onTap: () => _selectTab(1),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Engineering Hub',
+                      icon: Icons.build_outlined,
+                      onTap: () => _open(EngineeringHubScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Live Classes',
+                      icon: Icons.sensors_rounded,
+                      badge: 'LIVE',
+                      badgeBg: const Color(0xFFDC2626),
+                      badgeFg: Colors.white,
+                      onTap: () => _open(Scaffold(appBar: AppBar(title: const Text('Live Classes')), body: LiveScreen(api: widget.api))),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'E-Books',
+                      icon: Icons.local_library_outlined,
+                      onTap: () => _open(BooksScreen(api: widget.api)),
+                    )),
+                    _drawerSection('TESTS'),
+                    _drawerTile(_DrawerItem(
+                      label: 'Test Series',
+                      icon: Icons.assignment_outlined,
+                      active: i == 2,
+                      onTap: () => _selectTab(2),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Live Tests & Quizzes',
+                      icon: Icons.play_circle_outline_rounded,
+                      onTap: () => _open(QuizzesScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Previous Year Papers',
+                      icon: Icons.description_outlined,
+                      onTap: () => _open(PypScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Study Notes',
+                      icon: Icons.menu_book_outlined,
+                      badge: 'NEW',
+                      badgeBg: const Color(0xFFF59E0B),
+                      badgeFg: const Color(0xFF0F172A),
+                      onTap: () => _open(StudyNotesScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Practice',
+                      icon: Icons.track_changes_outlined,
+                      onTap: () => _open(PracticeHubScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Free Quizzes',
+                      icon: Icons.local_fire_department_outlined,
+                      badge: 'NEW',
+                      badgeBg: const Color(0xFFF59E0B),
+                      badgeFg: const Color(0xFF0F172A),
+                      onTap: () => _open(QuizzesScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Attempted Tests',
+                      icon: Icons.history_rounded,
+                      onTap: () => _open(AttemptHistoryScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Pass',
+                      icon: Icons.workspace_premium_outlined,
+                      active: i == 3,
+                      badge: passBadge.$1,
+                      badgeBg: passBadge.$2,
+                      badgeFg: passBadge.$3,
+                      onTap: () => _selectTab(3),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Rank Predictor',
+                      icon: Icons.trending_up_rounded,
+                      badge: 'NEW',
+                      badgeBg: const Color(0xFFF59E0B),
+                      badgeFg: const Color(0xFF0F172A),
+                      onTap: () => _open(RankPredictorScreen(api: widget.api)),
+                    )),
+                    _drawerSection('MISCELLANEOUS'),
+                    _drawerTile(_DrawerItem(
+                      label: 'My Exam Dashboard',
+                      icon: Icons.dashboard_outlined,
+                      onTap: () => _open(Scaffold(appBar: AppBar(title: const Text('My Exam Dashboard')), body: PersonalizedDashboardScreen(api: widget.api, onSwitchTab: (idx) { Navigator.pop(context); setState(() => i = idx); }))),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'My Learning',
+                      icon: Icons.play_lesson_outlined,
+                      onTap: () => _open(MyLearningScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Study Planner',
+                      icon: Icons.calendar_today_outlined,
+                      onTap: () => _open(StudyPlannerScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Analytics',
+                      icon: Icons.analytics_outlined,
+                      onTap: () => _open(AnalyticsScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Smart Revision',
+                      icon: Icons.auto_stories_outlined,
+                      onTap: () => _open(SmartRevisionScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Govt Jobs',
+                      icon: Icons.work_outline,
+                      onTap: () => _open(JobsScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Exams',
+                      icon: Icons.explore_outlined,
+                      onTap: () => _open(ExamSelectionScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Current Affairs',
+                      icon: Icons.newspaper_outlined,
+                      onTap: () => _open(CurrentAffairsScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Our Selections',
+                      icon: Icons.emoji_events_outlined,
+                      onTap: () => _open(SelectionsScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Doubts',
+                      icon: Icons.help_outline_rounded,
+                      onTap: () => _open(DoubtsScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Refer & Earn',
+                      icon: Icons.share_outlined,
+                      onTap: () => _open(ReferScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Downloads',
+                      icon: Icons.download_for_offline_outlined,
+                      onTap: () => _open(DownloadsScreen(api: widget.api)),
+                    )),
+                    _drawerTile(_DrawerItem(
+                      label: 'Profile Settings',
+                      icon: Icons.person_outline_rounded,
+                      active: i == 4,
+                      onTap: () => _selectTab(4),
+                    )),
+                  ],
+                ),
+              ),
+
+              // Pinned Logout Button
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
+                ),
+                child: ListTile(
+                  dense: true,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  leading: const Icon(Icons.logout_rounded, color: Color(0xFFFCA5A5), size: 20),
+                  title: const Text('Logout', style: TextStyle(color: Color(0xFFFCA5A5), fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    widget.onLogout();
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+
+      body: pages[i],
+
+      // Clean White Bottom Navigation Bar
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+        ),
+        child: NavigationBar(
+          backgroundColor: Colors.white,
+          indicatorColor: primaryIndigo.withValues(alpha: 0.12),
+          elevation: 0,
+          height: 64,
+          selectedIndex: i,
+          onDestinationSelected: (v) => setState(() => i = v),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: primaryIndigo), label: 'Home'),
+            NavigationDestination(icon: Icon(Icons.school_outlined), selectedIcon: Icon(Icons.school, color: primaryIndigo), label: 'Courses'),
+            NavigationDestination(icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment, color: primaryIndigo), label: 'Tests'),
+            NavigationDestination(icon: Icon(Icons.workspace_premium_outlined), selectedIcon: Icon(Icons.workspace_premium, color: primaryIndigo), label: 'Pass'),
+            NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: primaryIndigo), label: 'Profile'),
           ],
         ),
       ),
-      body: pages[i],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: i,
-        onDestinationSelected: (v) => setState(() => i = v),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.school), label: 'Courses'),
-          NavigationDestination(icon: Icon(Icons.assignment), label: 'Tests'),
-          NavigationDestination(icon: Icon(Icons.workspace_premium), label: 'Pass'),
-          NavigationDestination(icon: Icon(Icons.person), label: 'Profile'),
-        ],
-      ),
     );
   }
+
+  Widget _drawerSection(String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
+        child: Text(
+          title,
+          style: const TextStyle(color: Color(0xFF64748B), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.0),
+        ),
+      );
+
+  Widget _drawerTile(_DrawerItem item) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 1.5),
+        child: Material(
+          color: item.active ? Colors.white.withValues(alpha: 0.15) : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: item.onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    item.icon,
+                    size: 19,
+                    color: item.active ? const Color(0xFF67E8F9) : const Color(0xFF94A3B8),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: item.active ? Colors.white : const Color(0xFFCBD5E1),
+                        fontSize: 13.5,
+                        fontWeight: item.active ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  if (item.badge != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: item.badgeBg ?? primaryIndigo,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        item.badge!,
+                        style: TextStyle(
+                          color: item.badgeFg ?? Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }
