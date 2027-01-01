@@ -16,7 +16,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { api, login } from '@/services/api';
+import { api, login, saveSession } from '@/services/api';
 
 declare global {
   interface Window {
@@ -89,9 +89,13 @@ export default function AuthModal({
 
   if (!open) return null;
 
-  async function finishAuth(accessToken: string, user: any) {
-    sessionStorage.setItem('access', accessToken);
-    if (user) sessionStorage.setItem('user', JSON.stringify(user));
+  async function finishAuth(
+    accessToken: string,
+    user: any,
+    refreshToken?: string,
+    sessionExpiresAt?: string,
+  ) {
+    saveSession({ accessToken, refreshToken, user, sessionExpiresAt });
     setSuccess(`Welcome, ${user?.fullName || 'Student'}!`);
     onSuccess?.();
 
@@ -125,7 +129,7 @@ export default function AuthModal({
     try {
       if (mode === 'login') {
         const r = await login(email.trim(), password);
-        await finishAuth(r.accessToken, r.user);
+        await finishAuth(r.accessToken, r.user, r.refreshToken, r.sessionExpiresAt);
       } else {
         if (password.length < 8) {
           setError('Password must be at least 8 characters.');
@@ -142,7 +146,7 @@ export default function AuthModal({
             platform: 'web',
           }),
         });
-        await finishAuth(r.accessToken, r.user);
+        await finishAuth(r.accessToken, r.user, r.refreshToken, r.sessionExpiresAt);
       }
     } catch (e: any) {
       setError(e?.message || 'Authentication failed. Please check your details.');
@@ -184,7 +188,7 @@ export default function AuthModal({
           platform: 'web',
         }),
       });
-      await finishAuth(r.accessToken, r.user);
+      await finishAuth(r.accessToken, r.user, r.refreshToken, r.sessionExpiresAt);
     } catch (e: any) {
       setError(e?.message || 'Invalid or expired OTP.');
     } finally {
@@ -217,7 +221,7 @@ export default function AuthModal({
                 platform: 'web',
               }),
             });
-            await finishAuth(r.accessToken, r.user);
+            await finishAuth(r.accessToken, r.user, r.refreshToken, r.sessionExpiresAt);
           } catch (e: any) {
             setError(e?.message || 'Google login verification failed.');
             setBusy(false);

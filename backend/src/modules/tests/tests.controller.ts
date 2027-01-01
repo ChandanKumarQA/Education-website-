@@ -482,7 +482,7 @@ export class TestsController {
           if (out.isCorrect) cur.correct += 1;
           else cur.wrong += 1;
         }
-        cur.score = Math.round((cur.score + out.marksAwarded) * 100) / 100;
+        cur.score += out.exactMarksAwarded;
         subjStats.set(sKey, cur);
 
         if (entry?.optionId || (entry?.selectedOptionIds && entry.selectedOptionIds.length) || entry?.numericalValue || entry?.markedForReview) {
@@ -514,6 +514,7 @@ export class TestsController {
 
       const subjectBreakdown = [...subjStats.values()].map((s) => ({
         ...s,
+        score: Math.round(s.score * 100) / 100,
         accuracy: s.attempted ? Math.round((s.correct / s.attempted) * 10000) / 100 : 0,
       }));
 
@@ -562,6 +563,11 @@ export class TestsController {
 
       return {
         ...res,
+        itemOutcomes: res.itemOutcomes.map(({ questionId, isCorrect, marksAwarded }) => ({
+          questionId,
+          isCorrect,
+          marksAwarded,
+        })),
         timeSpentSec,
         rank,
         percentile,

@@ -2,6 +2,7 @@ import {
   computeRankAndPercentile,
   grade,
   gradeAdvanced,
+  normalizeNegativePenalty,
   seededShuffle,
 } from '../src/modules/tests/grading';
 import { verifyCheckoutSignature, hmacHex, verifyWebhookSignature } from '../src/modules/payments/razorpay';
@@ -88,6 +89,104 @@ describe('grading', () => {
     const items = [1, 2, 3, 4, 5, 6, 7, 8];
     expect(seededShuffle(items, 42)).toEqual(seededShuffle(items, 42));
     expect(seededShuffle(items, 42)).not.toEqual(seededShuffle(items, 99));
+  });
+
+  it('normalizes repeating third/sixth negative marking fractions without altering exact decimals', () => {
+    expect(normalizeNegativePenalty(0.33)).toBeCloseTo(1 / 3, 12);
+    expect(normalizeNegativePenalty(0.333)).toBeCloseTo(1 / 3, 12);
+    expect(normalizeNegativePenalty(0.3333)).toBeCloseTo(1 / 3, 12);
+    expect(normalizeNegativePenalty(0.66)).toBeCloseTo(2 / 3, 12);
+    expect(normalizeNegativePenalty(0.667)).toBeCloseTo(2 / 3, 12);
+    expect(normalizeNegativePenalty(0.67)).toBeCloseTo(2 / 3, 12);
+    expect(normalizeNegativePenalty(1.33)).toBeCloseTo(4 / 3, 12);
+    expect(normalizeNegativePenalty(0.16)).toBeCloseTo(1 / 6, 12);
+    expect(normalizeNegativePenalty(0.166)).toBeCloseTo(1 / 6, 12);
+    expect(normalizeNegativePenalty(0.167)).toBeCloseTo(1 / 6, 12);
+
+    expect(normalizeNegativePenalty(0)).toBe(0);
+    expect(normalizeNegativePenalty(0.25)).toBe(0.25);
+    expect(normalizeNegativePenalty(0.5)).toBe(0.5);
+    expect(normalizeNegativePenalty(0.3)).toBe(0.3);
+    expect(normalizeNegativePenalty(0.35)).toBe(0.35);
+    expect(normalizeNegativePenalty(0.65)).toBe(0.65);
+    expect(normalizeNegativePenalty(0.7)).toBe(0.7);
+    expect(normalizeNegativePenalty(0.15)).toBe(0.15);
+    expect(normalizeNegativePenalty(0.2)).toBe(0.2);
+    expect(normalizeNegativePenalty(1)).toBe(1);
+  });
+
+  it('calculates exact 1/3 and 2/3 negative marking totals before rounding once at the end', () => {
+    const buildItems = (correctCount: number, wrongCount: number) => [
+      ...Array.from({ length: correctCount }, (_, i) => ({
+        questionId: `c${i}`,
+        correctOptionId: '1',
+        selectedOptionId: '1',
+      })),
+      ...Array.from({ length: wrongCount }, (_, i) => ({
+        questionId: `w${i}`,
+        correctOptionId: '1',
+        selectedOptionId: '2',
+      })),
+    ];
+
+    // 25 correct, 19 wrong at 1/3 => 25 - 6.333... = 18.67 (not 18.73 or 18.673)
+    expect(grade(buildItems(25, 19), 1, 0.33).score).toBe(18.67);
+    expect(grade(buildItems(25, 19), 1, 0.333).score).toBe(18.67);
+
+    // 3 wrong at 1/3 deducts exactly 1 mark (not 0.99)
+    expect(grade(buildItems(0, 3), 1, 0.33).score).toBe(-1);
+    expect(grade(buildItems(0, 3), 1, 0.333).score).toBe(-1);
+    expect(grade(buildItems(2, 3), 1, 0.33).score).toBe(1);
+
+    // Advanced grading keeps exact unrounded accumulation for score & subject breakdowns
+    for (const neg of [0.33, 0.333]) {
+      const adv = gradeAdvanced(
+        [
+          ...Array.from({ length: 25 }, (_, i) => ({
+            questionId: `c${i}`,
+            type: 'single_mcq' as const,
+            correctAnswer: 'A',
+            submittedAnswer: 'A',
+            marks: 1,
+            negativeMarks: neg,
+          })),
+          ...Array.from({ length: 19 }, (_, i) => ({
+            questionId: `w${i}`,
+            type: 'single_mcq' as const,
+            correctAnswer: 'A',
+            submittedAnswer: 'B',
+            marks: 1,
+            negativeMarks: neg,
+          })),
+        ],
+      );
+      expect(adv.score).toBe(18.67);
+      const exactSum = adv.itemOutcomes.reduce((s, o) => s + o.exactMarksAwarded, 0);
+      expect(Math.round(exactSum * 100) / 100).toBe(18.67);
+    }
+
+    // 10 correct (2 marks each), 3 wrong at 2/3 => 20 - 2 = 18 exact
+    for (const neg of [0.66, 0.67]) {
+      const adv2 = gradeAdvanced([
+        ...Array.from({ length: 10 }, (_, i) => ({
+          questionId: `c${i}`,
+          type: 'single_mcq' as const,
+          correctAnswer: 'A',
+          submittedAnswer: 'A',
+          marks: 2,
+          negativeMarks: neg,
+        })),
+        ...Array.from({ length: 3 }, (_, i) => ({
+          questionId: `w${i}`,
+          type: 'single_mcq' as const,
+          correctAnswer: 'A',
+          submittedAnswer: 'B',
+          marks: 2,
+          negativeMarks: neg,
+        })),
+      ]);
+      expect(adv2.score).toBe(18);
+    }
   });
 });
 

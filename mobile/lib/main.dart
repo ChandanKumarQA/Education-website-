@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'core/api_client.dart';
 import 'core/theme.dart';
@@ -24,11 +25,39 @@ class LmsApp extends StatefulWidget {
   State<LmsApp> createState() => _LmsAppState();
 }
 
-class _LmsAppState extends State<LmsApp> {
+class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
   final api = ApiClient();
   bool? loggedIn;
   bool? hasExamSelection;
   bool onboarded = false;
+  Timer? _expiryTimer;
+
+  Future<void> _scheduleExpiryTimer() async {
+    _expiryTimer?.cancel();
+    final expiry = await api.getSessionExpiry();
+    if (expiry == null || !mounted || loggedIn != true) return;
+    final remaining = expiry.difference(DateTime.now().toUtc());
+    if (remaining <= Duration.zero) {
+      await _out();
+      return;
+    }
+    _expiryTimer = Timer(remaining, () {
+      _out();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && loggedIn == true) {
+      api.hasSession().then((valid) {
+        if (!valid && mounted) {
+          _out();
+        } else {
+          _scheduleExpiryTimer();
+        }
+      });
+    }
+  }
 
   Future<void> _checkSelection() async {
     try {
@@ -42,13 +71,26 @@ class _LmsAppState extends State<LmsApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    api.onSessionExpired = () {
+      if (mounted) _out();
+    };
     api.hasSession().then((v) {
+      if (!mounted) return;
       setState(() => loggedIn = v);
       if (v) {
         PushService.init(api);
         _checkSelection();
+        _scheduleExpiryTimer();
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _expiryTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   void _in() {
@@ -58,10 +100,13 @@ class _LmsAppState extends State<LmsApp> {
     });
     PushService.init(api);
     _checkSelection();
+    _scheduleExpiryTimer();
   }
 
   Future<void> _out() async {
+    _expiryTimer?.cancel();
     await api.clear();
+    if (!mounted) return;
     setState(() {
       loggedIn = false;
       hasExamSelection = null;

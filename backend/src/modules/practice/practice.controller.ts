@@ -15,6 +15,7 @@ import {
 import { AuthGuard, AuthUser, CurrentUser, OptionalAuthGuard } from '../../common/auth';
 import { EntitlementService } from '../../common/entitlement.service';
 import { DbService } from '../../database/db.service';
+import { normalizeNegativePenalty } from '../tests/grading';
 
 function slugify(s: string) {
   return String(s || '')
@@ -541,7 +542,7 @@ export class PracticeController {
     await this.db.tx(async (c) => {
       for (const q of qRows) {
         const marks = Number(q.marks ?? set?.marksPerQuestion ?? 2);
-        const neg = Number(q.negative_marks ?? set?.negativeMarks ?? 0.5);
+        const neg = normalizeNegativePenalty(Number(q.negative_marks ?? set?.negativeMarks ?? 0.5));
         maxScore += marks;
         const a = ansMap.get(q.id);
         const raw = a?.answer_raw;

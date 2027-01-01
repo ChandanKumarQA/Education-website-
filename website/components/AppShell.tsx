@@ -36,7 +36,15 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { api, authed, clearSession, getAccessToken, getStoredUser, SessionUser } from '@/services/api';
+import {
+  api,
+  authed,
+  clearSession,
+  getAccessToken,
+  getStoredUser,
+  SessionUser,
+  startSessionExpiryWatcher,
+} from '@/services/api';
 import SiteFooter from '@/components/SiteFooter';
 import AuthModal from '@/components/AuthModal';
 
@@ -228,6 +236,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       localStorage.setItem('preparena_lang', 'EN');
       clearAllGoogTransCookies();
     }
+    const stopWatcher = startSessionExpiryWatcher();
+    const onForceLogout = () => {
+      setUser(null);
+      setPassBadge(null);
+      setUserMenuOpen(false);
+    };
+    window.addEventListener('auth:logout', onForceLogout);
+
+    return () => {
+      stopWatcher();
+      window.removeEventListener('auth:logout', onForceLogout);
+    };
   }, []);
 
   useEffect(() => {

@@ -25,7 +25,11 @@ class _LoginScreenState extends State<LoginScreen> {
         'email': _email.text.trim(),
         'password': _pw.text,
       });
-      await widget.api.saveTokens(r.data['accessToken'], r.data['refreshToken']);
+      await widget.api.saveTokens(
+        r.data['accessToken'],
+        r.data['refreshToken'],
+        sessionExpiresAt: r.data['sessionExpiresAt']?.toString(),
+      );
       widget.onLoggedIn();
     } catch (ex) {
       setState(() => _error = formatApiError(ex, fallback: 'Invalid email or password'));

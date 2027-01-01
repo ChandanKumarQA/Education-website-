@@ -41,11 +41,32 @@ export function getJwtSecret(): string {
   return s;
 }
 
-export function signAccess(u: AuthUser): string {
+export const SESSION_TTL_HOURS = 24;
+export const SESSION_TTL_MS = SESSION_TTL_HOURS * 60 * 60 * 1000;
+
+export function parseDurationToSeconds(raw: string | undefined, fallbackSec: number): number {
+  const s = String(raw || '').trim();
+  if (!s) return fallbackSec;
+  if (/^\d+$/.test(s)) return Math.max(1, Number(s));
+  const m = s.match(/^(\d+)\s*([smhd])$/i);
+  if (!m) return fallbackSec;
+  const n = Number(m[1]);
+  const unit = m[2].toLowerCase();
+  const mult = unit === 's' ? 1 : unit === 'm' ? 60 : unit === 'h' ? 3600 : 86400;
+  return Math.max(1, n * mult);
+}
+
+export function signAccess(u: AuthUser, sessionExpiresAt?: Date): string {
+  const defaultSec = parseDurationToSeconds(process.env.JWT_EXPIRES || '15m', 15 * 60);
+  let expiresInSec = Math.min(defaultSec, SESSION_TTL_HOURS * 3600);
+  if (sessionExpiresAt) {
+    const remainingSec = Math.floor((sessionExpiresAt.getTime() - Date.now()) / 1000);
+    expiresInSec = Math.max(1, Math.min(expiresInSec, remainingSec));
+  }
   return jwt.sign(
     { id: u.id, role: u.role, ...(u.familyId ? { familyId: u.familyId } : {}) },
     getJwtSecret(),
-    { expiresIn: (process.env.JWT_EXPIRES || '15m') as any },
+    { expiresIn: expiresInSec },
   );
 }
 

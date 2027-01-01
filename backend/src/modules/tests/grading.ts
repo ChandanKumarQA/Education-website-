@@ -12,6 +12,37 @@ export interface GradeResult {
   accuracy: number;
 }
 
+/**
+ * Converts truncated decimal representations of repeating third/sixth fractions
+ * (e.g. 0.33 / 0.333 -> 1/3, 0.66 / 0.667 / 0.67 -> 2/3, 0.16 / 0.167 -> 1/6)
+ * back to exact fractions so cumulative penalties never drift
+ * (e.g. 3 wrong * 1/3 = 1.00, 19 wrong * 1/3 = 6.333... -> 25 - 6.33 = 18.67).
+ */
+export function normalizeNegativePenalty(negativeMarks: number): number {
+  const raw = Math.abs(Number(negativeMarks) || 0);
+  if (raw === 0) return 0;
+
+  const nearestThird = Math.round(raw * 3) / 3;
+  if (
+    nearestThird > 0 &&
+    Math.abs(nearestThird - Math.round(nearestThird)) > 0.1 &&
+    Math.abs(raw - nearestThird) <= 0.007
+  ) {
+    return nearestThird;
+  }
+
+  const nearestSixth = Math.round(raw * 6) / 6;
+  if (
+    nearestSixth > 0 &&
+    Math.abs(nearestSixth - Math.round(nearestSixth)) > 0.1 &&
+    Math.abs(raw - nearestSixth) <= 0.007
+  ) {
+    return nearestSixth;
+  }
+
+  return raw;
+}
+
 export function grade(items: GradeInput[], marksPerQuestion: number, negativeMarks: number): GradeResult {
   let correct = 0;
   let wrong = 0;
@@ -22,8 +53,9 @@ export function grade(items: GradeInput[], marksPerQuestion: number, negativeMar
     else wrong++;
   }
   const attempted = correct + wrong;
+  const penalty = normalizeNegativePenalty(negativeMarks);
   return {
-    score: Math.round((correct * marksPerQuestion - wrong * negativeMarks) * 100) / 100,
+    score: Math.round((correct * marksPerQuestion - wrong * penalty) * 100) / 100,
     correct,
     wrong,
     unattempted,
@@ -54,7 +86,7 @@ export interface AdvancedGradeItem {
 export interface AdvancedGradeResult extends GradeResult {
   totalMarks: number;
   speedPerMin: number;
-  itemOutcomes: Array<{ questionId: string; isCorrect: boolean | null; marksAwarded: number }>;
+  itemOutcomes: Array<{ questionId: string; isCorrect: boolean | null; marksAwarded: number; exactMarksAwarded: number }>;
 }
 
 /**
@@ -70,7 +102,7 @@ export function gradeAdvanced(
   let correct = 0;
   let wrong = 0;
   let unattempted = 0;
-  const itemOutcomes: Array<{ questionId: string; isCorrect: boolean | null; marksAwarded: number }> = [];
+  const itemOutcomes: Array<{ questionId: string; isCorrect: boolean | null; marksAwarded: number; exactMarksAwarded: number }> = [];
 
   for (const item of items) {
     totalMarks += item.marks;
@@ -84,12 +116,13 @@ export function gradeAdvanced(
 
     if (empty || (item.markedForReview && opts.evaluateMarkedAnswered === false)) {
       unattempted++;
-      itemOutcomes.push({ questionId: item.questionId, isCorrect: null, marksAwarded: 0 });
+      itemOutcomes.push({ questionId: item.questionId, isCorrect: null, marksAwarded: 0, exactMarksAwarded: 0 });
       continue;
     }
 
     let awarded = 0;
     let isCorrect = false;
+    const penalty = normalizeNegativePenalty(item.negativeMarks);
 
     if (item.type === 'multiple_correct') {
       const expected = new Set<string>(Array.isArray(item.correctAnswer) ? item.correctAnswer : []);
@@ -99,10 +132,10 @@ export function gradeAdvanced(
         isCorrect = true;
         awarded = item.marks;
       } else if (item.partialCredit && allInExpected && got.size > 0 && expected.size > 0) {
-        awarded = Math.round(((item.marks * got.size) / expected.size) * 100) / 100;
+        awarded = (item.marks * got.size) / expected.size;
         isCorrect = true;
       } else {
-        awarded = -Math.abs(item.negativeMarks);
+        awarded = -penalty;
       }
     } else if (item.type === 'numerical') {
       const expectedNum = Number(item.correctAnswer);
@@ -112,7 +145,7 @@ export function gradeAdvanced(
         isCorrect = true;
         awarded = item.marks;
       } else {
-        awarded = -Math.abs(item.negativeMarks);
+        awarded = -penalty;
       }
     } else if (item.type === 'match_following') {
       const expectedObj = (item.correctAnswer || {}) as Record<string, string>;
@@ -123,21 +156,26 @@ export function gradeAdvanced(
         isCorrect = true;
         awarded = item.marks;
       } else {
-        awarded = -Math.abs(item.negativeMarks);
+        awarded = -penalty;
       }
     } else {
       if (String(raw) === String(item.correctAnswer)) {
         isCorrect = true;
         awarded = item.marks;
       } else {
-        awarded = -Math.abs(item.negativeMarks);
+        awarded = -penalty;
       }
     }
 
     if (isCorrect) correct++;
     else wrong++;
     score += awarded;
-    itemOutcomes.push({ questionId: item.questionId, isCorrect, marksAwarded: Math.round(awarded * 100) / 100 });
+    itemOutcomes.push({
+      questionId: item.questionId,
+      isCorrect,
+      marksAwarded: Math.round(awarded * 100) / 100,
+      exactMarksAwarded: awarded,
+    });
   }
 
   score = Math.round(score * 100) / 100;

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff, Mail, Lock, Loader2, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
-import { login, safeNextPath } from '@/services/api';
+import { login, safeNextPath, saveSession } from '@/services/api';
 
 export default function LoginForm() {
   const [email, setEmail] = useState('');
@@ -36,8 +36,7 @@ export default function LoginForm() {
     setBusy(true);
     try {
       const r = await login(email.trim(), password);
-      sessionStorage.setItem('access', r.accessToken);
-      sessionStorage.setItem('user', JSON.stringify(r.user));
+      saveSession(r);
       setSuccess(`Welcome back, ${r.user.fullName}! Redirecting...`);
       if (r.user.role === 'admin' || r.user.role === 'super_admin') {
         window.location.href = nextPath || '/dashboard/admin/overview';

@@ -11,7 +11,11 @@ class _S extends State<OtpScreen> {
   Future<void> req() async { try { await widget.api.dio.post('/auth/otp/request', data: {'mobile': m.text.trim()}); setState(() { sent = true; err = null; }); } catch (_) { setState(() => err = 'Could not send OTP'); } }
   Future<void> verify() async {
     try { final r = await widget.api.dio.post('/auth/otp/verify', data: {'mobile': m.text.trim(), 'code': o.text.trim()});
-      await widget.api.saveTokens(r.data['accessToken'], r.data['refreshToken']); widget.onDone(); } catch (_) { setState(() => err = 'Invalid OTP'); }
+      await widget.api.saveTokens(
+        r.data['accessToken'],
+        r.data['refreshToken'],
+        sessionExpiresAt: r.data['sessionExpiresAt']?.toString(),
+      ); widget.onDone(); } catch (_) { setState(() => err = 'Invalid OTP'); }
   }
   @override Widget build(BuildContext c) => Scaffold(appBar: AppBar(title: const Text('Login with OTP')), body: Padding(padding: const EdgeInsets.all(24), child: Column(children: [
     TextField(controller: m, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number')),

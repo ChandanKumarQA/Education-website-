@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import AdminNavbar from '@/components/admin/AdminNavbar';
+import { clearSession, startSessionExpiryWatcher } from '@/services/api';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -19,11 +20,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     } catch {
       // ignore
     }
+    return startSessionExpiryWatcher();
   }, []);
 
   function handleLogout() {
-    sessionStorage.removeItem('access');
-    sessionStorage.removeItem('user');
+    clearSession();
     window.location.href = '/login';
   }
 

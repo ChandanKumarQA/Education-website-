@@ -9,7 +9,7 @@ import DashboardStats from '@/components/DashboardStats';
 import CourseCard from '@/components/CourseCard';
 import LiveClassCard from '@/components/LiveClassCard';
 import TestCard from '@/components/TestCard';
-import { listCourses, Course } from '@/services/api';
+import { listCourses, Course, clearSession, startSessionExpiryWatcher } from '@/services/api';
 
 export default function StudentDashboardPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -35,11 +35,11 @@ export default function StudentDashboardPage() {
       .then((data) => setCourses(data))
       .catch(() => setCourses([]))
       .finally(() => setLoading(false));
+    return startSessionExpiryWatcher();
   }, []);
 
   function handleLogout() {
-    sessionStorage.removeItem('access');
-    sessionStorage.removeItem('user');
+    clearSession();
     window.location.href = '/login';
   }
 

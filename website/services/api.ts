@@ -55,13 +55,61 @@ export interface Course {
   thumbnailUrl?: string;
 }
 
-export const getAccessToken = () =>
-  typeof window === 'undefined' ? undefined : sessionStorage.getItem('access') ?? undefined;
+export const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const SESSION_EXPIRY_KEY = 'session_expires_at';
+const PROTECTED_PREFIXES = ['/dashboard', '/exam/', '/account', '/my-learning', '/checkout'];
+
+export function saveSession(payload: {
+  accessToken: string;
+  refreshToken?: string;
+  user?: SessionUser | any;
+  sessionExpiresAt?: string;
+}) {
+  if (typeof window === 'undefined') return;
+  sessionStorage.setItem('access', payload.accessToken);
+  if (payload.refreshToken) {
+    sessionStorage.setItem('refresh', payload.refreshToken);
+  }
+  if (payload.user) {
+    sessionStorage.setItem('user', JSON.stringify(payload.user));
+  }
+  const parsedExpiry = payload.sessionExpiresAt ? Date.parse(payload.sessionExpiresAt) : NaN;
+  const expiresAtMs = Number.isFinite(parsedExpiry) ? parsedExpiry : Date.now() + SESSION_TTL_MS;
+  sessionStorage.setItem(SESSION_EXPIRY_KEY, String(expiresAtMs));
+}
+
+export function getSessionExpiryMs(): number | null {
+  if (typeof window === 'undefined') return null;
+  const raw = sessionStorage.getItem(SESSION_EXPIRY_KEY);
+  if (!raw) return null;
+  const ms = Number(raw);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+export function isSessionExpired(): boolean {
+  if (typeof window === 'undefined') return false;
+  const exp = getSessionExpiryMs();
+  if (exp === null) return false;
+  return Date.now() >= exp;
+}
+
+export const getAccessToken = () => {
+  if (typeof window === 'undefined') return undefined;
+  if (isSessionExpired()) {
+    clearSession();
+    return undefined;
+  }
+  return sessionStorage.getItem('access') ?? undefined;
+};
 
 export const token = getAccessToken;
 
 export const getStoredUser = (): SessionUser | null => {
   if (typeof window === 'undefined') return null;
+  if (isSessionExpired()) {
+    clearSession();
+    return null;
+  }
   try {
     const raw = sessionStorage.getItem('user');
     return raw ? (JSON.parse(raw) as SessionUser) : null;
@@ -75,15 +123,139 @@ export const clearSession = () => {
   sessionStorage.removeItem('access');
   sessionStorage.removeItem('refresh');
   sessionStorage.removeItem('user');
+  sessionStorage.removeItem(SESSION_EXPIRY_KEY);
 };
 
-export const authed = <T,>(path: string, init: RequestInit = {}) =>
-  api<T>(path, { ...init, token: getAccessToken() });
+export function forceLogout(reason: 'expired' | 'unauthorized' = 'expired') {
+  if (typeof window === 'undefined') return;
+  clearSession();
+  window.dispatchEvent(new CustomEvent('auth:logout', { detail: { reason } }));
+  const path = window.location.pathname || '';
+  if (PROTECTED_PREFIXES.some((p) => path.startsWith(p))) {
+    window.location.href = '/login';
+  }
+}
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+export async function refreshAccessToken(): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  if (isSessionExpired()) return null;
+  const rt = sessionStorage.getItem('refresh');
+  if (!rt) return null;
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      const r = await api<{
+        accessToken: string;
+        refreshToken: string;
+        sessionExpiresAt?: string;
+      }>('/auth/refresh', {
+        method: 'POST',
+        body: JSON.stringify({ refreshToken: rt }),
+      });
+      saveSession({
+        accessToken: r.accessToken,
+        refreshToken: r.refreshToken,
+        sessionExpiresAt: r.sessionExpiresAt,
+      });
+      return r.accessToken;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+export function startSessionExpiryWatcher(): () => void {
+  if (typeof window === 'undefined') return () => {};
+  let timer: number | undefined;
+
+  const check = () => {
+    const hasAuth = Boolean(sessionStorage.getItem('access') || sessionStorage.getItem('refresh') || sessionStorage.getItem('user'));
+    if (!hasAuth) return;
+    const exp = getSessionExpiryMs();
+    if (exp === null) {
+      // Backfill 24h cap for pre-existing sessions created before this update
+      sessionStorage.setItem(SESSION_EXPIRY_KEY, String(Date.now() + SESSION_TTL_MS));
+      schedule();
+      return;
+    }
+    if (Date.now() >= exp) {
+      forceLogout('expired');
+    }
+  };
+
+  const schedule = () => {
+    if (timer) window.clearTimeout(timer);
+    const exp = getSessionExpiryMs();
+    if (exp === null) return;
+    const remaining = exp - Date.now();
+    if (remaining <= 0) {
+      forceLogout('expired');
+      return;
+    }
+    timer = window.setTimeout(check, Math.min(remaining, 2147483647));
+  };
+
+  check();
+  schedule();
+  const interval = window.setInterval(check, 60_000);
+  const onFocus = () => {
+    check();
+    schedule();
+  };
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      check();
+      schedule();
+    }
+  };
+  window.addEventListener('focus', onFocus);
+  document.addEventListener('visibilitychange', onVisibility);
+
+  return () => {
+    if (timer) window.clearTimeout(timer);
+    window.clearInterval(interval);
+    window.removeEventListener('focus', onFocus);
+    document.removeEventListener('visibilitychange', onVisibility);
+  };
+}
+
+export const authed = async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
+  const hadSession =
+    typeof window !== 'undefined' &&
+    Boolean(sessionStorage.getItem('access') || sessionStorage.getItem('refresh') || sessionStorage.getItem('user'));
+
+  if (typeof window !== 'undefined' && isSessionExpired()) {
+    forceLogout('expired');
+    throw new ApiError(401, 'Session expired after 24 hours. Please log in again.');
+  }
+
+  try {
+    return await api<T>(path, { ...init, token: getAccessToken() });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401 && !path.startsWith('/auth/')) {
+      const nextToken = await refreshAccessToken();
+      if (nextToken) {
+        return api<T>(path, { ...init, token: nextToken });
+      }
+      if (hadSession) {
+        forceLogout('expired');
+      }
+    }
+    throw err;
+  }
+};
 
 export const listCourses = () => api<Course[]>('/courses');
 
 export const login = (email: string, password: string) =>
-  api<{ accessToken: string; refreshToken: string; user: SessionUser }>('/auth/login', {
+  api<{ accessToken: string; refreshToken: string; sessionExpiresAt?: string; user: SessionUser }>('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });

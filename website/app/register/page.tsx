@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, ArrowRight, Eye, EyeOff } from 'lucide-react';
-import { api, safeNextPath } from '@/services/api';
+import { api, safeNextPath, saveSession } from '@/services/api';
 
 export default function Register() {
   const [f, setF] = useState({ fullName: '', email: '', password: '' });
@@ -27,8 +27,7 @@ export default function Register() {
     setBusy(true);
     try {
       const r: any = await api('/auth/register', { method: 'POST', body: JSON.stringify(f) });
-      sessionStorage.setItem('access', r.accessToken);
-      if (r.user) sessionStorage.setItem('user', JSON.stringify(r.user));
+      saveSession(r);
       window.location.href = nextPath || '/select-exam';
     } catch (e: any) {
       setMsg(e.message || 'Could not register.');

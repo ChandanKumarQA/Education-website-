@@ -39,7 +39,7 @@ describe('Engineering Bulk Question Import & MCQ/MSQ/NAT Grading', () => {
     expect(res.wrong).toBe(1);
     expect(res.unattempted).toBe(0);
     expect(res.totalMarks).toBe(7);
-    expect(res.score).toBe(4.34);
+    expect(res.score).toBe(4.33); // 1 + 2 + 2 - 2/3 = 4.333... -> 4.33
     expect(res.accuracy).toBe(75);
   });
 

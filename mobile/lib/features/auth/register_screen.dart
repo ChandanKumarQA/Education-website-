@@ -25,7 +25,11 @@ class _S extends State<RegisterScreen> {
         'email': e.text.trim(),
         'password': p.text,
       });
-      await widget.api.saveTokens(r.data['accessToken'], r.data['refreshToken']);
+      await widget.api.saveTokens(
+        r.data['accessToken'],
+        r.data['refreshToken'],
+        sessionExpiresAt: r.data['sessionExpiresAt']?.toString(),
+      );
       widget.onDone();
     } catch (ex) {
       setState(() => err = formatApiError(ex, fallback: 'Could not register'));

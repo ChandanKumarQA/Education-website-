@@ -9,7 +9,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { DbService } from '../../database/db.service';
-import { Role, signAccess } from '../../common/auth';
+import { Role, SESSION_TTL_MS, signAccess } from '../../common/auth';
 import { sendSms } from '../platform/sms';
 import { isValidIndianMobile, normalizeIndianMobile, validatePassword } from './password-policy';
 
@@ -41,18 +41,29 @@ export class AuthService {
     return dev.id;
   }
 
-  private async issue(u: { id: string; role: Role }, familyId?: string, deviceMeta?: DeviceMeta) {
+  private async issue(
+    u: { id: string; role: Role },
+    familyId?: string,
+    deviceMeta?: DeviceMeta,
+    fixedExpiresAt?: Date,
+  ) {
     const fam = familyId || randomUUID();
     const deviceId = await this.upsertDevice(u.id, deviceMeta);
+    const maxExpiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    const sessionExpiresAt =
+      fixedExpiresAt && fixedExpiresAt.getTime() < maxExpiresAt.getTime()
+        ? fixedExpiresAt
+        : maxExpiresAt;
     const refresh = randomBytes(48).toString('hex');
     await this.db.query(
       `INSERT INTO refresh_tokens (user_id, token_hash, expires_at, family_id, device_id)
-       VALUES ($1, $2, now() + interval '30 days', $3, $4)`,
-      [u.id, hash(refresh), fam, deviceId],
+       VALUES ($1, $2, $3, $4, $5)`,
+      [u.id, hash(refresh), sessionExpiresAt.toISOString(), fam, deviceId],
     );
     return {
-      accessToken: signAccess({ id: u.id, role: u.role, familyId: fam }),
+      accessToken: signAccess({ id: u.id, role: u.role, familyId: fam }, sessionExpiresAt),
       refreshToken: refresh,
+      sessionExpiresAt: sessionExpiresAt.toISOString(),
     };
   }
 
@@ -160,7 +171,9 @@ export class AuthService {
   async refresh(token: string) {
     const tokenHash = hash(token);
     const [existing] = await this.db.query(
-      `SELECT id, user_id, family_id, revoked, expires_at FROM refresh_tokens WHERE token_hash = $1`,
+      `SELECT id, user_id, family_id, revoked, expires_at, created_at,
+              (SELECT min(r2.created_at) FROM refresh_tokens r2 WHERE r2.family_id = refresh_tokens.family_id) AS family_started_at
+       FROM refresh_tokens WHERE token_hash = $1`,
       [tokenHash],
     );
     if (!existing) throw new UnauthorizedException('Invalid refresh token');
@@ -173,8 +186,15 @@ export class AuthService {
       }
       throw new UnauthorizedException('Session invalidated due to token reuse. Please log in again.');
     }
-    if (new Date(existing.expires_at).getTime() <= Date.now()) {
-      throw new UnauthorizedException('Refresh token expired');
+    const expiresMs = new Date(existing.expires_at).getTime();
+    const anchor = existing.family_started_at || existing.created_at;
+    const familyCapMs = anchor
+      ? new Date(anchor).getTime() + SESSION_TTL_MS
+      : Date.now() + SESSION_TTL_MS;
+    const effectiveExpiresMs = Math.min(expiresMs, familyCapMs);
+    if (effectiveExpiresMs <= Date.now()) {
+      await this.db.query(`UPDATE refresh_tokens SET revoked = true WHERE id = $1`, [existing.id]);
+      throw new UnauthorizedException('Session expired after 24 hours. Please log in again.');
     }
 
     await this.db.query(`UPDATE refresh_tokens SET revoked = true WHERE id = $1`, [existing.id]);
@@ -183,7 +203,7 @@ export class AuthService {
       [existing.user_id],
     );
     if (!u) throw new UnauthorizedException('Account unavailable');
-    return this.issue(u, existing.family_id || randomUUID());
+    return this.issue(u, existing.family_id || randomUUID(), undefined, new Date(effectiveExpiresMs));
   }
 
   async logout(refreshToken?: string, userId?: string) {
