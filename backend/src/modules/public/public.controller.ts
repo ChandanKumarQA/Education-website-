@@ -273,7 +273,6 @@ export class PublicController {
            (SELECT count(*)::int FROM test_series WHERE is_published = true AND deleted_at IS NULL) AS "testSeriesCount",
            (SELECT count(*)::int FROM tests WHERE is_published = true AND deleted_at IS NULL) AS "testsCount",
            (SELECT count(*)::int FROM books WHERE status = 'published' AND deleted_at IS NULL) AS "booksCount",
-           (SELECT count(*)::int FROM users WHERE role = 'student' AND is_active = true) AS "studentsCount",
            (SELECT count(*)::int FROM test_attempts) AS "attemptsCount",
            (SELECT count(*)::int FROM selections WHERE status = 'published' AND consent_verified = true) AS "selectionsCount"`,
       ),

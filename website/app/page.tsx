@@ -42,7 +42,6 @@ interface OverviewPayload {
     testSeriesCount?: number;
     testsCount?: number;
     booksCount?: number;
-    studentsCount?: number;
     attemptsCount?: number;
     selectionsCount?: number;
   };
@@ -736,20 +735,16 @@ export default function HomePage() {
                 Prepare for SSC, Railway, GATE, Engineering, PSU, State Government and other competitive examinations with expert courses, mock tests and study material.
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
-                <Link href="/register" className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-primary-dark">
-                  Get Started for Free <ArrowRight className="h-4 w-4" />
-                </Link>
                 <Link href="/test-series" className="inline-flex items-center gap-2 rounded-xl border border-emerald-600 bg-white px-6 py-3 text-sm font-bold text-emerald-700 hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-400">
                   Explore Test Series
                 </Link>
               </div>
               {data && (
-                <div className="grid grid-cols-2 gap-3 pt-4 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 pt-4 sm:grid-cols-3">
                   {[
                     ['Active Exams', data.stats.examsCount ?? data.exams.length],
                     ['Published Courses', data.stats.coursesCount ?? data.popularCourses.length],
                     ['Published Tests', data.stats.testsCount ?? 0],
-                    ['Students', data.stats.studentsCount ?? 0],
                   ].map(([label, val]) => (
                     <div key={String(label)} className="rounded-xl border border-slate-200 bg-white/80 p-3 dark:border-slate-700 dark:bg-slate-800/80">
                       <p className="text-xl font-black text-secondary dark:text-white">{val}</p>

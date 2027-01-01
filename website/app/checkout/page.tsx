@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ShieldCheck, ArrowRight, Tag, Loader2 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import PaymentMethodsPanel, { PaymentMethodTab } from '@/components/PaymentMethodsPanel';
-import { listCourses, authed, token, Course } from '@/services/api';
+import { api, authed, token, Course } from '@/services/api';
 
 function CheckoutContent() {
   const params = useSearchParams();
@@ -28,11 +28,14 @@ function CheckoutContent() {
       router.replace(`/login?next=${encodeURIComponent(`/checkout?courseId=${courseId}`)}`);
       return;
     }
-    listCourses()
-      .then((list) => {
-        const found = list.find((c) => c.id === courseId) || null;
-        setCourse(found);
-      })
+    if (!courseId) {
+      setCourse(null);
+      setLoading(false);
+      return;
+    }
+    api<Course>(`/public/courses/${encodeURIComponent(courseId)}`)
+      .then((found) => setCourse(found))
+      .catch(() => setCourse(null))
       .finally(() => setLoading(false));
   }, [courseId, router]);
 
