@@ -114,9 +114,15 @@ export default function TestSeriesDetailPage() {
                     {series.accessType === 'FREE' || Number(series.discountPricePaise || 0) === 0 ? 'FREE' : formatINR(series.discountPricePaise)}
                     {series.validityLabel ? <span className="text-sm font-bold"> for {series.validityLabel}</span> : null}
                   </p>
-                  <Link href="/pass" className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-xs font-extrabold text-secondary hover:bg-indigo-50">
-                    <Crown className="h-4 w-4 text-amber-500" /> Unlock with Pass
-                  </Link>
+                  {series.accessType === 'FREE' || Number(series.discountPricePaise || 0) === 0 ? (
+                    <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500/25 py-2 text-xs font-extrabold text-emerald-100">
+                      FREE — No Purchase Needed
+                    </span>
+                  ) : (
+                    <Link href="/pass" className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-xs font-extrabold text-secondary hover:bg-indigo-50">
+                      <Crown className="h-4 w-4 text-amber-500" /> Unlock with Pass
+                    </Link>
+                  )}
                 </div>
               </div>
             </section>

@@ -44,12 +44,15 @@ function CheckoutContent() {
     setBusy(true);
     setError(null);
     try {
-      const res = await authed<{ alreadyEnrolled?: boolean; orderId?: string }>('/payments/orders', {
+      const res = await authed<{ alreadyEnrolled?: boolean; enrolled?: boolean; orderId?: string }>('/payments/orders', {
         method: 'POST',
-        body: JSON.stringify({ courseId: course.id, couponCode: coupon.trim() || undefined }),
+        body: JSON.stringify({
+          courseId: course.id,
+          ...(course.pricePaise > 0 && coupon.trim() ? { couponCode: coupon.trim() } : {}),
+        }),
       });
-      if (res.alreadyEnrolled) {
-        router.push(`/courses/${course.id}`);
+      if (res.alreadyEnrolled || res.enrolled) {
+        router.push(`/learn/${course.id}`);
         return;
       }
       if (res.orderId) {
@@ -86,12 +89,43 @@ function CheckoutContent() {
     );
   }
 
+  const isFree = course.pricePaise === 0;
   const priceRupees = Math.round(course.pricePaise / 100);
   const originalRupees = course.originalPricePaise && course.originalPricePaise > course.pricePaise
     ? Math.round(course.originalPricePaise / 100)
     : priceRupees;
   const offPct = computeDiscountPercent(course.originalPricePaise, course.pricePaise);
   const imgSrc = resolveMediaUrl(course.thumbnailUrl);
+
+  if (isFree) {
+    return (
+      <AppShell>
+        <div className="mx-auto max-w-xl rounded-2xl border border-emerald-200 bg-white p-6 shadow-card dark:border-emerald-900 dark:bg-slate-900">
+          <span className="inline-block rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-extrabold text-emerald-700">
+            FREE COURSE — NO PAYMENT REQUIRED
+          </span>
+          <div className="mt-4 flex items-center gap-4">
+            {imgSrc && <img src={imgSrc} alt={course.title} className="h-20 w-20 shrink-0 rounded-xl object-cover" />}
+            <div>
+              <h1 className="text-lg font-extrabold text-ink dark:text-white">{course.title}</h1>
+              <p className="mt-0.5 text-xs text-ink-muted">Enroll directly for ₹0 — koi payment screen ya card nahi chahiye.</p>
+            </div>
+          </div>
+          {error && <p className="mt-3 text-xs font-semibold text-danger">{error}</p>}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleProceed}
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Enroll Free &amp; Start Learning
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>

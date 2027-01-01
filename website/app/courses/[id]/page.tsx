@@ -31,6 +31,7 @@ export default function CourseDetailPage() {
   const [hasAccess, setHasAccess] = useState(false);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [enrollingFree, setEnrollingFree] = useState(false);
   const [demoModal, setDemoModal] = useState<{ title: string; playbackUrl: string } | null>(null);
   const [demoErr, setDemoErr] = useState<string | null>(null);
 
@@ -76,9 +77,27 @@ export default function CourseDetailPage() {
     }
   }
 
-  function handleEnroll() {
+  async function handleEnroll() {
     if (!getAccessToken()) {
-      router.push(`/login?next=${encodeURIComponent(`/checkout?courseId=${courseId}`)}`);
+      const next = course?.pricePaise === 0 ? `/courses/${courseId}` : `/checkout?courseId=${courseId}`;
+      router.push(`/login?next=${encodeURIComponent(next)}`);
+      return;
+    }
+    // Free courses enroll immediately without opening payment / checkout page.
+    if (course?.pricePaise === 0) {
+      setEnrollingFree(true);
+      setDemoErr(null);
+      try {
+        await authed('/payments/orders', {
+          method: 'POST',
+          body: JSON.stringify({ courseId }),
+        });
+        setHasAccess(true);
+      } catch (e: any) {
+        setDemoErr(e?.message || 'Could not enroll right now.');
+      } finally {
+        setEnrollingFree(false);
+      }
       return;
     }
     router.push(`/checkout?courseId=${courseId}`);
@@ -163,10 +182,15 @@ export default function CourseDetailPage() {
                   ) : (
                     <button
                       type="button"
+                      disabled={enrollingFree}
                       onClick={handleEnroll}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white py-2.5 text-xs font-extrabold text-secondary hover:bg-indigo-50"
+                      className={`inline-flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-extrabold disabled:opacity-60 ${
+                        course.pricePaise === 0
+                          ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                          : 'bg-white text-secondary hover:bg-indigo-50'
+                      }`}
                     >
-                      {course.pricePaise === 0 ? 'Enroll Free' : 'Enroll / Buy Course'} <ArrowRight className="h-4 w-4" />
+                      {course.pricePaise === 0 ? (enrollingFree ? 'Enrolling…' : 'Enroll Free & Start') : 'Enroll / Buy Course'} <ArrowRight className="h-4 w-4" />
                     </button>
                   )}
                 </div>

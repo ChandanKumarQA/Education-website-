@@ -62,6 +62,46 @@ export class PaymentsController {
     }
 
     const finalPaise = Math.max(0, originalPaise - discountPaise);
+
+    // Free course (or 100%-discount coupon): enroll immediately — no payment order / gateway needed.
+    if (finalPaise === 0) {
+      const settings = await getDefaultValiditySettings(this.db);
+      const [existingEnr] = await this.db.query(
+        `SELECT access_expiry_date FROM course_enrollments WHERE user_id = $1 AND course_id = $2`,
+        [user.id, course.id],
+      );
+      const now = new Date();
+      const { startsAt, expiresAt, validityDays } = computeRollingExpiry(
+        now,
+        course.validityDays && course.validityDays > 0 ? course.validityDays : settings.defaultValidityDays,
+        existingEnr?.access_expiry_date,
+        settings.renewalPolicy,
+      );
+      const accessSource = originalPaise === 0 ? 'free' : 'coupon_free';
+      await this.db.query(
+        `INSERT INTO course_enrollments (user_id, course_id, enrollment_status, access_start_date, access_expiry_date, access_source)
+         VALUES ($1, $2, 'active', $3, $4, $5)
+         ON CONFLICT (user_id, course_id) DO UPDATE
+           SET enrollment_status = 'active',
+               access_start_date = CASE WHEN course_enrollments.access_expiry_date > now() THEN course_enrollments.access_start_date ELSE EXCLUDED.access_start_date END,
+               access_expiry_date = EXCLUDED.access_expiry_date,
+               access_source = EXCLUDED.access_source`,
+        [user.id, course.id, startsAt.toISOString(), expiresAt.toISOString(), accessSource],
+      );
+      return {
+        alreadyEnrolled: false,
+        enrolled: true,
+        freeEnrollment: true,
+        amountPaise: 0,
+        originalPricePaise: originalPaise,
+        discountPaise,
+        courseId: course.id,
+        courseTitle: course.title,
+        validityDays,
+        expiresAt: expiresAt.toISOString(),
+      };
+    }
+
     const orderRows = await this.db.query(
       `INSERT INTO orders (user_id, course_id, coupon_id, original_amount_paise, discount_paise, amount_paise, status)
        VALUES ($1, $2, $3, $4, $5, $6, 'created')
