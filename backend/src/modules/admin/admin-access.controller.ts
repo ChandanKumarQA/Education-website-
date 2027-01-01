@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard, AuthUser, CurrentUser, Roles } from '../../common/auth';
+import { EntitlementService } from '../../common/entitlement.service';
 import { DbService } from '../../database/db.service';
 import {
   computeAccessStatus,
@@ -12,7 +13,7 @@ import {
 @UseGuards(AuthGuard)
 @Roles('admin', 'super_admin')
 export class AdminAccessController {
-  constructor(private db: DbService) {}
+  constructor(private db: DbService, private entitlements: EntitlementService) {}
 
   @Get('settings')
   settings() {
@@ -256,5 +257,144 @@ export class AdminAccessController {
       [admin.id, id, JSON.stringify({ validityDays: days })],
     );
     return { ok: true, validityDays: days };
+  }
+
+  /** Admin-only 1-click QA Testing grant: Pass + all courses + all test series + all live batches (audit logged). */
+  @Post('grant-all')
+  async grantAllAccess(
+    @CurrentUser() admin: AuthUser,
+    @Body() body: { emailOrMobile: string; planVersionId?: string; days?: number; reason: string },
+  ) {
+    const lookup = String(body.emailOrMobile || '').trim();
+    if (!lookup) throw new BadRequestException('Student email or mobile is required');
+    const reason = String(body.reason || '').trim();
+    if (reason.length < 3) {
+      throw new BadRequestException('A reason is required for full access grant (audit log)');
+    }
+    const rawDays = Number(body.days || 365);
+    const days = Number.isFinite(rawDays) && rawDays > 0 ? Math.min(1095, Math.round(rawDays)) : 365;
+
+    return this.db.tx(async (c) => {
+      const { rows: [user] } = await c.query(
+        `SELECT id, full_name, email FROM users
+         WHERE lower(email) = lower($1) OR mobile = $1
+         LIMIT 1`,
+        [lookup],
+      );
+      if (!user) throw new NotFoundException(`No user found for "${lookup}"`);
+
+      const startsAt = new Date();
+      const expiresAt = new Date(startsAt.getTime() + days * 86_400_000);
+
+      // 1. Grant Pass subscription + all-scope entitlements (when a plan version exists)
+      let passGranted = false;
+      let planVersionId = body.planVersionId || null;
+      if (!planVersionId) {
+        const { rows: [latestPv] } = await c.query(
+          `SELECT id FROM plan_versions ORDER BY created_at DESC LIMIT 1`,
+        );
+        planVersionId = latestPv?.id || null;
+      }
+      if (planVersionId) {
+        const { rows: [sub] } = await c.query(
+          `INSERT INTO subscriptions (user_id, plan_version_id, pass_order_id, status, starts_at, ends_at, channel)
+           VALUES ($1, $2, NULL, 'active', $3, $4, 'admin_grant')
+           RETURNING id`,
+          [user.id, planVersionId, startsAt.toISOString(), expiresAt.toISOString()],
+        );
+        const { rows: benefitRows } = await c.query<{ key: string }>(
+          `SELECT b.key FROM plan_benefits pb JOIN benefits b ON b.id = pb.benefit_id WHERE pb.plan_version_id = $1`,
+          [planVersionId],
+        );
+        const keySet = new Set<string>([
+          ...benefitRows.map((b) => b.key),
+          'tests.mock.all',
+          'practice.unlimited',
+          'pyp.access',
+          'notes.premium',
+          'coaching.premium',
+          'mock.unlimited',
+          'pyp',
+          'notes',
+          'livetest.unlimited',
+        ]);
+        await this.entitlements.grantEntitlements(c, {
+          userId: user.id,
+          keys: Array.from(keySet),
+          scope: { type: 'all' },
+          startsAt,
+          endsAt: expiresAt,
+          sourceType: 'subscription',
+          sourceId: sub.id,
+        });
+        passGranted = true;
+      }
+
+      // 2. Enroll in all non-deleted courses
+      const courseRes = await c.query(
+        `INSERT INTO course_enrollments (user_id, course_id, enrollment_status, access_start_date, access_expiry_date, access_source)
+         SELECT $1, id, 'active', $2, $3, 'admin'
+         FROM courses
+         WHERE deleted_at IS NULL
+         ON CONFLICT (user_id, course_id) DO UPDATE
+           SET enrollment_status = 'active',
+               access_start_date = EXCLUDED.access_start_date,
+               access_expiry_date = EXCLUDED.access_expiry_date,
+               access_source = 'admin'`,
+        [user.id, startsAt.toISOString(), expiresAt.toISOString()],
+      );
+
+      // 3. Enroll in all non-deleted test series
+      const seriesRes = await c.query(
+        `INSERT INTO test_series_enrollments (student_id, test_series_id, enrollment_status, access_start_date, access_expiry_date, access_source)
+         SELECT $1, id, 'active', $2, $3, 'admin'
+         FROM test_series
+         WHERE deleted_at IS NULL
+         ON CONFLICT (student_id, test_series_id) DO UPDATE
+           SET enrollment_status = 'active',
+               access_start_date = EXCLUDED.access_start_date,
+               access_expiry_date = EXCLUDED.access_expiry_date,
+               access_source = 'admin'`,
+        [user.id, startsAt.toISOString(), expiresAt.toISOString()],
+      );
+
+      // 4. Add to all live class batches
+      const batchRes = await c.query(
+        `INSERT INTO batch_students (batch_id, student_id)
+         SELECT id, $1 FROM batches
+         ON CONFLICT (batch_id, student_id) DO NOTHING`,
+        [user.id],
+      );
+
+      await c.query(
+        `INSERT INTO audit_logs (actor_id, action, entity, entity_id, meta)
+         VALUES ($1, 'grant_all_access', 'users', $2, $3)`,
+        [
+          admin.id,
+          user.id,
+          JSON.stringify({
+            email: user.email,
+            days,
+            reason,
+            passGranted,
+            coursesGranted: courseRes.rowCount || 0,
+            testSeriesGranted: seriesRes.rowCount || 0,
+            batchesAdded: batchRes.rowCount || 0,
+          }),
+        ],
+      );
+
+      return {
+        ok: true,
+        studentName: user.full_name,
+        email: user.email,
+        days,
+        endsAt: expiresAt.toISOString(),
+        passGranted,
+        coursesGranted: courseRes.rowCount || 0,
+        testSeriesGranted: seriesRes.rowCount || 0,
+        batchesAdded: batchRes.rowCount || 0,
+      };
+    });
   }
 }

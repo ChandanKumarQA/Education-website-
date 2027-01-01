@@ -151,6 +151,35 @@ export default function AdminPassManagementPage() {
     }
   }
 
+  async function grantAllSubmit() {
+    if (!grantForm.emailOrMobile.trim() || !grantForm.reason.trim()) {
+      flash(undefined, 'Enter student email/mobile and audit reason.');
+      return;
+    }
+    setGrantBusy(true);
+    try {
+      const pvId = grantForm.planVersionId || plans[0]?.planVersionId || undefined;
+      const res = await authed<any>('/admin/access/grant-all', {
+        method: 'POST',
+        body: JSON.stringify({
+          emailOrMobile: grantForm.emailOrMobile.trim(),
+          planVersionId: pvId,
+          days: Number(grantForm.days || 365),
+          reason: grantForm.reason.trim(),
+        }),
+      });
+      setGrantForm({ ...grantForm, emailOrMobile: '' });
+      flash(
+        `Full access unlocked for ${res.studentName} (${res.email}) for ${res.days}d — Pass: ${res.passGranted ? 'YES' : 'NO'}, Courses: ${res.coursesGranted}, Test Series: ${res.testSeriesGranted}, Live Batches added: ${res.batchesAdded} (audit logged).`,
+      );
+      loadAll();
+    } catch (ex: any) {
+      flash(undefined, ex.message);
+    } finally {
+      setGrantBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div>
@@ -303,6 +332,19 @@ export default function AdminPassManagementPage() {
                 className="rounded-lg bg-primary px-4 py-2 font-bold text-white disabled:opacity-60"
               >
                 {grantBusy ? 'Granting...' : 'Unlock Pass'}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-indigo-200/70 pt-2.5 dark:border-indigo-900/50">
+              <p className="text-[11px] text-ink-muted">
+                QA testing ke liye 1 click me <strong>Pass + Saare Courses + Saari Test Series + Saari Live Batches</strong> unlock karein:
+              </p>
+              <button
+                type="button"
+                disabled={grantBusy}
+                onClick={grantAllSubmit}
+                className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+              >
+                {grantBusy ? 'Unlocking...' : 'Unlock Pass + All Classes (QA)'}
               </button>
             </div>
           </form>
