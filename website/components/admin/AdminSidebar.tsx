@@ -140,11 +140,56 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   },
 ];
 
+export const TEACHER_NAV_GROUPS: AdminNavGroup[] = [
+  {
+    title: 'TEACHING',
+    items: [
+      { label: 'Upload Center', href: '/dashboard/admin/upload-center', icon: Upload },
+      { label: 'My Courses', href: '/dashboard/teacher/my-courses', icon: BookOpen },
+      { label: 'My Batches', href: '/dashboard/teacher/my-batches', icon: CalendarRange },
+    ],
+  },
+  {
+    title: 'UPLOAD & CREATE',
+    items: [
+      { label: 'Batches / Courses Upload', href: '/dashboard/admin/courses', icon: BookOpen },
+      { label: 'Batch Groups', href: '/dashboard/admin/batches', icon: CalendarRange },
+      { label: 'Test Series Upload', href: '/dashboard/admin/cms-test-series', icon: FileSpreadsheet },
+      { label: 'Practice Questions CMS', href: '/dashboard/admin/cms-practice', icon: HelpCircle },
+      { label: 'Recorded Lectures', href: '/dashboard/admin/cms-videos', icon: Film },
+      { label: 'Live Classes', href: '/dashboard/admin/cms-live-classes', icon: Video },
+      { label: 'Current Affairs', href: '/dashboard/admin/cms-current-affairs', icon: Newspaper },
+      { label: 'Study Notes & E-Books', href: '/dashboard/admin/cms-library', icon: Library },
+      { label: 'Question Bank CSV', href: '/dashboard/admin/question-bank', icon: HelpCircle },
+    ],
+  },
+];
+
+export const TEACHER_ALLOWED_ADMIN_PATHS = new Set<string>([
+  '/dashboard/admin/upload-center',
+  '/dashboard/admin/courses',
+  '/dashboard/admin/batches',
+  '/dashboard/admin/cms-test-series',
+  '/dashboard/admin/cms-practice',
+  '/dashboard/admin/cms-videos',
+  '/dashboard/admin/cms-live-classes',
+  '/dashboard/admin/cms-current-affairs',
+  '/dashboard/admin/cms-library',
+  '/dashboard/admin/question-bank',
+  '/dashboard/admin/test-series',
+  '/dashboard/admin/tests',
+  '/dashboard/admin/live-classes',
+  '/dashboard/admin/study-notes',
+  '/dashboard/admin/books',
+  '/dashboard/admin/current-affairs',
+]);
+
 interface AdminSidebarProps {
   collapsed: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onLogout: () => void;
+  userRole?: string;
 }
 
 export default function AdminSidebar({
@@ -152,10 +197,14 @@ export default function AdminSidebar({
   mobileOpen,
   onCloseMobile,
   onLogout,
+  userRole,
 }: AdminSidebarProps) {
   const pathname = usePathname();
+  const isTeacher = userRole === 'teacher';
+  const navGroups = isTeacher ? TEACHER_NAV_GROUPS : ADMIN_NAV_GROUPS;
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     OVERVIEW: true,
+    TEACHING: true,
     'UPLOAD & CREATE': true,
     'MANAGE CONTENT': true,
     'MANAGE USERS & ACCESS': true,
@@ -172,7 +221,7 @@ export default function AdminSidebar({
     return (
       <div className="flex h-full flex-col bg-secondary text-slate-200">
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
-          <Link href="/dashboard/admin/overview" className="flex items-center gap-2.5 overflow-hidden">
+          <Link href={isTeacher ? '/dashboard/admin/upload-center' : '/dashboard/admin/overview'} className="flex items-center gap-2.5 overflow-hidden">
             <img
               src="/app-icon.png"
               alt="EngineersGuru"
@@ -182,7 +231,7 @@ export default function AdminSidebar({
               <div className="min-w-0">
                 <span className="block truncate text-sm font-extrabold text-white">EngineersGuru</span>
                 <span className="block text-[10px] font-semibold uppercase tracking-widest text-accent-soft">
-                  Admin Console
+                  {isTeacher ? 'Teacher Console' : 'Admin Console'}
                 </span>
               </div>
             )}
@@ -200,7 +249,7 @@ export default function AdminSidebar({
         </div>
 
         <nav className="flex-1 space-y-3 overflow-y-auto px-2.5 py-4">
-          {ADMIN_NAV_GROUPS.map((group) => {
+          {navGroups.map((group) => {
             const expanded = isCollapsed ? true : openGroups[group.title] ?? true;
             return (
               <div key={group.title}>

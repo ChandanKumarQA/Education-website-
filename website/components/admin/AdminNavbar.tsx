@@ -26,6 +26,7 @@ interface AdminNavbarProps {
   onOpenMobile: () => void;
   onLogout: () => void;
   adminName?: string;
+  roleLabel?: string;
 }
 
 export default function AdminNavbar({
@@ -34,6 +35,7 @@ export default function AdminNavbar({
   onOpenMobile,
   onLogout,
   adminName = 'Admin User',
+  roleLabel = 'Admin',
 }: AdminNavbarProps) {
   const pathname = usePathname();
   const [dark, setDark] = useState(false);
@@ -89,7 +91,7 @@ export default function AdminNavbar({
 
         <div className="hidden sm:block">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
-            <span>Admin</span>
+            <span>{roleLabel}</span>
             <ChevronRight className="h-3 w-3" />
             <span className="text-primary">{pageTitle}</span>
           </div>

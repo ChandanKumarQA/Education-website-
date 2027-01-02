@@ -29,7 +29,7 @@ const ALLOWED_VIDEO_STATUSES = new Set([
 
 @Controller('admin/cms')
 @UseGuards(AuthGuard)
-@Roles('admin', 'super_admin', 'content_manager')
+@Roles('admin', 'super_admin', 'content_manager', 'teacher')
 export class CmsAdminController {
   constructor(private db: DbService, private storage: VideoStorageService) {}
 

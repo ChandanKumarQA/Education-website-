@@ -27,7 +27,7 @@ function slugify(s: string) {
 
 @Controller('admin/practice')
 @UseGuards(AuthGuard)
-@Roles('admin', 'super_admin', 'content_manager', 'question_reviewer')
+@Roles('admin', 'super_admin', 'content_manager', 'question_reviewer', 'teacher')
 export class PracticeAdminController {
   constructor(private db: DbService) {}
 

@@ -21,7 +21,7 @@ import {
   Users,
   Video,
 } from 'lucide-react';
-import { authed } from '@/services/api';
+import { authed, getStoredUser } from '@/services/api';
 
 interface UploadSummary {
   testSeries: number;
@@ -41,6 +41,7 @@ export default function UploadCenterPage() {
   const [summary, setSummary] = useState<UploadSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [isTeacher, setIsTeacher] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -56,10 +57,20 @@ export default function UploadCenterPage() {
   }
 
   useEffect(() => {
+    setIsTeacher(getStoredUser()?.role === 'teacher');
     load();
   }, []);
 
   const studios = [
+    {
+      title: 'Batches & Courses',
+      desc: 'Create or edit courses/batches with cover image, price, % offer, free toggle, and validity.',
+      href: '/dashboard/admin/courses',
+      cta: 'Upload Batch / Course',
+      icon: BookOpen,
+      accent: 'bg-blue-50 text-blue-700 border-blue-200',
+      stat: summary ? `${summary.courses} Courses` : '—',
+    },
     {
       title: 'Test Series & Mock Tests',
       desc: 'Create test series, map to exams & branches, add MCQ / MSQ / NAT questions manually or bulk upload CSV / Excel.',
@@ -105,15 +116,19 @@ export default function UploadCenterPage() {
       accent: 'bg-amber-50 text-amber-700 border-amber-200',
       stat: summary ? `${summary.studyNotes} Notes · ${summary.books} Books` : '—',
     },
-    {
-      title: 'Government Job Updates',
-      desc: 'Post latest vacancy notifications, eligibility, apply start/end dates, exam links, and official application URLs.',
-      href: '/dashboard/admin/cms-jobs',
-      cta: 'Post Job Update',
-      icon: Globe,
-      accent: 'bg-sky-50 text-sky-700 border-sky-200',
-      stat: summary ? `${summary.jobs} Notifications` : '—',
-    },
+    ...(!isTeacher
+      ? [
+          {
+            title: 'Government Job Updates',
+            desc: 'Post latest vacancy notifications, eligibility, apply start/end dates, exam links, and official application URLs.',
+            href: '/dashboard/admin/cms-jobs',
+            cta: 'Post Job Update',
+            icon: Globe,
+            accent: 'bg-sky-50 text-sky-700 border-sky-200',
+            stat: summary ? `${summary.jobs} Notifications` : '—',
+          },
+        ]
+      : []),
     {
       title: 'Question Bank (Bulk CSV)',
       desc: 'Import reusable bilingual questions in bulk via CSV, approve/reject reviewer queue, and attach to any test.',
@@ -190,32 +205,34 @@ export default function UploadCenterPage() {
         })}
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
-        <h3 className="text-sm font-extrabold">Manage Structure, Access & Settings</h3>
-        <p className="mt-0.5 text-xs text-ink-muted">
-          Upload se alag management tools — students, exams, validity rules, SEO aur homepage visibility.
-        </p>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {manageLinks.map((m) => {
-            const Icon = m.icon;
-            return (
-              <Link
-                key={m.href}
-                href={m.href}
-                className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition hover:border-primary/40 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                  <Icon className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold">{m.label}</p>
-                  <p className="truncate text-[10px] text-ink-muted">{m.desc}</p>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
+      {!isTeacher && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
+          <h3 className="text-sm font-extrabold">Manage Structure, Access & Settings</h3>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            Upload se alag management tools — students, exams, validity rules, SEO aur homepage visibility.
+          </p>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {manageLinks.map((m) => {
+              const Icon = m.icon;
+              return (
+                <Link
+                  key={m.href}
+                  href={m.href}
+                  className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition hover:border-primary/40 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold">{m.label}</p>
+                    <p className="truncate text-[10px] text-ink-muted">{m.desc}</p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -116,7 +116,9 @@ export class AdminController {
   @Post('chapters') async chapter(@Body() d: TitleDto) { return (await this.db.query('INSERT INTO chapters(subject_id, title, position) VALUES($1,$2,$3) RETURNING id', [d.parentId, d.title, d.position ?? 0]))[0]; }
   @Post('topics') async topic(@Body() d: TitleDto) { return (await this.db.query('INSERT INTO topics(chapter_id, title, position) VALUES($1,$2,$3) RETURNING id', [d.parentId, d.title, d.position ?? 0]))[0]; }
 
-  @Get('courses') courses() {
+  @Get('courses')
+  @Roles('admin', 'teacher')
+  courses() {
     return this.db.query(
       `SELECT id, title, description, thumbnail_url AS "thumbnailUrl",
               price_paise AS "pricePaise", original_price_paise AS "originalPricePaise",
@@ -129,7 +131,9 @@ export class AdminController {
        FROM courses WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 200`,
     );
   }
-  @Patch('courses/:id') async patchCourse(@Param('id', ParseUUIDPipe) id: string, @Body() d: CoursePatch, @CurrentUser() u: AuthUser) {
+  @Patch('courses/:id')
+  @Roles('admin', 'teacher')
+  async patchCourse(@Param('id', ParseUUIDPipe) id: string, @Body() d: CoursePatch, @CurrentUser() u: AuthUser) {
     const statusVal = d.isPublished === true ? 'published' : d.isPublished === false ? 'unpublished' : null;
     await this.db.query(
       `UPDATE courses SET
@@ -165,7 +169,9 @@ export class AdminController {
     await this.audit(u, 'course.update', 'course', id, d); return { ok: true };
   }
 
-  @Get('batches') batches() {
+  @Get('batches')
+  @Roles('admin', 'teacher')
+  batches() {
     return this.db.query(
       `SELECT b.id, b.name, b.course_id AS "courseId", c.title AS course,
               b.teacher_id AS "teacherId", t.full_name AS teacher,
@@ -188,13 +194,16 @@ export class AdminController {
        ORDER BY b.created_at DESC LIMIT 200`,
     );
   }
-  @Post('batches') async batch(@Body() d: BatchDto, @CurrentUser() u: AuthUser) {
+  @Post('batches')
+  @Roles('admin', 'teacher')
+  async batch(@Body() d: BatchDto, @CurrentUser() u: AuthUser) {
+    const teacherId = d.teacherId ?? (u.role === 'teacher' ? u.id : null);
     const [b] = await this.db.query(
       `INSERT INTO batches(course_id, teacher_id, name, start_date, end_date, thumbnail_url, original_price_paise, price_paise, validity_label)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
       [
         d.courseId,
-        d.teacherId ?? null,
+        teacherId,
         d.name.trim(),
         d.startDate ?? null,
         d.endDate ?? null,
@@ -206,7 +215,9 @@ export class AdminController {
     );
     await this.audit(u, 'batch.create', 'batch', b.id, d); return b;
   }
-  @Patch('batches/:id') async patchBatch(@Param('id', ParseUUIDPipe) id: string, @Body() d: BatchPatchDto, @CurrentUser() u: AuthUser) {
+  @Patch('batches/:id')
+  @Roles('admin', 'teacher')
+  async patchBatch(@Param('id', ParseUUIDPipe) id: string, @Body() d: BatchPatchDto, @CurrentUser() u: AuthUser) {
     await this.db.query(
       `UPDATE batches SET
          course_id = COALESCE($2, course_id),

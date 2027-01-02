@@ -427,6 +427,7 @@ export class EngineeringAdminController {
 
   /** Accepts base64 `.xlsx` Excel file (`excelBase64`) OR `csvText`. */
   @Post('tests/:testId/questions/import-bulk')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
   async importBulk(
     @Param('testId', ParseUUIDPipe) testId: string,
     @Body() d: { excelBase64?: string; csvText?: string; examSubjectId?: string; sectionId?: string },

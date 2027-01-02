@@ -110,6 +110,7 @@ export class AdminPreparenaController {
 
   // Exams, Subjects, Topics CRUD
   @Get('exams')
+  @Roles('admin', 'super_admin', 'content_manager', 'question_reviewer', 'support', 'teacher')
   exams() {
     return this.db.query(
       `SELECT e.id, e.name, e.slug, e.short_name AS "shortName", e.status,
@@ -152,6 +153,7 @@ export class AdminPreparenaController {
 
   // Question Bank v2 + Review + CSV Bulk Import
   @Get('questions')
+  @Roles('admin', 'super_admin', 'content_manager', 'question_reviewer', 'support', 'teacher')
   questions(@Query('status') status?: string, @Query('search') search?: string) {
     return this.db.query(
       `SELECT qb.id, qb.code, qb.type, qb.difficulty, qb.status, qb.current_version AS "currentVersion",
@@ -171,6 +173,7 @@ export class AdminPreparenaController {
   }
 
   @Post('questions')
+  @Roles('admin', 'super_admin', 'content_manager', 'question_reviewer', 'teacher')
   async createQuestion(@Body() d: any, @CurrentUser() u: AuthUser) {
     return this.db.tx(async (c) => {
       const { rows: [qb] } = await c.query(
@@ -233,6 +236,7 @@ export class AdminPreparenaController {
   }
 
   @Post('questions/import-csv')
+  @Roles('admin', 'super_admin', 'content_manager', 'question_reviewer', 'teacher')
   async importCsv(@Body() d: { csvText: string; subjectId?: string; topicId?: string }, @CurrentUser() u: AuthUser) {
     const parsed = parseQuestionCsv(d.csvText || '');
     let imported = 0;
@@ -394,6 +398,7 @@ export class AdminPreparenaController {
 
   // Upload Center Summary (live DB counts across every content studio)
   @Get('upload-summary')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
   async uploadSummary() {
     const [row] = await this.db.query(
       `SELECT
@@ -414,6 +419,7 @@ export class AdminPreparenaController {
 
   // Content CRUD: Notes, Books, Current Affairs, Jobs, Live Classes, Banners, CMS, Selections, Support Tickets, Doubts, Audit Logs
   @Post('documents/upload')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
   async uploadDocument(
     @Body() d: { filename?: string; mimeType?: string; base64Data?: string },
     @CurrentUser() u: AuthUser,
@@ -457,7 +463,7 @@ export class AdminPreparenaController {
   }
 
   @Post('images/upload')
-  @Roles('admin', 'super_admin', 'content_manager')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
   async uploadImage(
     @Body() d: { filename?: string; mimeType?: string; base64Data?: string },
     @CurrentUser() u: AuthUser,
@@ -504,7 +510,9 @@ export class AdminPreparenaController {
     };
   }
 
-  @Get('notes') adminNotes(@Query('courseId') courseId?: string) {
+  @Get('notes')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
+  adminNotes(@Query('courseId') courseId?: string) {
     return this.db.query(
       `SELECT n.id, n.title, n.note_type AS "noteType", n.access_type AS "accessType",
               n.summary, n.body, n.thumbnail_url AS "thumbnailUrl",
@@ -518,7 +526,9 @@ export class AdminPreparenaController {
       [courseId || null],
     );
   }
-  @Post('notes') async addNote(@Body() d: any, @CurrentUser() u: AuthUser) {
+  @Post('notes')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
+  async addNote(@Body() d: any, @CurrentUser() u: AuthUser) {
     const [row] = await this.db.query(
       `INSERT INTO study_notes (exam_id, subject_id, course_id, title, note_type, language, summary, body, pdf_url, thumbnail_url, access_type, status, author_id)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'published',$12)
@@ -542,7 +552,9 @@ export class AdminPreparenaController {
     return row;
   }
 
-  @Get('books') adminBooks() {
+  @Get('books')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
+  adminBooks() {
     return this.db.query(
       `SELECT b.id, b.title, b.author, b.description, b.pages, b.pdf_url AS "pdfUrl",
               b.cover_url AS "coverUrl", b.exam_id AS "examId", e.name AS "examName", e.short_name AS "examShort",
@@ -558,7 +570,9 @@ export class AdminPreparenaController {
        WHERE b.deleted_at IS NULL ORDER BY b.is_featured DESC, b.created_at DESC LIMIT 200`,
     );
   }
-  @Post('books') async addBook(@Body() d: any, @CurrentUser() u: AuthUser) {
+  @Post('books')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
+  async addBook(@Body() d: any, @CurrentUser() u: AuthUser) {
     const accessType = ['free', 'paid', 'pass'].includes(String(d.accessType || '').toLowerCase())
       ? String(d.accessType).toLowerCase()
       : (Number(d.pricePaise || 0) > 0 ? 'paid' : 'free');
@@ -599,6 +613,7 @@ export class AdminPreparenaController {
 
   // Current Affairs — Full CRUD
   @Get('current-affairs')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
   adminCA(
     @Query('category') category?: string,
     @Query('status') status?: string,
@@ -627,6 +642,7 @@ export class AdminPreparenaController {
     );
   }
   @Post('current-affairs')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
   async addCA(@Body() d: any, @CurrentUser() u: AuthUser) {
     const title = String(d.title || '').trim();
     const body = String(d.body || '').trim();
@@ -675,6 +691,7 @@ export class AdminPreparenaController {
     return row;
   }
   @Patch('current-affairs/:id')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
   async patchCA(@Param('id', ParseUUIDPipe) id: string, @Body() d: any, @CurrentUser() u: AuthUser) {
     const [existing] = await this.db.query(
       `SELECT id, title, status, correction_note, access_type, price_paise FROM current_affairs WHERE id = $1`,
@@ -867,6 +884,7 @@ export class AdminPreparenaController {
 
   // Live Classes — Full Admin CRUD (Schedule, Stream Link, Recording Replay Link)
   @Get('live-classes')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
   adminLiveClasses(
     @Query('status') status?: string,
     @Query('search') search?: string,
@@ -894,6 +912,7 @@ export class AdminPreparenaController {
     );
   }
   @Post('live-classes')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
   async addLiveClass(@Body() d: any, @CurrentUser() u: AuthUser) {
     const title = String(d.title || '').trim();
     if (!title) throw new BadRequestException('Live class title is required');
@@ -959,6 +978,7 @@ export class AdminPreparenaController {
     return row;
   }
   @Patch('live-classes/:id')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
   async patchLiveClass(@Param('id', ParseUUIDPipe) id: string, @Body() d: any, @CurrentUser() u: AuthUser) {
     const [existing] = await this.db.query(`SELECT id, title, status FROM live_classes WHERE id = $1`, [id]);
     if (!existing) throw new NotFoundException('Live class not found');
@@ -1089,11 +1109,15 @@ export class AdminPreparenaController {
     );
   }
 
-  @Get('test-series') adminTestSeries() {
+  @Get('test-series')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
+  adminTestSeries() {
     return this.db.query(`SELECT ts.id, ts.title, ts.category, ts.access_type AS "accessType", ts.discount_price_paise AS "discountPricePaise", ts.is_published AS "isPublished", e.name AS "examName", (SELECT count(*)::int FROM tests t WHERE t.series_id = ts.id) AS "testsCount" FROM test_series ts LEFT JOIN exams e ON e.id = ts.exam_id ORDER BY ts.created_at DESC LIMIT 200`);
   }
 
-  @Get('tests') adminTests() {
+  @Get('tests')
+  @Roles('admin', 'super_admin', 'content_manager', 'teacher')
+  adminTests() {
     return this.db.query(`SELECT t.id, t.title, t.duration_min AS "durationMin", t.marks_per_question AS "marksPerQuestion", t.negative_marks AS "negativeMarks", t.test_type AS "testType", t.access_type AS "accessType", t.is_published AS "isPublished", ts.title AS "seriesTitle", (SELECT count(*)::int FROM questions q WHERE q.test_id = t.id) AS "questionCount" FROM tests t JOIN test_series ts ON ts.id = t.series_id ORDER BY t.created_at DESC LIMIT 200`);
   }
 }

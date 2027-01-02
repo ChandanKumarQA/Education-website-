@@ -104,7 +104,7 @@ export default function AuthModal({
       return;
     }
     if (user?.role === 'teacher') {
-      window.location.href = nextPath || '/dashboard/teacher/my-courses';
+      window.location.href = nextPath || '/dashboard/admin/upload-center';
       return;
     }
     if (nextPath) {

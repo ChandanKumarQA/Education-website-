@@ -43,7 +43,7 @@ export default function LoginForm() {
         return;
       }
       if (r.user.role === 'teacher') {
-        window.location.href = nextPath || '/dashboard/teacher/my-courses';
+        window.location.href = nextPath || '/dashboard/admin/upload-center';
         return;
       }
       if (nextPath) {
