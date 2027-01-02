@@ -4,7 +4,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Award,
   BarChart3,
   Bell,
   BookMarked,
@@ -174,9 +173,11 @@ export default function AdminSidebar({
       <div className="flex h-full flex-col bg-secondary text-slate-200">
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
           <Link href="/dashboard/admin/overview" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
-              <Award className="h-5 w-5" />
-            </div>
+            <img
+              src="/app-icon.png"
+              alt="EngineersGuru"
+              className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain shadow-sm"
+            />
             {!isCollapsed && (
               <div className="min-w-0">
                 <span className="block truncate text-sm font-extrabold text-white">EngineersGuru</span>

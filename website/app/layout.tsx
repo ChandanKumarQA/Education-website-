@@ -19,6 +19,11 @@ export async function generateMetadata(): Promise<Metadata> {
     description:
       'Prepare for SSC JE, RRB JE, GATE, SSC CGL, Railways, Banking, Teaching, Defence & State Government exams with courses, mock test series, PYQs, books and current affairs.',
     alternates: { canonical: baseUrl },
+    icons: {
+      icon: '/app-icon.png',
+      shortcut: '/app-icon.png',
+      apple: '/app-icon.png',
+    },
     robots: { index: true, follow: true },
     verification: cfg?.googleSiteVerification
       ? { google: cfg.googleSiteVerification }

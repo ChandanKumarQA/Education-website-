@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { GraduationCap, BookOpenCheck, Video, Trophy } from 'lucide-react';
+import { BookOpenCheck, Video, Trophy } from 'lucide-react';
 import LoginForm from '@/components/LoginForm';
 
 const HIGHLIGHTS = [
@@ -40,9 +40,11 @@ export default function LoginPage() {
       <div className="flex flex-col justify-between bg-surface px-6 py-10 sm:px-12 lg:px-16 lg:py-14">
         <div>
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
-              <GraduationCap className="h-6 w-6" />
-            </div>
+            <img
+              src="/app-icon.png"
+              alt="EngineersGuru"
+              className="h-10 w-10 shrink-0 rounded-xl bg-white object-contain shadow-sm"
+            />
             <div>
               <span className="text-lg font-bold tracking-tight text-secondary">EngineersGuru</span>
               <span className="block text-[10px] font-semibold uppercase tracking-widest text-primary">

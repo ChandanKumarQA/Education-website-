@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Award, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { api, safeNextPath, saveSession } from '@/services/api';
 
 export default function Register() {
@@ -40,9 +40,11 @@ export default function Register() {
     <div className="flex min-h-screen items-center justify-center bg-surface px-4 py-12 dark:bg-slate-950">
       <div className="w-full max-w-md space-y-6 rounded-2xl border border-slate-200 bg-white p-7 shadow-card dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white">
-            <Award className="h-5 w-5" />
-          </div>
+          <img
+            src="/app-icon.png"
+            alt="EngineersGuru"
+            className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain shadow-sm"
+          />
           <div>
             <p className="text-base font-extrabold text-ink dark:text-white">EngineersGuru</p>
             <p className="text-[11px] text-ink-muted">Create your free student account</p>

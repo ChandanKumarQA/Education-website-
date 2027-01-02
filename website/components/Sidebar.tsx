@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   Share2,
   LogOut,
-  GraduationCap,
   X,
 } from 'lucide-react';
 
@@ -87,9 +86,11 @@ export default function Sidebar({
       {/* Brand Logo */}
       <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
-            <GraduationCap className="h-5 w-5" />
-          </div>
+          <img
+            src="/app-icon.png"
+            alt="EngineersGuru"
+            className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain shadow-sm"
+          />
           <div>
             <span className="text-base font-bold tracking-tight text-white">EngineersGuru</span>
             <span className="block text-[10px] font-medium uppercase tracking-widest text-primary-light/80">

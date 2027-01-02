@@ -15,7 +15,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       const raw = sessionStorage.getItem('user');
       if (raw) {
         const u = JSON.parse(raw);
-        if (u.fullName) setAdminName(u.fullName);
+        if (u.fullName) setAdminName(String(u.fullName).replace(/PrepArena/g, 'EngineersGuru'));
       }
     } catch {
       // ignore
