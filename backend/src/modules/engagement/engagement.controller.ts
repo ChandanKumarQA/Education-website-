@@ -159,7 +159,7 @@ export class EngagementController {
       n.access_type === 'free' ||
       (u && (u.role === 'admin' || u.role === 'super_admin' || u.role === 'teacher' || (await this.entitlements.hasEntitlement(u.id, 'notes', n.exam_id))));
     if (!unlocked) {
-      throw new ForbiddenException('Upgrade to PrepArena Pass to open or download this premium PDF note.');
+      throw new ForbiddenException('Upgrade to EngineersGuru Pass to open or download this premium PDF note.');
     }
 
     // If Admin uploaded an external real PDF/DOC URL or internal /api/v1/documents/:id file, serve it directly
@@ -192,10 +192,10 @@ export class EngagementController {
       body: n.body || '',
       updatedAt: n.revised_at ? new Date(n.revised_at).toISOString() : undefined,
     });
-    const safeName = String(n.title || 'preparena-notes')
+    const safeName = String(n.title || 'engineersguru-notes')
       .replace(/[^a-zA-Z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
-      .slice(0, 60) || 'preparena-notes';
+      .slice(0, 60) || 'engineersguru-notes';
     const disposition = download === '1' ? 'attachment' : 'inline';
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}.pdf"`);
@@ -217,7 +217,7 @@ export class EngagementController {
     );
     if (noteRef && noteRef.access_type !== 'free') {
       const ok = u && (u.role === 'admin' || u.role === 'super_admin' || u.role === 'teacher' || (await this.entitlements.hasEntitlement(u.id, 'notes', noteRef.exam_id)));
-      if (!ok) throw new ForbiddenException('Upgrade to PrepArena Pass to access this document.');
+      if (!ok) throw new ForbiddenException('Upgrade to EngineersGuru Pass to access this document.');
     }
     const [bookRef] = await this.db.query(
       `SELECT access_type, exam_id FROM books WHERE pdf_url LIKE '%' || $1 || '%' AND deleted_at IS NULL LIMIT 1`,
@@ -225,7 +225,7 @@ export class EngagementController {
     );
     if (bookRef && bookRef.access_type !== 'free') {
       const ok = u && (u.role === 'admin' || u.role === 'super_admin' || u.role === 'teacher' || (await this.entitlements.hasEntitlement(u.id, 'notes', bookRef.exam_id)));
-      if (!ok) throw new ForbiddenException('Upgrade to PrepArena Pass to read this E-Book.');
+      if (!ok) throw new ForbiddenException('Upgrade to EngineersGuru Pass to read this E-Book.');
     }
     const [doc] = await this.db.query(
       `SELECT original_filename, mime_type, data FROM uploaded_documents WHERE id = $1`,
@@ -355,7 +355,7 @@ export class EngagementController {
       isAdminOrTeacher ||
       Boolean(u && (await this.entitlements.hasEntitlement(u.id, 'notes', b.exam_id)));
     if (!unlocked) {
-      throw new ForbiddenException('Upgrade to PrepArena Pass to read this E-Book inside the app.');
+      throw new ForbiddenException('Upgrade to EngineersGuru Pass to read this E-Book inside the app.');
     }
     if (!b.pdf_url || !String(b.pdf_url).trim()) {
       throw new NotFoundException('No PDF uploaded for this E-Book yet.');
@@ -599,7 +599,7 @@ export class EngagementController {
       referrals,
       invites,
       contest: {
-        title: 'Earn upto 10% Cashback for every referral purchase on PrepArena',
+        title: 'Earn upto 10% Cashback for every referral purchase on EngineersGuru',
         period: '12:00 PM, 01 Dec, 2026 – 11:59 PM, 31 Dec, 2026',
         maxExtraIncentivePaise: 600000,
         cashbackRates: { pass: 10, courses: 10, books: 5 },
@@ -669,7 +669,7 @@ export class EngagementController {
     );
     const formatted = leaders.map((row: any, idx: number) => ({
       rank: idx + 1,
-      name: row.name || 'PrepArena Learner',
+      name: row.name || 'EngineersGuru Learner',
       signups: Number(row.signups || 0),
       cashbackPaise: Number(row.cashbackPaise || 0),
       points: Math.floor(Number(row.cashbackPaise || 0) / 100),

@@ -369,7 +369,7 @@ export class PracticeController {
     if (set.accessType === 'premium') {
       const hasPass = await this.entitlements.hasEntitlement(u.id, 'practice.unlimited');
       if (!hasPass && u.role !== 'admin' && u.role !== 'super_admin') {
-        throw new ForbiddenException('Upgrade to PrepArena Pass to attempt premium practice sets.');
+        throw new ForbiddenException('Upgrade to EngineersGuru Pass to attempt premium practice sets.');
       }
     }
 

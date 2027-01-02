@@ -49,7 +49,7 @@ export class CourseAccessService {
     const valid = await this.checkCourseValidity(studentId, courseId);
     if (valid) return true;
 
-    // Also allow active PrepArena Pass / complimentary test Pass holders (respecting exam scope).
+    // Also allow active EngineersGuru Pass / complimentary test Pass holders (respecting exam scope).
     const passRows = await this.db.query(
       `SELECT 1 FROM entitlements
        WHERE user_id = $1

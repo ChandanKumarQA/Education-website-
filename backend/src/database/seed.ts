@@ -26,7 +26,7 @@ async function seed() {
       `INSERT INTO users (email, password_hash, full_name, role, email_verified)
        VALUES ($1,$2,$3,'admin',true)
        ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name RETURNING id`,
-      ['admin@preparena.in', adminHash, 'PrepArena Admin'],
+      ['admin@preparena.in', adminHash, 'EngineersGuru Admin'],
     );
     const adminId = adminRes.rows[0].id;
 
@@ -114,7 +114,7 @@ async function seed() {
       { slug: 'monthly-pass', name: 'Monthly Pass', desc: 'Flexible 30-day access to all mocks & notes', price: 14900, orig: 29900, days: 30, rec: false, order: 1 },
       { slug: 'quarterly-pass', name: 'Quarterly Pass', desc: '90 days ideal for focused exam sprints', price: 24900, orig: 49900, days: 90, rec: false, order: 2 },
       { slug: 'half-yearly-pass', name: 'Half-Yearly Pass', desc: '180 days across Prelims & Mains cycles', price: 32900, orig: 69900, days: 180, rec: false, order: 3 },
-      { slug: 'yearly-pass', name: 'Yearly PrepArena Pass', desc: '365 days unlimited access — best value (illustrative)', price: 39900, orig: 99900, days: 365, rec: true, order: 4 },
+      { slug: 'yearly-pass', name: 'Yearly EngineersGuru Pass', desc: '365 days unlimited access — best value (illustrative)', price: 39900, orig: 99900, days: 365, rec: true, order: 4 },
     ];
     for (const p of plans) {
       const pr = await client.query(
@@ -148,7 +148,7 @@ async function seed() {
     // Seed sample coupon SAVE10 (10% off, max ₹50)
     await client.query(
       `INSERT INTO coupons (code, discount_type, percent_off, max_discount_paise, min_order_paise, max_uses, user_limit, status, description)
-       VALUES ('SAVE10', 'percent', 10, 5000, 10000, 10000, 2, 'active', '10% off up to ₹50 on PrepArena Pass')
+       VALUES ('SAVE10', 'percent', 10, 5000, 10000, 10000, 2, 'active', '10% off up to ₹50 on EngineersGuru Pass')
        ON CONFLICT (code) DO NOTHING`,
     );
 
@@ -343,7 +343,7 @@ async function seed() {
       await client.query(
         `INSERT INTO books (exam_id, subject_id, title, author, description, pages, access_type)
          VALUES ($1,$2,'Quantitative Aptitude Fast-Track Handbook','Ravi Sharma','Topic-wise solved examples and shortcut techniques.',240,'free'),
-                ($3,$4,'Complete Static GK Compendium 2026','PrepArena Editorial','History, Polity, Geography & Science tables for quick revision.',310,'pass')`,
+                ($3,$4,'Complete Static GK Compendium 2026','EngineersGuru Editorial','History, Polity, Geography & Science tables for quick revision.',310,'pass')`,
         [examIds['ssc-cgl'], subjMap['QUANT'], examIds['rrb-ntpc'], subjMap['GK']],
       );
     }
@@ -374,7 +374,7 @@ async function seed() {
     if (!(await client.query(`SELECT 1 FROM training_programs LIMIT 1`)).rows.length) {
       await client.query(
         `INSERT INTO training_programs (title, description, curriculum, eligibility, schedule, fee_paise, seats, status)
-         VALUES ('PrepArena Educator Fellowship 2026','Train to teach competitive Quant, Reasoning, GS & English online.','Pedagogy, Digital Board Mastery, Question Authoring & Live Doubt Handling','Graduate with 1+ yr teaching or top exam rank','4-week weekend cohort',0,50,'open')`,
+         VALUES ('EngineersGuru Educator Fellowship 2026','Train to teach competitive Quant, Reasoning, GS & English online.','Pedagogy, Digital Board Mastery, Question Authoring & Live Doubt Handling','Graduate with 1+ yr teaching or top exam rank','4-week weekend cohort',0,50,'open')`,
       );
     }
     if (!(await client.query(`SELECT 1 FROM selections LIMIT 1`)).rows.length) {
@@ -387,13 +387,13 @@ async function seed() {
     if (!(await client.query(`SELECT 1 FROM banners LIMIT 1`)).rows.length) {
       await client.query(
         `INSERT INTO banners (title, subtitle, cta_label, image_url, link_url, position, is_active)
-         VALUES ('Unlock PrepArena Pass','Unlimited mock tests, previous year papers, revision notes & doubt support.','Explore Pass','','/pass',1,true)`,
+         VALUES ('Unlock EngineersGuru Pass','Unlimited mock tests, previous year papers, revision notes & doubt support.','Explore Pass','','/pass',1,true)`,
       );
     }
 
     const cmsPages = [
-      ['privacy-policy', 'Privacy Policy', 'PrepArena collects only the data required to deliver mock tests, analytics, and learning services. Payment card details are never stored on our servers. Users may request account deletion anytime with a 7-day cooling-off period.'],
-      ['terms', 'Terms of Service', 'By using PrepArena, you agree to abide by fair-use rules including device limits and anti-piracy protections. Subscriptions grant non-transferable access for the chosen validity period.'],
+      ['privacy-policy', 'Privacy Policy', 'EngineersGuru collects only the data required to deliver mock tests, analytics, and learning services. Payment card details are never stored on our servers. Users may request account deletion anytime with a 7-day cooling-off period.'],
+      ['terms', 'Terms of Service', 'By using EngineersGuru, you agree to abide by fair-use rules including device limits and anti-piracy protections. Subscriptions grant non-transferable access for the chosen validity period.'],
       ['refund-policy', 'Refund Policy', 'Web subscription refund requests are accepted within 7 days of purchase via Support and reviewed through maker-checker approval. Apple App Store and Google Play purchases follow respective store refund policies.'],
     ];
     for (const [slug, title, body] of cmsPages) {
@@ -410,7 +410,7 @@ async function seed() {
     await seedStudyNotesPdfs(client, adminId);
 
     await client.query('COMMIT');
-    console.log('PrepArena + Engineering seed completed successfully!');
+    console.log('EngineersGuru + Engineering seed completed successfully!');
     console.log('Admin:   admin@preparena.in / Admin@123  (also admin@lms.test / Admin@123)');
     console.log('Teacher: teacher@preparena.in / Teacher@123');
     console.log('Student: student@preparena.in / Student@123');

@@ -2,10 +2,10 @@ export function buildOpenApiSpec() {
   return {
     openapi: '3.0.3',
     info: {
-      title: 'PrepArena Competitive Exam Platform API',
+      title: 'EngineersGuru Competitive Exam Platform API',
       version: '1.0.0',
       description:
-        'Shared REST API for PrepArena Website, Android/iOS Flutter Apps, and Admin Panel. All monetary amounts are integer paise (INR). Timestamps are UTC.',
+        'Shared REST API for EngineersGuru Website, Android/iOS Flutter Apps, and Admin Panel. All monetary amounts are integer paise (INR). Timestamps are UTC.',
     },
     servers: [{ url: '/api/v1' }],
     components: {
@@ -80,7 +80,7 @@ export function buildDocsHtml(): string {
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>PrepArena API Docs</title>
+  <title>EngineersGuru API Docs</title>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; background: #0f172a; color: #f1f5f9; }
     h1 { color: #a5b4fc; }
@@ -92,7 +92,7 @@ export function buildDocsHtml(): string {
   </style>
 </head>
 <body>
-  <h1>PrepArena REST API Documentation</h1>
+  <h1>EngineersGuru REST API Documentation</h1>
   <p>OpenAPI 3.0 JSON: <a href="/api/v1/openapi.json">/api/v1/openapi.json</a></p>
   <div id="list">Loading spec...</div>
   <script>

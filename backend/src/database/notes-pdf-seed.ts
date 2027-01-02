@@ -419,7 +419,7 @@ export async function seedStudyNotesPdfs(client: PoolClient, adminId: string) {
       noteType: 'revision',
       summary: `Printable sample revision handbook covering exam strategy, core concepts, and key checkpoints for ${exam.name}.`,
       body: `# ${exam.name} — Revision Checklist
-* Revise core syllabus topics and mark weak chapters inside PrepArena Smart Revision.
+* Revise core syllabus topics and mark weak chapters inside EngineersGuru Smart Revision.
 * Attempt chapter-wise practice sets daily and review wrong answers immediately.
 * Maintain a personal formula & current affairs notebook for last-week revision.
 
@@ -428,7 +428,7 @@ export async function seedStudyNotesPdfs(client: PoolClient, adminId: string) {
 * Round 2: Revisit marked-for-review numerical or calculation questions.
 * Respect negative marking: avoid blind guessing when options cannot be eliminated.
 
-# Next Steps on PrepArena
+# Next Steps on EngineersGuru
 * Open Practice -> ${label} to attempt 5 sample sets (100 questions with solutions).
 * Track accuracy & weak topics under Analytics (/analytics) and Study Planner (/study-planner).
 * Note: Clearly labelled [DEMO] sample revision PDF; admins can upload full official PDF notes anytime in Notes & Books CMS.`,

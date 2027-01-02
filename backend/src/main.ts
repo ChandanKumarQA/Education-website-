@@ -50,7 +50,7 @@ async function bootstrap() {
   const httpAdapter = app.getHttpAdapter();
   httpAdapter.get('/', (_req: any, res: any) =>
     res.json({
-      service: 'PrepArena API',
+      service: 'EngineersGuru API',
       status: 'ok',
       health: '/api/v1/health',
       docs: '/api/v1/docs',
@@ -65,6 +65,6 @@ async function bootstrap() {
 
   const port = Number(process.env.PORT || 4000);
   await app.listen(port, '0.0.0.0');
-  console.log(`PrepArena API listening on http://0.0.0.0:${port}/api/v1 (docs at /api/v1/docs)`);
+  console.log(`EngineersGuru API listening on http://0.0.0.0:${port}/api/v1 (docs at /api/v1/docs)`);
 }
 bootstrap();

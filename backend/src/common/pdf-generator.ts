@@ -1,5 +1,5 @@
 /**
- * Zero-dependency pure-JS PDF 1.4 generator for PrepArena Study Notes & Formula Sheets.
+ * Zero-dependency pure-JS PDF 1.4 generator for EngineersGuru Study Notes & Formula Sheets.
  * Produces valid, multi-page downloadable PDFs using standard Helvetica / Helvetica-Bold fonts.
  */
 
@@ -152,7 +152,7 @@ export function buildStudyNotePdfBuffer(input: PdfNoteInput): Buffer {
       streamCmds.push(`0 ${pageHeight - 112} ${pageWidth} 4 re f`);
 
       streamCmds.push('BT /F2 9 Tf 0.65 0.75 1 rg');
-      streamCmds.push(`1 0 0 1 ${marginX} ${pageHeight - 30} Tm (${escapePdfText(`PREPARENA STUDY NOTES  |  ${(input.examLabel || 'COMPETITIVE EXAMS').toUpperCase()}  |  ${(input.noteType || 'NOTES').toUpperCase()}`)}) Tj ET`);
+      streamCmds.push(`1 0 0 1 ${marginX} ${pageHeight - 30} Tm (${escapePdfText(`ENGINEERSGURU STUDY NOTES  |  ${(input.examLabel || 'COMPETITIVE EXAMS').toUpperCase()}  |  ${(input.noteType || 'NOTES').toUpperCase()}`)}) Tj ET`);
 
       const titleWrapped = wrapLine(input.title, 52).slice(0, 2);
       streamCmds.push('BT /F2 16.5 Tf 1 1 1 rg');
@@ -163,7 +163,7 @@ export function buildStudyNotePdfBuffer(input: PdfNoteInput): Buffer {
       }
 
       streamCmds.push('BT /F1 8.5 Tf 0.8 0.85 0.95 rg');
-      const stamp = input.updatedAt ? `Updated: ${input.updatedAt.slice(0, 10)}` : 'PrepArena Digital Library';
+      const stamp = input.updatedAt ? `Updated: ${input.updatedAt.slice(0, 10)}` : 'EngineersGuru Digital Library';
       streamCmds.push(`1 0 0 1 ${marginX} ${pageHeight - 98} Tm (${escapePdfText(`${stamp}  |  Sample / Revision PDF — preparena-web.vercel.app`)}) Tj ET`);
     } else {
       streamCmds.push('0.09 0.13 0.29 rg');
@@ -187,7 +187,7 @@ export function buildStudyNotePdfBuffer(input: PdfNoteInput): Buffer {
     streamCmds.push('0.85 0.88 0.92 rg');
     streamCmds.push(`${marginX} 44 ${pageWidth - marginX * 2} 0.8 re f`);
     streamCmds.push('BT /F1 8.2 Tf 0.42 0.47 0.55 rg');
-    streamCmds.push(`1 0 0 1 ${marginX} 30 Tm (${escapePdfText('PrepArena — One Destination for Complete Exam Preparation  |  SAMPLE / REVISION NOTES')}) Tj ET`);
+    streamCmds.push(`1 0 0 1 ${marginX} 30 Tm (${escapePdfText('EngineersGuru — Crack Your Dream Govt. & Engineering Exam  |  SAMPLE / REVISION NOTES')}) Tj ET`);
     streamCmds.push('BT /F2 8.2 Tf 0.26 0.22 0.79 rg');
     streamCmds.push(`1 0 0 1 ${pageWidth - marginX - 52} 30 Tm (${escapePdfText(`Page ${p + 1} / ${pages.length}`)}) Tj ET`);
 
