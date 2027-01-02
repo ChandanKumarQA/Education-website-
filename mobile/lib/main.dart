@@ -10,7 +10,7 @@ import 'features/home/home_dashboard_screen.dart';
 import 'features/learn/my_courses_screen.dart';
 import 'features/live/live_screen.dart';
 import 'features/account/account_screens.dart';
-import 'features/account/staff_console_screen.dart';
+import 'features/staff/staff_shell.dart';
 import 'features/modules/preparena_screens.dart';
 import 'features/engineering/engineering_screens.dart';
 import 'features/exam_selection/exam_selection_screens.dart';
@@ -30,7 +30,25 @@ class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
   final api = ApiClient();
   bool? loggedIn;
   bool? hasExamSelection;
+  String userRole = 'student';
+  bool staffViewingStudent = false;
   Timer? _expiryTimer;
+
+  bool get _isStaff =>
+      userRole == 'admin' || userRole == 'super_admin' || userRole == 'teacher';
+
+  Future<void> _refreshRole() async {
+    try {
+      final r = await api.dio.get('/me').timeout(const Duration(seconds: 6));
+      final role = (r.data['role'] ?? '').toString().trim().toLowerCase();
+      if (role.isNotEmpty) {
+        await api.setCachedUserRole(role);
+        if (mounted && role != userRole) {
+          setState(() => userRole = role);
+        }
+      }
+    } catch (_) {}
+  }
 
   Future<void> _scheduleExpiryTimer() async {
     _expiryTimer?.cancel();
@@ -88,14 +106,21 @@ class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
         return;
       }
       final cached = await api.getCachedExamSelection();
+      final cachedRole = (await api.getCachedUserRole()) ?? 'student';
+      final isStaff = cachedRole == 'admin' || cachedRole == 'super_admin' || cachedRole == 'teacher';
       if (!mounted) return;
       setState(() {
         loggedIn = true;
-        // Open HomeShell immediately when previously onboarded — no blocking cold-start spinner!
-        hasExamSelection = cached ?? true;
+        userRole = cachedRole;
+        staffViewingStudent = false;
+        // Open immediately when previously onboarded — no blocking cold-start spinner!
+        hasExamSelection = isStaff ? true : (cached ?? true);
       });
       unawaited(PushService.init(api));
-      _checkSelection(background: true);
+      unawaited(_refreshRole());
+      if (!isStaff) {
+        _checkSelection(background: true);
+      }
       _scheduleExpiryTimer();
     });
   }
@@ -114,10 +139,13 @@ class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       loggedIn = true;
+      userRole = role.isEmpty ? 'student' : role;
+      staffViewingStudent = false;
       // Admins & teachers skip student exam-selection onboarding
       hasExamSelection = isStaff ? true : cached;
     });
     unawaited(PushService.init(api));
+    unawaited(_refreshRole());
     if (!isStaff) {
       _checkSelection(background: cached != null);
     }
@@ -131,6 +159,8 @@ class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
     setState(() {
       loggedIn = false;
       hasExamSelection = null;
+      userRole = 'student';
+      staffViewingStudent = false;
     });
   }
 
@@ -172,18 +202,31 @@ class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
         home: loggedIn == null
             ? _splashView()
             : loggedIn!
-                ? (hasExamSelection == null
-                    ? _splashView()
-                    : !hasExamSelection!
-                        ? ExamSelectionScreen(
-                            api: api,
-                            isOnboarding: true,
-                            onCompleted: () {
-                              api.setCachedExamSelection(true);
-                              setState(() => hasExamSelection = true);
-                            },
-                          )
-                        : HomeShell(api: api, onLogout: _out))
+                ? (_isStaff && !staffViewingStudent
+                    ? StaffShell(
+                        api: api,
+                        role: userRole,
+                        onLogout: _out,
+                        onSwitchToStudent: () => setState(() => staffViewingStudent = true),
+                      )
+                    : hasExamSelection == null
+                        ? _splashView()
+                        : !hasExamSelection!
+                            ? ExamSelectionScreen(
+                                api: api,
+                                isOnboarding: true,
+                                onCompleted: () {
+                                  api.setCachedExamSelection(true);
+                                  setState(() => hasExamSelection = true);
+                                },
+                              )
+                            : HomeShell(
+                                api: api,
+                                onLogout: _out,
+                                onOpenStaffConsole: _isStaff
+                                    ? () => setState(() => staffViewingStudent = false)
+                                    : null,
+                              ))
                 : AuthGate(api: api, onDone: _in),
       );
 }
@@ -222,7 +265,13 @@ class AuthGate extends StatelessWidget {
 class HomeShell extends StatefulWidget {
   final ApiClient api;
   final VoidCallback onLogout;
-  const HomeShell({super.key, required this.api, required this.onLogout});
+  final VoidCallback? onOpenStaffConsole;
+  const HomeShell({
+    super.key,
+    required this.api,
+    required this.onLogout,
+    this.onOpenStaffConsole,
+  });
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
@@ -375,10 +424,7 @@ class _HomeShellState extends State<HomeShell> {
                   // Role-aware CTA pill: Admin / Teacher Console or Student Get Pass
                   if (isAdmin || isTeacher)
                     FilledButton.icon(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => StaffConsoleScreen(api: widget.api, role: userRole)),
-                      ),
+                      onPressed: () => widget.onOpenStaffConsole?.call(),
                       style: FilledButton.styleFrom(
                         backgroundColor: isAdmin ? const Color(0xFFD97706) : const Color(0xFF0F766E),
                         foregroundColor: Colors.white,
@@ -523,12 +569,15 @@ class _HomeShellState extends State<HomeShell> {
                     if (isAdmin || isTeacher) ...[
                       _drawerSection(isAdmin ? 'ADMIN' : 'TEACHER'),
                       _drawerTile(_DrawerItem(
-                        label: isAdmin ? 'Admin Dashboard' : 'Teacher Upload Stats',
+                        label: isAdmin ? 'Back to Admin Console' : 'Back to Teacher Console',
                         icon: isAdmin ? Icons.admin_panel_settings_outlined : Icons.co_present_outlined,
                         badge: isAdmin ? 'ADMIN' : 'STAFF',
                         badgeBg: isAdmin ? const Color(0xFFD97706) : const Color(0xFF0F766E),
                         badgeFg: Colors.white,
-                        onTap: () => _open(StaffConsoleScreen(api: widget.api, role: userRole)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          widget.onOpenStaffConsole?.call();
+                        },
                       )),
                     ],
                     _drawerSection('LEARN'),
