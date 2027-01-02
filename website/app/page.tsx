@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import ExamIcon from '@/components/ExamIcon';
-import { api, computeDiscountPercent, formatDateIST, formatDuration, formatINR, getAccessToken, resolveMediaUrl } from '@/services/api';
+import { api, computeDiscountPercent, formatDateIST, formatDuration, formatINR, getAccessToken, getStoredUser, resolveMediaUrl } from '@/services/api';
 import { branchUrlSegment } from '@/lib/seo';
 
 interface OverviewPayload {
@@ -44,7 +44,7 @@ interface OverviewPayload {
     booksCount?: number;
     attemptsCount?: number;
     selectionsCount?: number;
-  };
+  } | null;
   banners: Array<{ id: string; title: string; subtitle: string; ctaLabel: string; linkUrl: string }>;
   categories: Array<{ id: string; name: string; slug: string; examsCount: number }>;
   exams: Array<{
@@ -196,20 +196,20 @@ const DEFAULT_ORDER = [
 
 const FAQS = [
   {
-    q: 'Can I explore PrepArena exams, courses and syllabus without logging in?',
+    q: 'Can I explore EngineersGuru exams, courses and syllabus without logging in?',
     a: 'Yes. The entire public catalog — exam details, syllabus, course previews, test-series breakdowns, books metadata, and current affairs — is open in Guest Mode. Login is only required to enroll, save progress, or attempt restricted tests.',
   },
   {
-    q: 'Which engineering exams are supported on PrepArena?',
-    a: 'PrepArena supports SSC JE (Civil, Mechanical, Electrical), RRB JE (Civil, Mechanical, Electrical, Electronics), GATE (ECE, EE, ME, CE, CSE, IN), State JE/AE, and PSU Technical examinations.',
+    q: 'Which engineering exams are supported on EngineersGuru?',
+    a: 'EngineersGuru supports SSC JE (Civil, Mechanical, Electrical), RRB JE (Civil, Mechanical, Electrical, Electronics), GATE (ECE, EE, ME, CE, CSE, IN), State JE/AE, and PSU Technical examinations.',
   },
   {
     q: 'Are demo courses and tests clearly labelled?',
     a: 'Yes. All sample/demo courses and test series are explicitly tagged as [DEMO] / Sample Content so you can distinguish them from live production batches and official previous year papers.',
   },
   {
-    q: 'How does PrepArena Pass work across website, Android and iOS?',
-    a: 'PrepArena Pass unlocks eligible mock test series, previous year papers, practice sets, and study notes on your account across web, Android, and iOS through a single unified backend.',
+    q: 'How does EngineersGuru Pass work across website, Android and iOS?',
+    a: 'EngineersGuru Pass unlocks eligible mock test series, previous year papers, practice sets, and study notes on your account across web, Android, and iOS through a single unified backend.',
   },
 ];
 
@@ -217,6 +217,7 @@ export default function HomePage() {
   const [data, setData] = useState<OverviewPayload | null>(null);
   const [passStatus, setPassStatus] = useState<{ state: string; daysLeft: number } | null>(null);
   const [loggedIn, setLoggedIn] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [examTab, setExamTab] = useState('all');
@@ -227,18 +228,23 @@ export default function HomePage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api<OverviewPayload>('/public/overview');
+      const accessToken = getAccessToken();
+      const storedUser = getStoredUser();
+      const adminFlag = storedUser?.role === 'admin' || storedUser?.role === 'super_admin';
+      const res = await api<OverviewPayload>('/public/overview', accessToken ? { token: accessToken } : {});
       setData(res);
-      if (getAccessToken()) {
+      if (accessToken) {
         setLoggedIn(true);
-        api<any>('/pass/me', { token: getAccessToken() })
+        setIsAdmin(adminFlag);
+        api<any>('/pass/me', { token: accessToken })
           .then(setPassStatus)
           .catch(() => null);
       } else {
         setLoggedIn(false);
+        setIsAdmin(false);
       }
     } catch (e: any) {
-      setError(e?.message || 'Unable to connect to the PrepArena API server.');
+      setError(e?.message || 'Unable to connect to the EngineersGuru API server.');
     } finally {
       setLoading(false);
     }
@@ -246,6 +252,13 @@ export default function HomePage() {
 
   useEffect(() => {
     load();
+    const onLogout = () => {
+      setLoggedIn(false);
+      setIsAdmin(false);
+      setPassStatus(null);
+    };
+    window.addEventListener('auth:logout', onLogout);
+    return () => window.removeEventListener('auth:logout', onLogout);
   }, []);
 
   const filteredExams = useMemo(() => {
@@ -373,7 +386,7 @@ export default function HomePage() {
                         </div>
                         <h3 className="line-clamp-2 text-sm font-bold text-ink dark:text-white">{c.title}</h3>
                         <p className="flex items-center gap-1 text-[11px] text-ink-muted">
-                          <UserCheck className="h-3.5 w-3.5 shrink-0" /> {c.teacherName || 'PrepArena Faculty'}
+                          <UserCheck className="h-3.5 w-3.5 shrink-0" /> {c.teacherName || 'EngineersGuru Faculty'}
                         </p>
                         <p className="text-[11px] text-ink-muted">
                           {c.recordedVideos || c.totalLectures} videos · {c.liveClassesCount || 0} live · {formatDuration(c.totalDurationSec)} · {(c.languages || ['EN', 'HI']).map((l) => l.toUpperCase()).join('/')}
@@ -563,7 +576,7 @@ export default function HomePage() {
                       )}
                       <div className="min-w-0">
                         <p className="truncate font-bold">{b.title}</p>
-                        <p className="text-[11px] text-ink-muted">{b.author || 'PrepArena'} · {b.pages || 0} pages</p>
+                        <p className="text-[11px] text-ink-muted">{b.author || 'EngineersGuru'} · {b.pages || 0} pages</p>
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
@@ -740,7 +753,7 @@ export default function HomePage() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
-                <Crown className="h-4 w-4" /> PrepArena Pass
+                <Crown className="h-4 w-4" /> EngineersGuru Pass
               </p>
               <h2 className="mt-1 text-2xl font-black">One Pass for All Competitive Exams</h2>
             </div>
@@ -833,7 +846,7 @@ export default function HomePage() {
         {/* Expired Pass Strip (Logged-in only) */}
         {passStatus?.state === 'expired' && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-danger">
-            <span>Your PrepArena Pass has expired. Renew to continue premium access.</span>
+            <span>Your EngineersGuru Pass has expired. Renew to continue premium access.</span>
             <Link href="/pass" className="rounded-lg bg-danger px-3 py-1.5 font-bold text-white">Renew Pass</Link>
           </div>
         )}
@@ -843,20 +856,20 @@ export default function HomePage() {
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-7">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-primary">
-                <Award className="h-3.5 w-3.5" /> Learn. Practice. Improve. Succeed.
+                <Award className="h-3.5 w-3.5" /> Learn. Practice. Crack It.
               </span>
               <h1 className="text-3xl font-black leading-tight tracking-tight text-secondary dark:text-white sm:text-5xl">
-                One Destination for Complete Exam Preparation
+                Crack Your Dream Govt. &amp; Engineering Exam
               </h1>
               <p className="max-w-2xl text-sm leading-relaxed text-ink-muted sm:text-base">
-                Prepare for SSC, Railway, GATE, Engineering, PSU, State Government and other competitive examinations with expert courses, mock tests and study material.
+                Get exam-level mock tests, live classes, previous year papers, practice questions and study notes for SSC, Railway, GATE, PSU &amp; State Exams — all in one place.
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <Link href="/test-series" className="inline-flex items-center gap-2 rounded-xl border border-emerald-600 bg-white px-6 py-3 text-sm font-bold text-emerald-700 hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-400">
                   Explore Test Series
                 </Link>
               </div>
-              {data && (
+              {isAdmin && data?.stats && (
                 <div className="grid grid-cols-2 gap-3 pt-4 sm:grid-cols-3">
                   {[
                     ['Active Exams', data.stats.examsCount ?? data.exams.length],
@@ -870,8 +883,8 @@ export default function HomePage() {
                   ))}
                 </div>
               )}
-              {data && (
-                <p className="text-[10px] text-ink-muted">Live platform counts from PostgreSQL database (no fabricated numbers).</p>
+              {isAdmin && data?.stats && (
+                <p className="text-[10px] text-ink-muted">Live platform counts from PostgreSQL database (Admin only).</p>
               )}
             </div>
 
@@ -880,9 +893,9 @@ export default function HomePage() {
               <div className="relative w-full max-w-sm rounded-3xl bg-gradient-to-br from-primary to-emerald-500 p-6 text-white shadow-2xl">
                 <div className="space-y-4 rounded-2xl bg-white/10 p-5 backdrop-blur">
                   <div className="flex items-center gap-3">
-                    <img src="/app-icon.png" alt="PrepArena Competitive Exam Prep" className="h-12 w-12 rounded-xl shadow" />
+                    <img src="/app-icon.png" alt="EngineersGuru Competitive Exam Prep" className="h-12 w-12 rounded-xl shadow" />
                     <div>
-                      <p className="text-sm font-black">PrepArena Portal</p>
+                      <p className="text-sm font-black">EngineersGuru Portal</p>
                       <p className="text-[11px] text-indigo-100">Web · Android · iOS Synced</p>
                     </div>
                   </div>

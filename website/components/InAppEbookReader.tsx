@@ -56,8 +56,8 @@ export default function InAppEbookReader({
 
   const user = typeof window !== 'undefined' ? getStoredUser() : null;
   const watermarkText = user
-    ? `${user.fullName || 'PrepArena'} · ${user.email || user.mobile || ''}`
-    : 'PrepArena E-Book · In-App Only';
+    ? `${user.fullName || 'EngineersGuru'} · ${user.email || user.mobile || ''}`
+    : 'EngineersGuru E-Book · In-App Only';
 
   function notify(msg: string) {
     setToast(msg);

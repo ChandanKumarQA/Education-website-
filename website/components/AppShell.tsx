@@ -364,7 +364,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search exams, courses, tests..."
-        aria-label="Search PrepArena"
+        aria-label="Search EngineersGuru"
         className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-ink placeholder:text-slate-400 focus:border-primary focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
       />
       {query.trim().length >= 2 && (
@@ -605,9 +605,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex h-full flex-col bg-[#16191D] text-slate-300">
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
           <Link href="/" onClick={isMobile ? () => setMobileOpen(false) : undefined} className="notranslate flex items-center gap-2.5" translate="no">
-            <img src="/app-icon.png" alt="PrepArena" className="h-8 w-8 rounded-lg shadow-sm" />
+            <img src="/app-icon.png" alt="EngineersGuru" className="h-8 w-8 rounded-lg shadow-sm" />
             <div className="leading-none">
-              <span className="block text-[15px] font-black tracking-tight text-white">PrepArena</span>
+              <span className="block text-[15px] font-black tracking-tight text-white">EngineersGuru</span>
               <span className="block text-[9px] font-semibold uppercase tracking-widest text-indigo-300">Student Portal</span>
             </div>
           </Link>
@@ -756,12 +756,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <Link href="/" className="notranslate flex shrink-0 items-center gap-2" translate="no">
               <img
                 src="/app-icon.png"
-                alt="PrepArena"
+                alt="EngineersGuru"
                 className="h-9 w-9 rounded-xl shadow-sm"
               />
               <div className="leading-none">
                 <span className="block text-base font-black tracking-tight text-secondary dark:text-white">
-                  PrepArena
+                  EngineersGuru
                 </span>
                 <span className="hidden text-[9px] font-bold uppercase tracking-widest text-primary sm:block">
                   Exam Prep
@@ -916,7 +916,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
           <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-white shadow-2xl dark:bg-slate-900">
             <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
-              <span className="text-base font-black text-secondary dark:text-white">PrepArena</span>
+              <span className="text-base font-black text-secondary dark:text-white">EngineersGuru</span>
               <button type="button" onClick={() => setMobileOpen(false)} aria-label="Close menu" className="rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">
                 <X className="h-5 w-5" />
               </button>
@@ -929,7 +929,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 ['Courses / Super Coaching', '/courses'],
                 ['Test Series', '/test-series'],
                 ['E-Books & Notes', '/books'],
-                ['PrepArena Pass', '/pass'],
+                ['EngineersGuru Pass', '/pass'],
                 ['Current Affairs', '/current-affairs'],
                 ['Previous Year Papers', user ? '/previous-papers' : '/#section-pyp'],
                 ['Free Quizzes', user ? '/quizzes' : '/#section-quizzes'],

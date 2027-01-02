@@ -143,7 +143,7 @@ function CheckoutContent() {
                 <img src={imgSrc} alt={course.title} className="h-24 w-24 shrink-0 rounded-xl object-cover" />
               ) : (
                 <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-secondary to-primary text-xs font-bold text-white">
-                  PrepArena
+                  EngineersGuru
                 </div>
               )}
               <div>

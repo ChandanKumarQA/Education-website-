@@ -244,7 +244,7 @@ export default function PaymentMethodsPanel({
                   <ShieldCheck className="h-4 w-4 text-primary" /> PCI-DSS Encrypted Card Entry
                 </p>
                 <p className="mt-1">
-                  For your security, PrepArena never collects or stores card numbers, CVV, or PIN on our servers. Clicking proceed opens Razorpay&apos;s encrypted card checkout when live keys are configured.
+                  For your security, EngineersGuru never collects or stores card numbers, CVV, or PIN on our servers. Clicking proceed opens Razorpay&apos;s encrypted card checkout when live keys are configured.
                 </p>
               </div>
             </div>

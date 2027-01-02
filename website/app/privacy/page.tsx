@@ -5,7 +5,7 @@ export default function PrivacyPage() {
     <InfoPage
       eyebrow="Legal · Effective 30 December 2026"
       title="Privacy Policy"
-      subtitle="How PrepArena collects, stores, protects, and lets you control your personal data across Web, Android, and iOS."
+      subtitle="How EngineersGuru collects, stores, protects, and lets you control your personal data across Web, Android, and iOS."
       sections={[
         {
           heading: '1. Information We Collect',

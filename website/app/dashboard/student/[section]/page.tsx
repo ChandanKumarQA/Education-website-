@@ -97,7 +97,7 @@ export default function StudentSectionPage() {
                   <Radio className="h-6 w-6 text-red-600" /> Live Classes
                 </h1>
                 <p className="mt-1 text-sm text-ink-muted dark:text-slate-400">
-                  Ongoing &amp; upcoming live sessions scheduled on PrepArena.
+                  Ongoing &amp; upcoming live sessions scheduled on EngineersGuru.
                 </p>
               </div>
               <Link
@@ -152,7 +152,7 @@ export default function StudentSectionPage() {
                             <span className="truncate rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-primary dark:bg-primary/20 dark:text-indigo-200">
                               {lc.examShort || lc.examName
                                 ? `${lc.examShort || lc.examName}${lc.branchCode ? ` · ${lc.branchCode}` : ''}`
-                                : (lc.courseTitle || 'PrepArena Live')}
+                                : (lc.courseTitle || 'EngineersGuru Live')}
                             </span>
                             {lc.isPurchased && (
                               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9.5px] font-bold uppercase text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
@@ -188,7 +188,7 @@ export default function StudentSectionPage() {
                             <p className="truncate text-[11px] font-semibold text-primary">{lc.courseTitle}</p>
                           )}
                           <p className="flex items-center gap-1.5">
-                            <User className="h-3.5 w-3.5" /> {lc.teacherName || 'PrepArena Faculty'}
+                            <User className="h-3.5 w-3.5" /> {lc.teacherName || 'EngineersGuru Faculty'}
                           </p>
                           <p className="flex items-center gap-1.5">
                             <Calendar className="h-3.5 w-3.5" /> {lc.startsAt ? formatDateTimeUserTZ(lc.startsAt) : 'Schedule TBA'}
@@ -288,7 +288,7 @@ export default function StudentSectionPage() {
                   {payments.map((p, i) => (
                     <div key={p.id || i} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
                       <div>
-                        <p className="font-bold">{p.courseTitle || p.description || 'PrepArena Purchase'}</p>
+                        <p className="font-bold">{p.courseTitle || p.description || 'EngineersGuru Purchase'}</p>
                         <p className="text-ink-muted">{p.createdAt ? formatDateTimeUserTZ(p.createdAt) : '—'}</p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -312,7 +312,7 @@ export default function StudentSectionPage() {
                 <h1 className="flex items-center gap-2 text-2xl font-extrabold text-ink dark:text-white">
                   <BookOpen className="h-6 w-6 text-primary" /> Digital Books Library
                 </h1>
-                <p className="mt-1 text-sm text-ink-muted">Published PrepArena handbooks &amp; PDFs.</p>
+                <p className="mt-1 text-sm text-ink-muted">Published EngineersGuru handbooks &amp; PDFs.</p>
               </div>
               <Link href="/books" className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white">
                 Open Full Library →
@@ -331,7 +331,7 @@ export default function StudentSectionPage() {
                     className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card hover:border-primary/40 dark:border-slate-800 dark:bg-slate-900"
                   >
                     <p className="text-sm font-bold">{b.title}</p>
-                    <p className="mt-1 text-xs text-ink-muted">{b.author || 'PrepArena'} · {b.pages || 0} pages</p>
+                    <p className="mt-1 text-xs text-ink-muted">{b.author || 'EngineersGuru'} · {b.pages || 0} pages</p>
                   </Link>
                 ))}
               </div>
@@ -343,7 +343,7 @@ export default function StudentSectionPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-card dark:border-slate-800 dark:bg-slate-900">
             <MessageCircleQuestion className="mx-auto h-10 w-10 text-primary" />
             <h1 className="mt-3 text-xl font-extrabold">Ask &amp; Track Doubts</h1>
-            <p className="mt-1 text-xs text-ink-muted">Submit questions with subject &amp; images in the live PrepArena Doubt Portal.</p>
+            <p className="mt-1 text-xs text-ink-muted">Submit questions with subject &amp; images in the live EngineersGuru Doubt Portal.</p>
             <Link href="/doubts" className="mt-4 inline-flex rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white">
               Open Doubt Support →
             </Link>
@@ -354,7 +354,7 @@ export default function StudentSectionPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-card dark:border-slate-800 dark:bg-slate-900">
             <Share2 className="mx-auto h-10 w-10 text-primary" />
             <h1 className="mt-3 text-xl font-extrabold">Refer &amp; Earn</h1>
-            <p className="mt-1 text-xs text-ink-muted">Invite friends to PrepArena using your personal referral code.</p>
+            <p className="mt-1 text-xs text-ink-muted">Invite friends to EngineersGuru using your personal referral code.</p>
             <Link href="/refer" className="mt-4 inline-flex rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-white">
               View My Referral Code →
             </Link>

@@ -62,7 +62,7 @@ function PublicSearchInner() {
     <AppShell>
       <div className="space-y-6 pb-10">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
-          <h1 className="text-xl font-black">Search PrepArena</h1>
+          <h1 className="text-xl font-black">Search EngineersGuru</h1>
           <p className="text-xs text-ink-muted">Search exams, courses, test series, subjects, teachers, books &amp; study notes without logging in.</p>
           <form onSubmit={onSubmit} className="mt-3 flex gap-2">
             <div className="relative flex-1">
@@ -130,8 +130,8 @@ function PublicSearchInner() {
                                 {s.key === 'exams' && item.categoryName}
                                 {s.key === 'courses' && `${item.examName || 'General'} · ${item.pricePaise > 0 ? formatINR(item.pricePaise) : 'FREE'}`}
                                 {s.key === 'testSeries' && `${item.totalTests} tests · ${item.examName || 'General'}`}
-                                {s.key === 'teachers' && (item.qualification || item.bio || 'PrepArena Faculty')}
-                                {s.key === 'books' && `${item.author || 'PrepArena'} · ${item.accessType?.toUpperCase()}`}
+                                {s.key === 'teachers' && (item.qualification || item.bio || 'EngineersGuru Faculty')}
+                                {s.key === 'books' && `${item.author || 'EngineersGuru'} · ${item.accessType?.toUpperCase()}`}
                                 {s.key === 'notes' && `${item.noteType} · ${item.accessType?.toUpperCase()}`}
                                 {s.key === 'subjects' && (item.code || item.subjectType)}
                                 {s.key === 'currentAffairs' && item.category}

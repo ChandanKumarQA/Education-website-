@@ -5,7 +5,7 @@ export default function RefundPage() {
     <InfoPage
       eyebrow="Legal · Effective 30 December 2026"
       title="Refund Policy"
-      subtitle="Clear, fair, and backend-verified refund rules for PrepArena Pass subscriptions, courses, packages, and test series."
+      subtitle="Clear, fair, and backend-verified refund rules for EngineersGuru Pass subscriptions, courses, packages, and test series."
       sections={[
         {
           heading: '1. General Principle',

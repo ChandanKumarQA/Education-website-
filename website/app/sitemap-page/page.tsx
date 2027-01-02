@@ -10,7 +10,7 @@ const GROUPS = [
       ['Engineering Hub', '/engineering'],
       ['Courses & SuperCoaching', '/courses'],
       ['Test Series & Mock Tests', '/test-series'],
-      ['PrepArena Pass', '/pass'],
+      ['EngineersGuru Pass', '/pass'],
       ['Search Catalog', '/search'],
       ['Exam Calendar', '/exam-calendar'],
     ],

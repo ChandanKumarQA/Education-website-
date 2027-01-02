@@ -12,7 +12,7 @@ export default function AdminPublicVisibilityPage() {
   const [data, setData] = useState<any>(null);
   const [settings, setSettings] = useState<any>({});
   const [footerCfg, setFooterCfg] = useState<any>({
-    platformName: 'PrepArena',
+    platformName: 'EngineersGuru',
     addressLine1: '',
     cityStatePin: 'India',
     supportEmail: 'support@preparena.in',
@@ -273,7 +273,7 @@ export default function AdminPublicVisibilityPage() {
         <form onSubmit={saveFooter} className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
           <h3 className="text-sm font-bold">Company Information &amp; Legal Footer</h3>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <input placeholder="Platform Name (e.g. PrepArena)" value={footerCfg.platformName || ''} onChange={(e) => setFooterCfg({ ...footerCfg, platformName: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+            <input placeholder="Platform Name (e.g. EngineersGuru)" value={footerCfg.platformName || ''} onChange={(e) => setFooterCfg({ ...footerCfg, platformName: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
             <input placeholder="Registered Office Street Address" value={footerCfg.addressLine1 || ''} onChange={(e) => setFooterCfg({ ...footerCfg, addressLine1: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
             <input placeholder="City, State, India – PIN Code" value={footerCfg.cityStatePin || ''} onChange={(e) => setFooterCfg({ ...footerCfg, cityStatePin: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
             <input type="email" placeholder="Support Email (mailto:)" value={footerCfg.supportEmail || ''} onChange={(e) => setFooterCfg({ ...footerCfg, supportEmail: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />

@@ -44,7 +44,7 @@ export default function Register() {
             <Award className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-base font-extrabold text-ink dark:text-white">PrepArena</p>
+            <p className="text-base font-extrabold text-ink dark:text-white">EngineersGuru</p>
             <p className="text-[11px] text-ink-muted">Create your free student account</p>
           </div>
         </div>

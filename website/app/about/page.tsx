@@ -4,12 +4,12 @@ export default function AboutPage() {
   return (
     <InfoPage
       eyebrow="Company"
-      title="About PrepArena"
+      title="About EngineersGuru"
       subtitle="Structured, affordable preparation for India’s competitive government & engineering exams."
       sections={[
         {
           heading: 'Our Mission',
-          body: 'PrepArena helps students prepare for SSC, Railway, GATE, Engineering, PSU, State Government, Banking, Teaching, Defence & Police examinations with live mock tests, topic-wise courses, study notes, and performance analytics.',
+          body: 'EngineersGuru helps students prepare for SSC, Railway, GATE, Engineering, PSU, State Government, Banking, Teaching, Defence & Police examinations with live mock tests, topic-wise courses, study notes, and performance analytics.',
         },
         {
           heading: 'One Platform Across Web, Android & iOS',

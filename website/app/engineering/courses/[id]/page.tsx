@@ -104,7 +104,7 @@ export default function EngineeringCourseDetailPage() {
               <h1 className="mt-2 text-2xl font-black">{c.title}</h1>
               <p className="mt-2 text-sm text-ink-muted dark:text-slate-300">{c.description}</p>
               <div className="mt-4 flex flex-wrap gap-4 text-xs text-ink-muted">
-                <span>Instructor: <strong className="text-ink dark:text-white">{c.teacherName || 'PrepArena Faculty'}</strong></span>
+                <span>Instructor: <strong className="text-ink dark:text-white">{c.teacherName || 'EngineersGuru Faculty'}</strong></span>
                 <span>{c.totalLectures || prog.totalLectures} Lectures</span>
                 <span>{fmtDur(c.totalDurationSec)}</span>
                 <span className="inline-flex items-center gap-1 font-bold text-warning">

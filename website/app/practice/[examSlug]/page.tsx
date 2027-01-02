@@ -17,8 +17,8 @@ async function fetchExamPractice(slug: string) {
 export async function generateMetadata({ params }: { params: { examSlug: string } }): Promise<Metadata> {
   const data = await fetchExamPractice(params.examSlug);
   const label = data?.exam?.name || params.examSlug.replace(/-/g, ' ').toUpperCase();
-  const title = `${label} Practice Questions 2027 – Chapter-wise Sets & Solutions | PrepArena`;
-  const description = `Practise ${label} subject-wise and chapter-wise questions with MCQ, MSQ, NAT drills, detailed solutions, formulas, and weak-topic analytics on PrepArena.`;
+  const title = `${label} Practice Questions 2027 – Chapter-wise Sets & Solutions | EngineersGuru`;
+  const description = `Practise ${label} subject-wise and chapter-wise questions with MCQ, MSQ, NAT drills, detailed solutions, formulas, and weak-topic analytics on EngineersGuru.`;
   const canonical = `${SITE_URL}/practice/${params.examSlug}`;
   return {
     title,

@@ -295,7 +295,7 @@ export default function BooksPage() {
                             {item.title}
                           </h3>
                           <p className="text-[10px] text-ink-muted">
-                            {item.author || 'PrepArena'} · {formatBytes(item.sizeBytes)}
+                            {item.author || 'EngineersGuru'} · {formatBytes(item.sizeBytes)}
                           </p>
                         </div>
                         <div className="mt-2 flex items-center gap-2">
@@ -400,7 +400,7 @@ export default function BooksPage() {
             {/* Other Trending E-Books */}
             {otherBooks.length > 0 && (
               <section className="space-y-5">
-                <SectionBanner title="Other Trending E-Books From PrepArena" tone="blue" />
+                <SectionBanner title="Other Trending E-Books From EngineersGuru" tone="blue" />
                 {renderGrid(otherBooks)}
               </section>
             )}
@@ -479,7 +479,7 @@ export default function BooksPage() {
                     </div>
                     <h2 className="text-lg font-extrabold text-ink dark:text-white">{selectedBook.title}</h2>
                     <p className="text-xs text-ink-muted">
-                      {selectedBook.author || 'PrepArena Faculty'}
+                      {selectedBook.author || 'EngineersGuru Faculty'}
                       {selectedBook.pages ? ` · ${selectedBook.pages} pages` : ''}
                     </p>
                     {selectedBook.description && (
@@ -517,7 +517,7 @@ export default function BooksPage() {
                       <p className="text-[11px] text-ink-muted">Validity: {selectedBook.validityLabel}</p>
                     )}
                     <p className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] text-ink-muted dark:bg-slate-800/70">
-                      Opens inside the PrepArena reader only. Offline save keeps the copy inside this app — never in device Downloads.
+                      Opens inside the EngineersGuru reader only. Offline save keeps the copy inside this app — never in device Downloads.
                     </p>
                   </div>
 
@@ -551,7 +551,7 @@ export default function BooksPage() {
                       href="/pass"
                       className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-xs font-bold text-white hover:bg-primary-dark"
                     >
-                      <Crown className="h-4 w-4 text-amber-300" /> Unlock with PrepArena Pass
+                      <Crown className="h-4 w-4 text-amber-300" /> Unlock with EngineersGuru Pass
                     </Link>
                   )}
                 </div>

@@ -250,7 +250,7 @@ export default function StudyNotesPage() {
                     <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-xs dark:border-teal-900 dark:bg-teal-950/30">
                       <p className="font-bold text-accent">This is a preview of a Pass PDF note.</p>
                       <Link href="/pass" className="mt-2 inline-block rounded-lg bg-accent px-4 py-2 font-bold text-white">
-                        Unlock PDF with PrepArena Pass
+                        Unlock PDF with EngineersGuru Pass
                       </Link>
                     </div>
                   </div>

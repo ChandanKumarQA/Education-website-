@@ -57,7 +57,7 @@ export default function CareersPage() {
           </p>
           <h1 className="mt-1 text-2xl font-black sm:text-3xl">Careers – We Are Hiring</h1>
           <p className="mt-1 text-sm text-indigo-100">
-            Join PrepArena as an Educator, Subject Matter Expert, or Engineer. Applications are saved directly in PostgreSQL for Admin review.
+            Join EngineersGuru as an Educator, Subject Matter Expert, or Engineer. Applications are saved directly in PostgreSQL for Admin review.
           </p>
         </section>
 

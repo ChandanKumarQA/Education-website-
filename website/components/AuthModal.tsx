@@ -255,7 +255,7 @@ export default function AuthModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label={mode === 'login' ? 'Login to PrepArena' : 'Sign Up on PrepArena'}
+      aria-label={mode === 'login' ? 'Login to EngineersGuru' : 'Sign Up on EngineersGuru'}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -273,13 +273,13 @@ export default function AuthModal({
         {/* Left Auth Form */}
         <div className="space-y-5 p-6 sm:p-8 md:col-span-7">
           <div className="flex items-center gap-2.5">
-            <img src="/app-icon.png" alt="PrepArena" className="h-9 w-9 rounded-xl shadow-sm" />
-            <span className="text-lg font-black text-secondary dark:text-white">PrepArena</span>
+            <img src="/app-icon.png" alt="EngineersGuru" className="h-9 w-9 rounded-xl shadow-sm" />
+            <span className="text-lg font-black text-secondary dark:text-white">EngineersGuru</span>
           </div>
 
           <div>
             <h2 className="text-2xl font-black text-secondary dark:text-white">
-              {mode === 'login' ? 'Login to PrepArena' : 'Create Your Free Account'}
+              {mode === 'login' ? 'Login to EngineersGuru' : 'Create Your Free Account'}
             </h2>
             <p className="mt-0.5 text-xs text-ink-muted">
               Continue with Email, Mobile OTP or Google Account.
@@ -476,13 +476,13 @@ export default function AuthModal({
           </p>
         </div>
 
-        {/* Right Original PrepArena Promo Panel */}
+        {/* Right Original EngineersGuru Promo Panel */}
         <div className="hidden flex-col justify-between bg-gradient-to-br from-[#0B1120] via-secondary to-primary-dark p-7 text-white md:col-span-5 md:flex">
           <div className="space-y-4">
-            <img src="/app-icon.png" alt="PrepArena App" className="h-14 w-14 rounded-2xl shadow-xl ring-2 ring-white/20" />
+            <img src="/app-icon.png" alt="EngineersGuru App" className="h-14 w-14 rounded-2xl shadow-xl ring-2 ring-white/20" />
             <div>
               <h3 className="text-xl font-black leading-snug">
-                Prepare Anytime, Anywhere with PrepArena
+                Prepare Anytime, Anywhere with EngineersGuru
               </h3>
               <p className="mt-1 text-xs text-indigo-200">
                 One account synced across Website, Android &amp; iOS.
@@ -512,7 +512,7 @@ export default function AuthModal({
               onClick={onClose}
               className="inline-flex w-full items-center justify-center rounded-xl bg-white py-2.5 text-xs font-extrabold text-secondary hover:bg-indigo-50"
             >
-              Explore PrepArena Pass →
+              Explore EngineersGuru Pass →
             </Link>
           </div>
         </div>

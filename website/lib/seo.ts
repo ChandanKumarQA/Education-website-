@@ -91,7 +91,7 @@ export function buildMetadata(opts: {
       title: opts.title,
       description: opts.description,
       url: canonical,
-      siteName: 'PrepArena',
+      siteName: 'EngineersGuru',
       images: [{ url: image, width: 512, height: 512, alt: opts.title }],
     },
     twitter: {

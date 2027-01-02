@@ -9,11 +9,11 @@ export default function DisclaimerPage() {
       sections={[
         {
           heading: '1. No Government Affiliation',
-          body: 'PrepArena is an independent, private educational technology platform. We are NOT affiliated with, endorsed by, or officially connected to SSC, RRB/Indian Railways, GATE organizing IITs/IISc, UPSC, IBPS, SBI, CTET, NDA, any PSU, or any Central/State Government recruitment body.',
+          body: 'EngineersGuru is an independent, private educational technology platform. We are NOT affiliated with, endorsed by, or officially connected to SSC, RRB/Indian Railways, GATE organizing IITs/IISc, UPSC, IBPS, SBI, CTET, NDA, any PSU, or any Central/State Government recruitment body.',
         },
         {
           heading: '2. Official Notifications & Exam Dates',
-          body: 'Exam dates, vacancies, eligibility criteria, age limits, fee structures, syllabi, and exam patterns displayed on PrepArena are compiled for student convenience. Always verify final details against the official recruitment notification published by the respective conducting authority.',
+          body: 'Exam dates, vacancies, eligibility criteria, age limits, fee structures, syllabi, and exam patterns displayed on EngineersGuru are compiled for student convenience. Always verify final details against the official recruitment notification published by the respective conducting authority.',
         },
         {
           heading: '3. Demo / Sample Content Disclosure',
@@ -29,11 +29,11 @@ export default function DisclaimerPage() {
         },
         {
           heading: '6. No Guarantee of Selection',
-          body: 'While PrepArena provides structured courses, mock tests, analytics, and study material to help you prepare effectively, we do not guarantee exam qualification, rank, or employment outcomes.',
+          body: 'While EngineersGuru provides structured courses, mock tests, analytics, and study material to help you prepare effectively, we do not guarantee exam qualification, rank, or employment outcomes.',
         },
         {
           heading: '7. External Links & Third-Party Services',
-          body: 'Links to official government portals, video streams, app stores, or social channels are provided for user convenience. PrepArena does not control third-party websites or their privacy practices.',
+          body: 'Links to official government portals, video streams, app stores, or social channels are provided for user convenience. EngineersGuru does not control third-party websites or their privacy practices.',
         },
       ]}
     />

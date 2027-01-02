@@ -5,7 +5,7 @@ export default function UserPolicyPage() {
     <InfoPage
       eyebrow="Legal · Effective 30 December 2026"
       title="User Policy"
-      subtitle="Community standards, account security rules, and acceptable-use guidelines for all students, educators, and visitors on PrepArena."
+      subtitle="Community standards, account security rules, and acceptable-use guidelines for all students, educators, and visitors on EngineersGuru."
       sections={[
         {
           heading: '1. Account Creation & Security',
@@ -13,7 +13,7 @@ export default function UserPolicyPage() {
         },
         {
           heading: '2. Single-User Access & Anti-Sharing',
-          body: 'Paid courses, test series, digital books, PDFs, and PrepArena Pass subscriptions are licensed for individual personal use only. Sharing login credentials, reselling account access, or exceeding the configured device limit of your plan may lead to temporary suspension or termination without refund.',
+          body: 'Paid courses, test series, digital books, PDFs, and EngineersGuru Pass subscriptions are licensed for individual personal use only. Sharing login credentials, reselling account access, or exceeding the configured device limit of your plan may lead to temporary suspension or termination without refund.',
         },
         {
           heading: '3. Fair Examination & Leaderboard Conduct',
@@ -21,7 +21,7 @@ export default function UserPolicyPage() {
         },
         {
           heading: '4. Content Protection & Anti-Piracy',
-          body: 'Recording, screen-capturing, scraping, downloading restricted streams, or redistributing PrepArena video lectures, question banks, explanations, or PDF notes on Telegram, YouTube, WhatsApp, or other third-party platforms violates copyright law and may result in permanent account removal and legal action.',
+          body: 'Recording, screen-capturing, scraping, downloading restricted streams, or redistributing EngineersGuru video lectures, question banks, explanations, or PDF notes on Telegram, YouTube, WhatsApp, or other third-party platforms violates copyright law and may result in permanent account removal and legal action.',
         },
         {
           heading: '5. Respectful Communication (Doubts, Live Chat & Support)',

@@ -63,6 +63,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   String examTab = 'all';
   bool searching = false;
   bool loading = true;
+  bool isAdmin = false;
   String? err;
 
   @override
@@ -87,11 +88,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       final results = await Future.wait<Map<String, dynamic>>([
         widget.api.dio.get('/public/overview').then((r) => Map<String, dynamic>.from(r.data)),
         widget.api.dio.get('/pass/me').then((r) => Map<String, dynamic>.from(r.data)).catchError((_) => <String, dynamic>{}),
+        widget.api.dio.get('/me').then((r) => Map<String, dynamic>.from(r.data)).catchError((_) => <String, dynamic>{}),
       ]);
       if (!mounted) return;
+      final role = (results[2]['role'] ?? '').toString();
       setState(() {
         overview = results[0];
         passStatus = results[1];
+        isAdmin = role == 'admin' || role == 'super_admin';
       });
     } catch (e) {
       // Fallback gracefully to /home if /public/overview fails
@@ -100,12 +104,9 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         if (!mounted) return;
         final h = Map<String, dynamic>.from(r.data);
         setState(() {
+          isAdmin = false;
           overview = {
-            'stats': {
-              'examsCount': (h['exams'] as List?)?.length ?? 0,
-              'coursesCount': (h['recommendedCourses'] as List?)?.length ?? 0,
-              'testsCount': 0,
-            },
+            'stats': null,
             'categories': h['categories'] ?? [],
             'exams': h['exams'] ?? [],
             'popularCourses': h['recommendedCourses'] ?? [],
@@ -329,7 +330,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                       Icon(Icons.workspace_premium_outlined, size: 13, color: primaryIndigo),
                       SizedBox(width: 5),
                       Text(
-                        'LEARN. PRACTICE. IMPROVE. SUCCEED.',
+                        'LEARN. PRACTICE. CRACK IT.',
                         style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: primaryIndigo, letterSpacing: 0.6),
                       ),
                     ],
@@ -337,12 +338,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'One Destination for Complete Exam Preparation',
+                  'Crack Your Dream Govt. & Engineering Exam',
                   style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, height: 1.15, color: navy, letterSpacing: -0.4),
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Prepare for SSC, Railway, GATE, Engineering, PSU, State Government and other competitive examinations with expert courses, mock tests and study material.',
+                  'Get exam-level mock tests, live classes, previous year papers, practice questions and study notes for SSC, Railway, GATE, PSU & State Exams — all in one place.',
                   style: TextStyle(fontSize: 12.5, height: 1.45, color: Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 14),
@@ -372,22 +373,23 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
-                // Live PostgreSQL Stat Cards (2+1 responsive or 3 across)
-                Row(
-                  children: [
-                    Expanded(child: _statCard(examsCount.toString(), 'Active Exams')),
-                    const SizedBox(width: 8),
-                    Expanded(child: _statCard(coursesCount.toString(), 'Published Courses')),
-                    const SizedBox(width: 8),
-                    Expanded(child: _statCard(testsCount.toString(), 'Published Tests')),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Live platform counts from PostgreSQL database (no fabricated numbers).',
-                  style: TextStyle(fontSize: 9.5, color: Color(0xFF64748B)),
-                ),
+                if (isAdmin && stats.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(child: _statCard(examsCount.toString(), 'Active Exams')),
+                      const SizedBox(width: 8),
+                      Expanded(child: _statCard(coursesCount.toString(), 'Published Courses')),
+                      const SizedBox(width: 8),
+                      Expanded(child: _statCard(testsCount.toString(), 'Published Tests')),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Live platform counts from PostgreSQL database (Admin only).',
+                    style: TextStyle(fontSize: 9.5, color: Color(0xFF64748B)),
+                  ),
+                ],
               ],
             ),
           ),

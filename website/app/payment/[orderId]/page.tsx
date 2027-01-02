@@ -84,7 +84,7 @@ function PaymentContent() {
       <div className="mx-auto max-w-3xl space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-secondary px-6 py-4 text-white shadow-card">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-200">PrepArena Payments</p>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-200">EngineersGuru Payments</p>
             <h1 className="mt-0.5 text-lg font-extrabold">{order.courseTitle}</h1>
             <p className="font-mono text-xs text-slate-300">Order ID: {order.orderId.slice(0, 12)}</p>
           </div>

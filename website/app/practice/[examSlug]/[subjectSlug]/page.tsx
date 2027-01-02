@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: { examSlug: string;
   const data = await fetchSubject(params.examSlug, params.subjectSlug);
   const examName = data?.exam?.name || params.examSlug.replace(/-/g, ' ').toUpperCase();
   const subName = data?.subject?.name || params.subjectSlug.replace(/-/g, ' ');
-  const title = `${examName} ${subName} Practice Questions & Chapters | PrepArena`;
+  const title = `${examName} ${subName} Practice Questions & Chapters | EngineersGuru`;
   const description = `Solve ${subName} chapter-wise practice questions for ${examName} with step-by-step explanations and topic analytics.`;
   const canonical = `${SITE_URL}/practice/${params.examSlug}/${params.subjectSlug}`;
   return { title, description, alternates: { canonical }, openGraph: { title, description, url: canonical } };

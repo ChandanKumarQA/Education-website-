@@ -91,7 +91,7 @@ export default function Sidebar({
             <GraduationCap className="h-5 w-5" />
           </div>
           <div>
-            <span className="text-base font-bold tracking-tight text-white">PrepArena</span>
+            <span className="text-base font-bold tracking-tight text-white">EngineersGuru</span>
             <span className="block text-[10px] font-medium uppercase tracking-widest text-primary-light/80">
               Coaching LMS
             </span>

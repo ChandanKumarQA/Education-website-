@@ -29,7 +29,7 @@ export async function generateMetadata({
     description:
       override?.description ||
       data.exam.description ||
-      `Prepare for ${name} with syllabus-aligned courses, mock test series, previous year papers, practice questions and study notes on PrepArena.`,
+      `Prepare for ${name} with syllabus-aligned courses, mock test series, previous year papers, practice questions and study notes on EngineersGuru.`,
     path,
     canonicalUrl: override?.canonicalUrl,
     ogImage: override?.ogImage,

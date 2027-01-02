@@ -128,7 +128,7 @@ export default function StudentCoursePlayerPage() {
                 <AlertTriangle className="h-10 w-10 text-amber-400" />
                 <p className="text-sm font-semibold">{playerError}</p>
                 <Link href="/pass" className="rounded-lg bg-accent px-4 py-2 text-xs font-bold text-white">
-                  Unlock with PrepArena Pass
+                  Unlock with EngineersGuru Pass
                 </Link>
               </div>
             ) : !playback || !playback.playbackUrl ? (
@@ -161,7 +161,7 @@ export default function StudentCoursePlayerPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h1 className="text-lg font-extrabold">{playback.title}</h1>
-                  <p className="text-xs text-ink-muted">{playback.teacherName || 'PrepArena Faculty'}</p>
+                  <p className="text-xs text-ink-muted">{playback.teacherName || 'EngineersGuru Faculty'}</p>
                   {playback.description && <p className="mt-2 text-sm text-ink-muted dark:text-slate-300">{playback.description}</p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

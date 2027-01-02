@@ -61,7 +61,7 @@ export default function AdminOverviewPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
         <div>
-          <h2 className="text-xl font-extrabold">PrepArena Live Admin Overview</h2>
+          <h2 className="text-xl font-extrabold">EngineersGuru Live Admin Overview</h2>
           <p className="text-xs text-ink-muted">Real-time PostgreSQL aggregations (zero mock data).</p>
         </div>
         <button

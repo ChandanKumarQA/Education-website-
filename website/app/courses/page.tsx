@@ -235,7 +235,7 @@ export default function CoursesPage() {
                       {c.description && <p className="line-clamp-2 text-xs text-ink-muted">{c.description}</p>}
 
                       <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-ink-muted">
-                        <span className="flex items-center gap-1"><UserCheck className="h-3.5 w-3.5" /> {c.teacherName || 'PrepArena Faculty'}</span>
+                        <span className="flex items-center gap-1"><UserCheck className="h-3.5 w-3.5" /> {c.teacherName || 'EngineersGuru Faculty'}</span>
                         <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {c.totalLectures} lectures · {formatDuration(c.totalDurationSec)}</span>
                       </div>
                     </div>

@@ -184,7 +184,7 @@ export default function PersonalizedDashboardPage() {
                 <Link key={c.id} href={`/engineering/courses/${c.id}`} className="rounded-xl border bg-white p-4 shadow-card hover:border-primary dark:border-slate-800 dark:bg-slate-900">
                   <p className="text-[10px] font-bold uppercase text-primary">{c.courseType}{c.branchCode ? ` · ${c.branchCode}` : ''}</p>
                   <h3 className="mt-1 text-sm font-bold">{c.title}</h3>
-                  <p className="mt-1 text-xs text-ink-muted">{c.teacherName || 'PrepArena Faculty'} · {c.totalLectures || 0} lectures</p>
+                  <p className="mt-1 text-xs text-ink-muted">{c.teacherName || 'EngineersGuru Faculty'} · {c.totalLectures || 0} lectures</p>
                   <p className="mt-2 text-base font-black text-accent">{inr(c.pricePaise)}</p>
                 </Link>
               ))}

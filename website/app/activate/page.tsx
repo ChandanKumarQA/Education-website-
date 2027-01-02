@@ -54,7 +54,7 @@ export default function ActivatePage() {
           <h1 className="flex items-center gap-2 text-2xl font-extrabold">
             <KeyRound className="h-6 w-6 text-primary" /> Activate Product Code
           </h1>
-          <p className="text-sm text-ink-muted">Web activation for prepaid PrepArena codes (not available on iOS per App Store guideline 3.1.1).</p>
+          <p className="text-sm text-ink-muted">Web activation for prepaid EngineersGuru codes (not available on iOS per App Store guideline 3.1.1).</p>
         </div>
 
         <form onSubmit={checkCode} className="space-y-3 rounded-xl border border-slate-200 bg-white p-6 shadow-card dark:border-slate-800 dark:bg-slate-900">

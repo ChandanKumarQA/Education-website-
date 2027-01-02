@@ -5,7 +5,7 @@ export default function MediaPage() {
     <InfoPage
       eyebrow="Company"
       title="Media & Press"
-      subtitle="Official announcements, product updates, and press resources for PrepArena."
+      subtitle="Official announcements, product updates, and press resources for EngineersGuru."
       sections={[
         {
           heading: 'Press Inquiries',
@@ -13,7 +13,7 @@ export default function MediaPage() {
         },
         {
           heading: 'Brand Guidelines',
-          body: 'Use the official PrepArena name and app icon without alteration when referencing our web, Android, or iOS platform.',
+          body: 'Use the official EngineersGuru name and app icon without alteration when referencing our web, Android, or iOS platform.',
         },
       ]}
     />

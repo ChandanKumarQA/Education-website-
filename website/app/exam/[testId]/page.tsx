@@ -342,7 +342,7 @@ export default function ExamPage() {
           {error && <p className="rounded-lg bg-red-50 p-3 text-xs font-semibold text-danger">{error}</p>}
           {!info.canStart ? (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
-              <p className="font-semibold text-warning">Active PrepArena Pass, package, or Test Series purchase required.</p>
+              <p className="font-semibold text-warning">Active EngineersGuru Pass, package, or Test Series purchase required.</p>
               <Link href="/pass" className="mt-2 inline-block rounded-lg bg-accent px-4 py-2 text-xs font-bold text-white">
                 View Pass Plans
               </Link>

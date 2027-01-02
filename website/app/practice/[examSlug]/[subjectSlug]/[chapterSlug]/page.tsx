@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: { examSlug: string;
   const examName = data?.exam?.name || params.examSlug.replace(/-/g, ' ').toUpperCase();
   const subName = data?.subject?.name || params.subjectSlug.replace(/-/g, ' ');
   const chName = data?.chapter?.name || params.chapterSlug.replace(/-/g, ' ');
-  const title = `${chName} (${subName}) – ${examName} Practice Questions | PrepArena`;
+  const title = `${chName} (${subName}) – ${examName} Practice Questions | EngineersGuru`;
   const description = `Practise ${chName} questions for ${examName} ${subName} with instant explanations, formulas & reattempt analytics.`;
   const canonical = `${SITE_URL}/practice/${params.examSlug}/${params.subjectSlug}/${params.chapterSlug}`;
   return { title, description, alternates: { canonical }, openGraph: { title, description, url: canonical } };

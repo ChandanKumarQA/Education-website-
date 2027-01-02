@@ -46,7 +46,7 @@ export default function TeacherTrainingPage() {
           <h1 className="flex items-center gap-2 text-2xl font-extrabold">
             <Users className="h-6 w-6 text-primary" /> Teacher Training Program
           </h1>
-          <p className="text-sm text-ink-muted">Apply to join PrepArena educator cohorts.</p>
+          <p className="text-sm text-ink-muted">Apply to join EngineersGuru educator cohorts.</p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

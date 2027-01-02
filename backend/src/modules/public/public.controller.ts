@@ -9,13 +9,15 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { AuthUser, CurrentUser, OptionalAuthGuard } from '../../common/auth';
 import { DbService } from '../../database/db.service';
 
 export const DEFAULT_PUBLIC_VISIBILITY = {
   showOfferBanner: true,
   offerBannerText:
-    'PrepArena Pass — Unlock SSC JE, RRB JE, GATE & 40+ Govt. Exams with one subscription!',
+    'EngineersGuru Pass — Unlock SSC JE, RRB JE, GATE & 40+ Govt. Exams with one subscription!',
   offerBannerLink: '/pass',
   showFreeMocks: true,
   showBooks: true,
@@ -40,7 +42,7 @@ export const DEFAULT_PUBLIC_VISIBILITY = {
 };
 
 export const DEFAULT_FOOTER_CONFIG = {
-  platformName: 'PrepArena',
+  platformName: 'EngineersGuru',
   addressLine1: '',
   cityStatePin: 'India',
   supportEmail: 'support@preparena.in',
@@ -102,7 +104,9 @@ export class PublicController {
 
   /** Complete public homepage overview (zero auth, published content only, zero student/payment data). */
   @Get('overview')
-  async overview() {
+  @UseGuards(OptionalAuthGuard)
+  async overview(@CurrentUser() user?: AuthUser) {
+    const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
     const [
       visibility,
       banners,
@@ -287,21 +291,23 @@ export class PublicController {
          FROM selections WHERE status = 'published' AND consent_verified = true ORDER BY year DESC LIMIT 6`,
       ),
       this.getActivePassPlans(),
-      this.db.query(
-        `SELECT
-           (SELECT count(*)::int FROM exams WHERE status = 'active' AND deleted_at IS NULL) AS "examsCount",
-           (SELECT count(*)::int FROM courses WHERE is_published = true AND deleted_at IS NULL) AS "coursesCount",
-           (SELECT count(*)::int FROM test_series WHERE is_published = true AND deleted_at IS NULL) AS "testSeriesCount",
-           (SELECT count(*)::int FROM tests WHERE is_published = true AND deleted_at IS NULL) AS "testsCount",
-           (SELECT count(*)::int FROM books WHERE status = 'published' AND deleted_at IS NULL) AS "booksCount",
-           (SELECT count(*)::int FROM test_attempts) AS "attemptsCount",
-           (SELECT count(*)::int FROM selections WHERE status = 'published' AND consent_verified = true) AS "selectionsCount"`,
-      ),
+      isAdmin
+        ? this.db.query(
+            `SELECT
+               (SELECT count(*)::int FROM exams WHERE status = 'active' AND deleted_at IS NULL) AS "examsCount",
+               (SELECT count(*)::int FROM courses WHERE is_published = true AND deleted_at IS NULL) AS "coursesCount",
+               (SELECT count(*)::int FROM test_series WHERE is_published = true AND deleted_at IS NULL) AS "testSeriesCount",
+               (SELECT count(*)::int FROM tests WHERE is_published = true AND deleted_at IS NULL) AS "testsCount",
+               (SELECT count(*)::int FROM books WHERE status = 'published' AND deleted_at IS NULL) AS "booksCount",
+               (SELECT count(*)::int FROM test_attempts) AS "attemptsCount",
+               (SELECT count(*)::int FROM selections WHERE status = 'published' AND consent_verified = true) AS "selectionsCount"`,
+          )
+        : Promise.resolve([]),
     ]);
 
     return {
       visibility,
-      stats: statsRow[0] || {},
+      stats: isAdmin ? statsRow[0] || {} : null,
       banners,
       categories,
       exams,

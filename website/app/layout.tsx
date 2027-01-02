@@ -13,8 +13,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(baseUrl),
     title: {
-      default: 'PrepArena — Competitive Exam Preparation for SSC, RRB, GATE & PSU Exams',
-      template: '%s | PrepArena',
+      default: 'EngineersGuru — Competitive Exam Preparation for SSC, RRB, GATE & PSU Exams',
+      template: '%s | EngineersGuru',
     },
     description:
       'Prepare for SSC JE, RRB JE, GATE, SSC CGL, Railways, Banking, Teaching, Defence & State Government exams with courses, mock test series, PYQs, books and current affairs.',
@@ -25,16 +25,16 @@ export async function generateMetadata(): Promise<Metadata> {
       : undefined,
     openGraph: {
       type: 'website',
-      siteName: 'PrepArena',
-      title: 'PrepArena — Competitive Exam Preparation Platform',
+      siteName: 'EngineersGuru',
+      title: 'EngineersGuru — Competitive Exam Preparation Platform',
       description:
         'Mock tests, previous year papers, courses, study notes & Pass subscriptions across 40+ Indian competitive examinations.',
       url: baseUrl,
-      images: [{ url: ogImg, width: 512, height: 512, alt: 'PrepArena' }],
+      images: [{ url: ogImg, width: 512, height: 512, alt: 'EngineersGuru' }],
     },
     twitter: {
       card: 'summary_large_image',
-      title: 'PrepArena — Competitive Exam Preparation Platform',
+      title: 'EngineersGuru — Competitive Exam Preparation Platform',
       description:
         'Mock tests, video courses, PYQs and Pass subscriptions for SSC, Railways, GATE & PSU exams.',
       images: [ogImg],
@@ -49,7 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const orgSchema = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: 'PrepArena',
+    name: 'EngineersGuru',
     url: baseUrl,
     logo: `${baseUrl}/app-icon.png`,
   };
@@ -57,7 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const websiteSchema = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: 'PrepArena',
+    name: 'EngineersGuru',
     url: baseUrl,
     potentialAction: {
       '@type': 'SearchAction',

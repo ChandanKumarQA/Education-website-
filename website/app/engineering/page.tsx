@@ -353,7 +353,7 @@ export default function EngineeringHubPage() {
                               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">{c.courseType}</span>
                             </div>
                             <h3 className="mt-2 line-clamp-2 text-sm font-bold">{c.title}</h3>
-                            <p className="mt-1 text-[11px] text-ink-muted">{c.teacherName || 'PrepArena Faculty'}</p>
+                            <p className="mt-1 text-[11px] text-ink-muted">{c.teacherName || 'EngineersGuru Faculty'}</p>
                             <div className="mt-2 flex items-center gap-3 text-[11px] text-ink-muted">
                               <span>{c.totalLectures || 0} lectures</span>
                               <span>{fmtDur(c.totalDurationSec)}</span>

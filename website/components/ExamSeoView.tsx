@@ -44,8 +44,8 @@ export default function ExamSeoView({
 
   const defaultFaqs = [
     {
-      question: `How can I prepare for ${exam.name}${activeBranch ? ` ${activeBranch.code}` : ''} on PrepArena?`,
-      answer: `Start by reviewing the syllabus below, watching free demo video lectures, and attempting free mock tests. Upgrade to PrepArena Pass or enroll in branch-wise courses for full access.`,
+      question: `How can I prepare for ${exam.name}${activeBranch ? ` ${activeBranch.code}` : ''} on EngineersGuru?`,
+      answer: `Start by reviewing the syllabus below, watching free demo video lectures, and attempting free mock tests. Upgrade to EngineersGuru Pass or enroll in branch-wise courses for full access.`,
     },
     {
       question: `Are previous year papers and mock tests available for ${exam.name}${activeBranch ? ` ${activeBranch.code}` : ''}?`,
@@ -87,7 +87,7 @@ export default function ExamSeoView({
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href="/pass" className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-primary hover:bg-indigo-50">
-              <Crown className="h-4 w-4" /> Get PrepArena Pass
+              <Crown className="h-4 w-4" /> Get EngineersGuru Pass
             </Link>
             <Link href="/test-series" className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-4 py-2 text-xs font-bold text-white hover:bg-white/25">
               Browse All Test Series
@@ -220,7 +220,7 @@ export default function ExamSeoView({
                       </div>
                       <h3 className="text-sm font-bold text-ink dark:text-white">{c.title}</h3>
                       <p className="text-[11px] text-ink-muted">
-                        {c.teacherName || 'PrepArena Faculty'} · {c.totalLectures} lectures · {formatDuration(c.totalDurationSec)}
+                        {c.teacherName || 'EngineersGuru Faculty'} · {c.totalLectures} lectures · {formatDuration(c.totalDurationSec)}
                       </p>
                     </div>
                   </div>

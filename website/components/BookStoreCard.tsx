@@ -89,7 +89,7 @@ export default function BookStoreCard({
               <div className="absolute inset-y-0 left-0 w-2 bg-black/25" />
               <div className="pl-2">
                 <p className="text-[9px] font-bold uppercase tracking-widest text-white/75">
-                  PrepArena Books
+                  EngineersGuru Books
                 </p>
                 <p className="mt-1 inline-block rounded bg-white/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase">
                   {book.bookCategory || book.examShort || (section === 'other' ? 'Exam' : section)}

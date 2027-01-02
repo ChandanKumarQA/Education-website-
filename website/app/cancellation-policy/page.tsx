@@ -5,7 +5,7 @@ export default function CancellationPolicyPage() {
     <InfoPage
       eyebrow="Legal · Effective 30 December 2026"
       title="Cancellation Policy"
-      subtitle="Understand how to cancel pending orders, subscriptions, and renewals across PrepArena."
+      subtitle="Understand how to cancel pending orders, subscriptions, and renewals across EngineersGuru."
       sections={[
         {
           heading: '1. Pending or Unpaid Orders',
@@ -13,7 +13,7 @@ export default function CancellationPolicyPage() {
         },
         {
           heading: '2. Active Pass & Course Cancellation',
-          body: 'PrepArena Pass plans are fixed-validity passes (e.g., 1, 3, 6, or 12 months) unless explicitly subscribed through an auto-renewing mobile app store billing plan. You may request cancellation of an active Pass or review your renewal rule anytime under Account → Pass.',
+          body: 'EngineersGuru Pass plans are fixed-validity passes (e.g., 1, 3, 6, or 12 months) unless explicitly subscribed through an auto-renewing mobile app store billing plan. You may request cancellation of an active Pass or review your renewal rule anytime under Account → Pass.',
         },
         {
           heading: '3. Google Play & Apple App Store Subscriptions',

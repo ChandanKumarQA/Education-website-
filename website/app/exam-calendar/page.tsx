@@ -28,7 +28,7 @@ export default function ExamCalendarPage() {
           </p>
           <h1 className="mt-1 text-2xl font-black sm:text-3xl">Upcoming Exams &amp; Schedule</h1>
           <p className="mt-1 max-w-2xl text-sm text-indigo-100">
-            Track active and upcoming competitive exams configured on PrepArena. Always verify dates with official exam notifications.
+            Track active and upcoming competitive exams configured on EngineersGuru. Always verify dates with official exam notifications.
           </p>
         </section>
 

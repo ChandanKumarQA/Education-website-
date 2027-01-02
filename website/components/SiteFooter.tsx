@@ -34,7 +34,7 @@ interface FooterConfig {
 }
 
 const FALLBACK_CONFIG: FooterConfig = {
-  platformName: 'PrepArena',
+  platformName: 'EngineersGuru',
   addressLine1: '',
   cityStatePin: 'India',
   supportEmail: 'support@preparena.in',

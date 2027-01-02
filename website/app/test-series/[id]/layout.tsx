@@ -15,7 +15,7 @@ export async function generateMetadata({
   if (!series) {
     return buildMetadata({
       title: 'Test Series Details',
-      description: 'Attempt mock tests and previous year papers on PrepArena.',
+      description: 'Attempt mock tests and previous year papers on EngineersGuru.',
       path,
       indexable: false,
     });

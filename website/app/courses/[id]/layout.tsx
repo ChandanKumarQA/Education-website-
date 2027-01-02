@@ -15,7 +15,7 @@ export async function generateMetadata({
   if (!course) {
     return buildMetadata({
       title: 'Course Details',
-      description: 'Explore structured online courses for competitive exams on PrepArena.',
+      description: 'Explore structured online courses for competitive exams on EngineersGuru.',
       path,
       indexable: false,
     });
@@ -50,7 +50,7 @@ export default async function CourseDetailLayout({
         description: course.description || course.title,
         provider: {
           '@type': 'Organization',
-          name: 'PrepArena',
+          name: 'EngineersGuru',
           sameAs: SITE_URL,
         },
         ...(course.pricePaise != null

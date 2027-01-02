@@ -146,7 +146,7 @@ export default function CourseDetailPage() {
                   <h1 className="text-2xl font-extrabold sm:text-3xl">{course.title}</h1>
                   {course.description && <p className="text-sm text-slate-200">{course.description}</p>}
                   <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-slate-200">
-                    <span className="flex items-center gap-1.5"><UserCheck className="h-4 w-4" /> {course.teacherName || 'PrepArena Faculty'}</span>
+                    <span className="flex items-center gap-1.5"><UserCheck className="h-4 w-4" /> {course.teacherName || 'EngineersGuru Faculty'}</span>
                     <span className="flex items-center gap-1.5"><PlayCircle className="h-4 w-4" /> {course.totalLecturesCount || course.totalLectures} Lectures</span>
                     <span className="flex items-center gap-1.5"><Clock className="h-4 w-4" /> {formatDuration(course.totalDurationSec)}</span>
                     <span>Validity: {course.validityDays || 365} days</span>

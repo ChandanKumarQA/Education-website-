@@ -179,7 +179,7 @@ export default function AdminSidebar({
             </div>
             {!isCollapsed && (
               <div className="min-w-0">
-                <span className="block truncate text-sm font-extrabold text-white">PrepArena</span>
+                <span className="block truncate text-sm font-extrabold text-white">EngineersGuru</span>
                 <span className="block text-[10px] font-semibold uppercase tracking-widest text-accent-soft">
                   Admin Console
                 </span>

@@ -175,7 +175,7 @@ export default function PassPage() {
           key: res.razorpayKeyId,
           amount: res.breakdown.totalPaise,
           currency: 'INR',
-          name: 'PrepArena',
+          name: 'EngineersGuru',
           description: selectedPlan.name,
           order_id: res.order.gatewayOrderId,
           method: {
@@ -196,7 +196,7 @@ export default function PassPage() {
                   razorpaySignature: resp.razorpay_signature,
                 }),
               });
-              setNotice('Payment verified and PrepArena Pass activated!');
+              setNotice('Payment verified and EngineersGuru Pass activated!');
               await load();
             } catch (e: any) {
               setError(`Verification failed: ${e.message}`);
@@ -313,7 +313,7 @@ export default function PassPage() {
                   <ShieldCheck className="h-4 w-4 text-primary" /> Secure Payments & Store Compliance
                 </p>
                 <p className="mt-1">
-                  Web checkout supports UPI, Cards, Net Banking & Wallets via Razorpay. Mobile apps use Google Play Billing / Apple In-App Purchase. Card details are never stored on PrepArena servers.
+                  Web checkout supports UPI, Cards, Net Banking & Wallets via Razorpay. Mobile apps use Google Play Billing / Apple In-App Purchase. Card details are never stored on EngineersGuru servers.
                 </p>
               </div>
               <div className="mt-4 text-xs">

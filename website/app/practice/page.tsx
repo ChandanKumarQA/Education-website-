@@ -85,7 +85,7 @@ export default function PracticeHubPage() {
         {/* Hero Overview */}
         <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-secondary via-indigo-900 to-primary p-6 text-white shadow-lg sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
-            <Target className="h-3.5 w-3.5" /> PrepArena Practice Engine
+            <Target className="h-3.5 w-3.5" /> EngineersGuru Practice Engine
           </span>
           <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">
             Practice Best Questions Across All Exams
