@@ -8,7 +8,7 @@ import FinanceOrdersView from '@/components/admin/FinanceOrdersView';
 import CourseAccessView from '@/components/admin/CourseAccessView';
 import AdminCoursesView from '@/components/admin/AdminCoursesView';
 import AdminBatchesView from '@/components/admin/AdminBatchesView';
-import AdminLibraryCmsPage from '@/app/dashboard/admin/cms-library/page';
+import LibraryCmsView from '@/components/admin/LibraryCmsView';
 import { api, authed, formatDateIST, formatINR, getStoredUser } from '@/services/api';
 
 const SAMPLE_QUESTION_CSV = [
@@ -59,8 +59,8 @@ const SECTION_UPLOAD_CTA: Record<string, { label: string; href: string }> = {
   'live-classes': { label: 'Schedule / Edit Live Classes', href: '/dashboard/admin/cms-live-classes' },
   'recorded-lectures': { label: 'Upload Recorded Videos', href: '/dashboard/admin/cms-videos' },
   courses: { label: 'Create Course & Videos', href: '/dashboard/admin/cms-videos' },
-  'study-notes': { label: 'Upload Study Notes', href: '/dashboard/admin/cms-library' },
-  books: { label: 'Upload Books & PDFs', href: '/dashboard/admin/cms-library' },
+  'study-notes': { label: 'Upload Study Notes', href: '/dashboard/admin/study-notes' },
+  books: { label: 'Upload E-Books', href: '/dashboard/admin/books' },
   'test-series': { label: 'Upload Test Series & CSV', href: '/dashboard/admin/cms-test-series' },
   tests: { label: 'Manage Tests & Questions', href: '/dashboard/admin/cms-test-series' },
 };
@@ -117,7 +117,8 @@ export default function AdminSectionPage() {
 
   if (section === 'courses') return <AdminCoursesView />;
   if (section === 'batches') return <AdminBatchesView />;
-  if (section === 'books' || section === 'study-notes') return <AdminLibraryCmsPage />;
+  if (section === 'study-notes') return <LibraryCmsView mode="notes" />;
+  if (section === 'books') return <LibraryCmsView mode="ebooks" />;
   if (section === 'course-access') return <CourseAccessView />;
   const financeStatusMap: Record<string, string> = {
     'course-orders': 'all',

@@ -108,13 +108,22 @@ export default function UploadCenterPage() {
       stat: summary ? `${summary.currentAffairs} Articles` : '—',
     },
     {
-      title: 'Study Notes & Digital Books',
-      desc: 'Upload PDF study notes, formula sheets, revision capsules, and digital books with free/premium access toggles.',
-      href: '/dashboard/admin/cms-library',
-      cta: 'Upload Notes / Books',
-      icon: Library,
+      title: 'Study Notes (PDF / Word)',
+      desc: 'Upload PDF/Word study notes, formula sheets, and revision capsules with cover image and free/pass access.',
+      href: '/dashboard/admin/study-notes',
+      cta: 'Upload Study Notes',
+      icon: BookOpen,
       accent: 'bg-amber-50 text-amber-700 border-amber-200',
-      stat: summary ? `${summary.studyNotes} Notes · ${summary.books} Books` : '—',
+      stat: summary ? `${summary.studyNotes} Notes` : '—',
+    },
+    {
+      title: 'E-Books & Digital Books',
+      desc: 'Upload In-App PDF E-Books with cover image, GATE/Railway category, price/% offer, and offline app save.',
+      href: '/dashboard/admin/books',
+      cta: 'Upload E-Books',
+      icon: Library,
+      accent: 'bg-teal-50 text-teal-700 border-teal-200',
+      stat: summary ? `${summary.books} Books` : '—',
     },
     ...(!isTeacher
       ? [

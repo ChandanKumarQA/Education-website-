@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Upload, BookOpen, FileSpreadsheet, Film, Video, Library, Newspaper } from 'lucide-react';
+import { Upload, BookOpen, FileSpreadsheet, Film, Video, FileText, Library, Newspaper } from 'lucide-react';
 import { authed, clearSession, getStoredUser, startSessionExpiryWatcher } from '@/services/api';
 import { DataTable } from '@/components/DataTable';
 import { FormCard } from '@/components/FormCard';
@@ -15,7 +15,8 @@ const TEACHER_QUICK_ACTIONS = [
   { label: 'Upload Test Series', href: '/dashboard/admin/cms-test-series', icon: FileSpreadsheet },
   { label: 'Upload Recorded Video', href: '/dashboard/admin/cms-videos', icon: Film },
   { label: 'Schedule Live Class', href: '/dashboard/admin/cms-live-classes', icon: Video },
-  { label: 'Notes & E-Books', href: '/dashboard/admin/cms-library', icon: Library },
+  { label: 'Study Notes', href: '/dashboard/admin/study-notes', icon: FileText },
+  { label: 'E-Books Upload', href: '/dashboard/admin/books', icon: Library },
   { label: 'Current Affairs', href: '/dashboard/admin/cms-current-affairs', icon: Newspaper },
 ];
 
@@ -94,7 +95,7 @@ export default function Section() {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
                 {TEACHER_QUICK_ACTIONS.map((act) => {
                   const Icon = act.icon;
                   return (
