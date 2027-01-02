@@ -29,7 +29,6 @@ class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
   final api = ApiClient();
   bool? loggedIn;
   bool? hasExamSelection;
-  bool onboarded = false;
   Timer? _expiryTimer;
 
   Future<void> _scheduleExpiryTimer() async {
@@ -179,41 +178,7 @@ class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
                             },
                           )
                         : HomeShell(api: api, onLogout: _out))
-                : !onboarded
-                    ? Onboarding(onDone: () => setState(() => onboarded = true))
-                    : AuthGate(api: api, onDone: _in),
-      );
-}
-
-class Onboarding extends StatelessWidget {
-  final VoidCallback onDone;
-  const Onboarding({super.key, required this.onDone});
-
-  @override
-  Widget build(BuildContext c) => Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: Image.asset('assets/icon/app_icon.png', width: 120, height: 120),
-                ),
-                const SizedBox(height: 20),
-                Text('EngineersGuru', style: Theme.of(c).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
-                const SizedBox(height: 8),
-                const Text(
-                  'Mock tests, previous year papers, practice bank, live classes, notes, current affairs & rank predictor.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 28),
-                SizedBox(width: double.infinity, child: FilledButton(onPressed: onDone, child: const Text('Get Started'))),
-              ],
-            ),
-          ),
-        ),
+                : AuthGate(api: api, onDone: _in),
       );
 }
 
