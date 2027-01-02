@@ -29,6 +29,7 @@ String formatApiError(Object error, {String fallback = 'Request failed'}) {
 class ApiClient {
   static const Duration sessionMaxAge = Duration(hours: 24);
   static const String _expiryKey = 'session_expires_at';
+  static const String _roleKey = 'user_role';
 
   final _storage = const FlutterSecureStorage();
   VoidCallback? onSessionExpired;
@@ -108,13 +109,21 @@ class ApiClient {
     }
   }
 
-  Future<void> saveTokens(String a, String r, {String? sessionExpiresAt}) async {
+  Future<void> saveTokens(String a, String r, {String? sessionExpiresAt, String? role}) async {
     final parsed = sessionExpiresAt != null ? DateTime.tryParse(sessionExpiresAt)?.toUtc() : null;
     final expiry = parsed ?? DateTime.now().toUtc().add(sessionMaxAge);
     await _storage.write(key: 'access', value: a);
     await _storage.write(key: 'refresh', value: r);
     await _storage.write(key: _expiryKey, value: expiry.toIso8601String());
+    if (role != null && role.trim().isNotEmpty) {
+      await _storage.write(key: _roleKey, value: role.trim().toLowerCase());
+    }
   }
+
+  Future<String?> getCachedUserRole() => _storage.read(key: _roleKey);
+
+  Future<void> setCachedUserRole(String role) =>
+      _storage.write(key: _roleKey, value: role.trim().toLowerCase());
 
   Future<DateTime?> getSessionExpiry() async {
     final raw = await _storage.read(key: _expiryKey);

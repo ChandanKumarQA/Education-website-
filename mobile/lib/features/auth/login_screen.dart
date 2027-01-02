@@ -37,6 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
         r.data['accessToken'],
         r.data['refreshToken'],
         sessionExpiresAt: r.data['sessionExpiresAt']?.toString(),
+        role: r.data['user'] is Map ? r.data['user']['role']?.toString() : null,
       );
       widget.onLoggedIn();
     } catch (ex) {

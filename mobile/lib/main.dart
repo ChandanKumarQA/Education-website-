@@ -10,6 +10,7 @@ import 'features/home/home_dashboard_screen.dart';
 import 'features/learn/my_courses_screen.dart';
 import 'features/live/live_screen.dart';
 import 'features/account/account_screens.dart';
+import 'features/account/staff_console_screen.dart';
 import 'features/modules/preparena_screens.dart';
 import 'features/engineering/engineering_screens.dart';
 import 'features/exam_selection/exam_selection_screens.dart';
@@ -106,15 +107,20 @@ class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void _in() async {
+  Future<void> _in() async {
     final cached = await api.getCachedExamSelection();
+    final role = (await api.getCachedUserRole()) ?? '';
+    final isStaff = role == 'admin' || role == 'super_admin' || role == 'teacher';
     if (!mounted) return;
     setState(() {
       loggedIn = true;
-      hasExamSelection = cached;
+      // Admins & teachers skip student exam-selection onboarding
+      hasExamSelection = isStaff ? true : cached;
     });
     unawaited(PushService.init(api));
-    _checkSelection(background: cached != null);
+    if (!isStaff) {
+      _checkSelection(background: cached != null);
+    }
     _scheduleExpiryTimer();
   }
 
@@ -246,7 +252,11 @@ class _HomeShellState extends State<HomeShell> {
   int i = 0;
   bool showHomeSearch = false;
   String userName = 'Account';
+  String userRole = 'student';
   String passState = '';
+
+  bool get isAdmin => userRole == 'admin' || userRole == 'super_admin';
+  bool get isTeacher => userRole == 'teacher';
 
   @override
   void initState() {
@@ -255,6 +265,10 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _loadHeaderMeta() async {
+    final cachedRole = await widget.api.getCachedUserRole();
+    if (mounted && cachedRole != null && cachedRole.isNotEmpty) {
+      setState(() => userRole = cachedRole);
+    }
     try {
       final res = await Future.wait([
         widget.api.dio.get('/me').then((r) => Map<String, dynamic>.from(r.data)).catchError((_) => <String, dynamic>{}),
@@ -264,8 +278,13 @@ class _HomeShellState extends State<HomeShell> {
       final me = res[0];
       final pass = res[1];
       final name = (me['fullName'] ?? me['name'] ?? '').toString().trim();
+      final role = (me['role'] ?? '').toString().trim().toLowerCase();
+      if (role.isNotEmpty) {
+        unawaited(widget.api.setCachedUserRole(role));
+      }
       setState(() {
         if (name.isNotEmpty) userName = name.split(' ').first;
+        if (role.isNotEmpty) userRole = role;
         passState = (pass['state'] ?? '').toString();
       });
     } catch (_) {}
@@ -353,23 +372,44 @@ class _HomeShellState extends State<HomeShell> {
                       onPressed: () => setState(() => showHomeSearch = !showHomeSearch),
                       tooltip: 'Search',
                     ),
-                  // Green "Get Pass" Pill Button
-                  FilledButton.icon(
-                    onPressed: () => setState(() => i = 3),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF059669),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  // Role-aware CTA pill: Admin / Teacher Console or Student Get Pass
+                  if (isAdmin || isTeacher)
+                    FilledButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => StaffConsoleScreen(api: widget.api, role: userRole)),
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: isAdmin ? const Color(0xFFD97706) : const Color(0xFF0F766E),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      icon: Icon(isAdmin ? Icons.admin_panel_settings : Icons.co_present, size: 15),
+                      label: Text(
+                        isAdmin ? 'Admin' : 'Teacher',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                      ),
+                    )
+                  else
+                    FilledButton.icon(
+                      onPressed: () => setState(() => i = 3),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF059669),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      icon: const Icon(Icons.workspace_premium, size: 15),
+                      label: Text(
+                        passState == 'active' ? 'Pass' : 'Get Pass',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                      ),
                     ),
-                    icon: const Icon(Icons.workspace_premium, size: 15),
-                    label: Text(
-                      passState == 'active' ? 'Pass' : 'Get Pass',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-                    ),
-                  ),
                   IconButton(
                     icon: const Icon(Icons.notifications_none_rounded, color: Color(0xFF475569), size: 22),
                     onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobsScreen(api: widget.api))),
@@ -435,12 +475,28 @@ class _HomeShellState extends State<HomeShell> {
                       child: Image.asset('assets/icon/app_icon.png', width: 34, height: 34, fit: BoxFit.cover),
                     ),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('EngineersGuru', style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w900, height: 1.1)),
-                          Text('STUDENT PORTAL', style: TextStyle(color: Color(0xFFA5B4FC), fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
+                          const Text('EngineersGuru', style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w900, height: 1.1)),
+                          Text(
+                            isAdmin
+                                ? 'ADMIN CONSOLE'
+                                : isTeacher
+                                    ? 'TEACHER CONSOLE'
+                                    : 'STUDENT PORTAL',
+                            style: TextStyle(
+                              color: isAdmin
+                                  ? const Color(0xFFFCD34D)
+                                  : isTeacher
+                                      ? const Color(0xFF5EEAD4)
+                                      : const Color(0xFFA5B4FC),
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.4,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -464,6 +520,17 @@ class _HomeShellState extends State<HomeShell> {
                       active: i == 0,
                       onTap: () => _selectTab(0),
                     )),
+                    if (isAdmin || isTeacher) ...[
+                      _drawerSection(isAdmin ? 'ADMIN' : 'TEACHER'),
+                      _drawerTile(_DrawerItem(
+                        label: isAdmin ? 'Admin Dashboard' : 'Teacher Upload Stats',
+                        icon: isAdmin ? Icons.admin_panel_settings_outlined : Icons.co_present_outlined,
+                        badge: isAdmin ? 'ADMIN' : 'STAFF',
+                        badgeBg: isAdmin ? const Color(0xFFD97706) : const Color(0xFF0F766E),
+                        badgeFg: Colors.white,
+                        onTap: () => _open(StaffConsoleScreen(api: widget.api, role: userRole)),
+                      )),
+                    ],
                     _drawerSection('LEARN'),
                     _drawerTile(_DrawerItem(
                       label: 'SuperCoaching',

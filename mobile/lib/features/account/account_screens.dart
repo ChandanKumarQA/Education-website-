@@ -109,7 +109,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               indicatorColor: primaryIndigo,
               tabs: [
                 Tab(text: 'Profile'),
-                Tab(text: 'Your Exams'),
+                Tab(text: 'Exams'),
                 Tab(text: 'Account'),
                 Tab(text: 'Pass'),
               ],
@@ -122,6 +122,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    if (me?['role'] != null) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: (me!['role'] == 'admin' || me!['role'] == 'super_admin')
+                                ? const Color(0xFFFEF3C7)
+                                : me!['role'] == 'teacher'
+                                    ? const Color(0xFFCCFBF1)
+                                    : const Color(0xFFEEF2FF),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            me!['role'].toString().replaceAll('_', ' ').toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: (me!['role'] == 'admin' || me!['role'] == 'super_admin')
+                                  ? const Color(0xFFB45309)
+                                  : me!['role'] == 'teacher'
+                                      ? const Color(0xFF0F766E)
+                                      : primaryIndigo,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full name', border: OutlineInputBorder())),
                     const SizedBox(height: 8),
                     if (me?['email'] != null) Text('Email: ${me!['email']}', style: const TextStyle(color: Colors.black54)),
