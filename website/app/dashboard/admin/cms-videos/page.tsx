@@ -5,7 +5,7 @@ import { CheckCircle2, CloudUpload, Film, Layers, Link2, Pencil, Plus, Trash2 } 
 import BatchContentManager from '@/components/admin/BatchContentManager';
 import BatchPricingFields, { BatchCardPreview } from '@/components/admin/BatchPricingFields';
 import ConfirmationDialog from '@/components/admin/ConfirmationDialog';
-import Modal from '@/components/admin/Modal';
+import InlineEditCard from '@/components/admin/InlineEditCard';
 import { api, authed } from '@/services/api';
 
 const STATUS_OPTIONS = ['pending', 'uploading', 'processing', 'ready', 'failed', 'published', 'unpublished'];
@@ -518,10 +518,10 @@ export default function AdminVideosCmsPage() {
         onCancel={() => setDeleteLecture(null)}
       />
 
-      <Modal open={Boolean(editCourseId)} title="Edit Course / Batch" onClose={() => setEditCourseId(null)}>
-        <form onSubmit={saveEditCourse} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1">
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <input required placeholder="Course / Batch Title" value={editCourseForm.title} onChange={(e) => setEditCourseForm({ ...editCourseForm, title: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2" />
+      <InlineEditCard open={Boolean(editCourseId)} title="Edit Course / Batch" onClose={() => setEditCourseId(null)}>
+        <form onSubmit={saveEditCourse} className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <input required placeholder="Course / Batch Title" value={editCourseForm.title} onChange={(e) => setEditCourseForm({ ...editCourseForm, title: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2 lg:col-span-4" />
             <select value={editCourseForm.accessType} onChange={(e) => setEditCourseForm({ ...editCourseForm, accessType: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
               <option value="paid">Paid Course</option>
               <option value="free">Free</option>
@@ -540,7 +540,7 @@ export default function AdminVideosCmsPage() {
               <option value="">Teacher (optional)</option>
               {teachers.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
             </select>
-            <input placeholder="Description" value={editCourseForm.description} onChange={(e) => setEditCourseForm({ ...editCourseForm, description: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2" />
+            <textarea rows={2} placeholder="Description" value={editCourseForm.description} onChange={(e) => setEditCourseForm({ ...editCourseForm, description: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2 lg:col-span-4" />
           </div>
 
           <BatchPricingFields
@@ -568,7 +568,7 @@ export default function AdminVideosCmsPage() {
             <button type="submit" className="rounded-lg bg-primary px-5 py-2 text-xs font-bold text-white">Save Changes</button>
           </div>
         </form>
-      </Modal>
+      </InlineEditCard>
 
       <BatchContentManager
         open={contentManagerOpen && Boolean(selectedCourseId)}

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarRange, CheckCircle2, Layers, Pencil, Plus, RefreshCw } from 'lucide-react';
 import BatchContentManager from '@/components/admin/BatchContentManager';
 import BatchPricingFields, { BatchCardPreview } from '@/components/admin/BatchPricingFields';
-import Modal from '@/components/admin/Modal';
+import InlineEditCard from '@/components/admin/InlineEditCard';
 import PaginationBar from '@/components/PaginationBar';
 import { authed, formatDateIST } from '@/services/api';
 
@@ -322,16 +322,16 @@ export default function AdminBatchesView() {
         )}
       </div>
 
-      {/* Edit Modal */}
-      <Modal open={Boolean(editId)} title="Edit Batch" onClose={() => setEditId(null)}>
-        <form onSubmit={handleSaveEdit} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1">
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      {/* Inline Edit Panel */}
+      <InlineEditCard open={Boolean(editId)} title="Edit Batch" onClose={() => setEditId(null)}>
+        <form onSubmit={handleSaveEdit} className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <input
               required
               placeholder="Batch Name"
               value={editForm.name}
               onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-              className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2"
+              className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2 lg:col-span-4"
             />
             <select required value={editForm.courseId} onChange={(e) => setEditForm({ ...editForm, courseId: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
               <option value="">Linked Course *</option>
@@ -365,7 +365,7 @@ export default function AdminBatchesView() {
             </button>
           </div>
         </form>
-      </Modal>
+      </InlineEditCard>
 
       <BatchContentManager
         open={Boolean(contentTarget)}

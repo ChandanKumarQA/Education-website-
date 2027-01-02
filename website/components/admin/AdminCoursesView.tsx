@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { BookOpen, CheckCircle2, Film, Layers, Pencil, Plus, RefreshCw } from 'lucide-react';
 import BatchContentManager from '@/components/admin/BatchContentManager';
 import BatchPricingFields, { BatchCardPreview } from '@/components/admin/BatchPricingFields';
-import Modal from '@/components/admin/Modal';
+import InlineEditCard from '@/components/admin/InlineEditCard';
 import PaginationBar from '@/components/PaginationBar';
 import { api, authed } from '@/services/api';
 
@@ -360,16 +360,16 @@ export default function AdminCoursesView() {
         )}
       </div>
 
-      {/* Edit Modal */}
-      <Modal open={Boolean(editId)} title="Edit Course / Batch" onClose={() => setEditId(null)}>
-        <form onSubmit={handleSaveEdit} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1">
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      {/* Inline Edit Panel */}
+      <InlineEditCard open={Boolean(editId)} title="Edit Course / Batch" onClose={() => setEditId(null)}>
+        <form onSubmit={handleSaveEdit} className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <input
               required
               placeholder="Course / Batch Name"
               value={editForm.title}
               onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
-              className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2"
+              className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2 lg:col-span-4"
             />
             <select value={editForm.accessType} onChange={(e) => setEditForm({ ...editForm, accessType: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
               <option value="paid">Paid Batch</option>
@@ -389,11 +389,12 @@ export default function AdminCoursesView() {
               <option value="">Teacher (optional)</option>
               {teachers.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
             </select>
-            <input
+            <textarea
+              rows={2}
               placeholder="Description"
               value={editForm.description}
               onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-              className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2"
+              className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2 lg:col-span-4"
             />
           </div>
 
@@ -426,7 +427,7 @@ export default function AdminCoursesView() {
             </button>
           </div>
         </form>
-      </Modal>
+      </InlineEditCard>
 
       <BatchContentManager
         open={Boolean(contentTarget)}

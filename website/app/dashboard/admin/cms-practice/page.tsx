@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle2, Plus, RefreshCw, Target, Trash2, Upload } from 'lucide-react';
+import CsvGuideBox, { QUESTION_BANK_SAMPLE_CSV } from '@/components/admin/CsvGuideBox';
 import { authed } from '@/services/api';
 
 export default function AdminPracticeCmsPage() {
@@ -277,6 +278,32 @@ export default function AdminPracticeCmsPage() {
       {tab === 'csv' && (
         <form onSubmit={importCsv} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
           <h3 className="flex items-center gap-1.5 text-sm font-extrabold"><Upload className="h-4 w-4 text-primary" /> Bulk Import Questions (CSV)</h3>
+          <CsvGuideBox
+            variant="bank"
+            onLoadExample={(csv) => {
+              setCsvForm((prev) => ({ ...prev, csvText: csv }));
+              setErr(null);
+            }}
+          />
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+            <Upload className="h-3.5 w-3.5" /> Choose .csv File
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                  setCsvForm((prev) => ({ ...prev, csvText: String(reader.result || '') }));
+                  notify(`Loaded ${file.name}`);
+                };
+                reader.readAsText(file, 'utf-8');
+                e.currentTarget.value = '';
+              }}
+            />
+          </label>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <select value={csvForm.examId} onChange={(e) => setCsvForm({ ...csvForm, examId: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:bg-slate-800">
               <option value="">Assign Exam</option>
@@ -296,7 +323,7 @@ export default function AdminPracticeCmsPage() {
             rows={6}
             value={csvForm.csvText}
             onChange={(e) => setCsvForm({ ...csvForm, csvText: e.target.value })}
-            placeholder="code,type,stem_en,stem_hi,option_a,option_b,option_c,option_d,correct,explanation,difficulty,marks,negative_marks"
+            placeholder={QUESTION_BANK_SAMPLE_CSV}
             className="w-full rounded-lg border bg-slate-50 p-3 font-mono text-[11px] dark:bg-slate-800"
           />
           <button type="submit" className="rounded-lg bg-primary px-5 py-2 text-xs font-bold text-white">Validate &amp; Import Questions</button>

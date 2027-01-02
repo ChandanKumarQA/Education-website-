@@ -3,13 +3,20 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { CheckCircle2, RefreshCw, Upload } from 'lucide-react';
+import { CheckCircle2, Download, FileText, RefreshCw, Upload } from 'lucide-react';
 import FinanceOrdersView from '@/components/admin/FinanceOrdersView';
 import CourseAccessView from '@/components/admin/CourseAccessView';
 import AdminCoursesView from '@/components/admin/AdminCoursesView';
 import AdminBatchesView from '@/components/admin/AdminBatchesView';
 import AdminLibraryCmsPage from '@/app/dashboard/admin/cms-library/page';
-import { api, authed, formatDateIST, formatINR } from '@/services/api';
+import { api, authed, formatDateIST, formatINR, getStoredUser } from '@/services/api';
+
+const SAMPLE_QUESTION_CSV = [
+  'code,type,stem_en,stem_hi,option_a,option_b,option_c,option_d,correct,explanation,difficulty,marks,negative_marks',
+  'EG-MCQ-001,single_mcq,"What is the SI unit of electrical resistance?","विद्युत प्रतिरोध का SI मात्रक क्या है?",Ampere,Ohm,Volt,Watt,B,"By Ohm\'s law R = V/I, SI unit of resistance is Ohm.",1,1,0.33',
+  'EG-MCQ-002,single_mcq,"Which gas is most abundant in Earth\'s atmosphere?","पृथ्वी के वायुमंडल में कौन सी गैस सबसे अधिक है?",Oxygen,Carbon Dioxide,Nitrogen,Argon,C,"Nitrogen makes up about 78% of dry air.",1,1,0.33',
+  'EG-NUM-003,numerical,"Calculate current (in A) for 12 V across a 4 ohm resistor.","4 ओम प्रतिरोध पर 12 V वोल्टेज के लिए धारा (A में) निकालें।",,,,,3,"Using I = V / R = 12 / 4 = 3 A.",2,2,0',
+].join('\n');
 
 const ENDPOINT_MAP: Record<string, string> = {
   students: '/admin/users?role=student',
@@ -66,6 +73,14 @@ export default function AdminSectionPage() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [csvText, setCsvText] = useState('');
+  const [importResult, setImportResult] = useState<{ importedRows: number; totalRows: number; failedRows: number; errors?: Array<{ row: number; message: string }> } | null>(null);
+  const [userRole, setUserRole] = useState<string>('');
+
+  useEffect(() => {
+    setUserRole(getStoredUser()?.role || '');
+  }, []);
+
+  const canReviewQuestions = userRole !== 'teacher';
 
   async function load() {
     if (section === 'courses' || section === 'batches' || section === 'books' || section === 'study-notes' || section === 'course-access' || ['course-orders', 'payments', 'successful-payments', 'pending-payments', 'failed-payments', 'refunds', 'revenue-reports'].includes(section)) {
@@ -137,15 +152,52 @@ export default function AdminSectionPage() {
     }
   }
 
+  function downloadSampleCsv() {
+    const blob = new Blob([SAMPLE_QUESTION_CSV], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sample-questions.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleCsvFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+      setError('Please select a .csv file (Excel me Save As → CSV UTF-8 karein).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setCsvText(String(reader.result || ''));
+      setError(null);
+      setImportResult(null);
+      notify(`Loaded ${file.name} — ab "Validate & Import as Drafts" dabaye.`);
+    };
+    reader.onerror = () => setError('Could not read CSV file.');
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  }
+
   async function importCsv() {
-    if (!csvText.trim()) return;
+    if (!csvText.trim()) {
+      setError('Pehle sample load karein, .csv file chunein, ya CSV rows paste karein.');
+      return;
+    }
+    setError(null);
+    setImportResult(null);
     try {
       const r = await authed<any>('/admin/v2/questions/import-csv', {
         method: 'POST',
         body: JSON.stringify({ csvText }),
       });
+      setImportResult(r);
       notify(`Imported ${r.importedRows} / ${r.totalRows} rows (${r.failedRows} failed).`);
-      setCsvText('');
+      if (r.importedRows > 0 && r.failedRows === 0) setCsvText('');
       load();
     } catch (e: any) {
       setError(e.message);
@@ -209,20 +261,105 @@ export default function AdminSectionPage() {
       )}
 
       {section === 'question-bank' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card dark:border-slate-800 dark:bg-slate-900 space-y-2">
-          <p className="flex items-center gap-1.5 text-xs font-bold">
-            <Upload className="h-4 w-4 text-primary" /> Bulk Import Questions (CSV)
-          </p>
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-card dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-extrabold">
+                <Upload className="h-4 w-4 text-primary" /> Bulk Import Questions (CSV)
+              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Ek saath 5,000 tak questions Draft ke roop me upload karein. Excel/Google Sheets me columns bana kar <strong>CSV (UTF-8)</strong> format me save karein ya neeche direct paste karein.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={downloadSampleCsv}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/5 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/10"
+              >
+                <Download className="h-3.5 w-3.5" /> Download Sample CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCsvText(SAMPLE_QUESTION_CSV);
+                  setImportResult(null);
+                  setError(null);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
+              >
+                <FileText className="h-3.5 w-3.5" /> Load Example
+              </button>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                <Upload className="h-3.5 w-3.5" /> Choose .csv File
+                <input type="file" accept=".csv,text/csv" onChange={handleCsvFile} className="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-3 text-[11px] leading-relaxed text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+            <p className="mb-1.5 font-bold text-secondary dark:text-white">Column Format Guide (1st row header hona zaroori hai):</p>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+              <p><code className="font-mono font-bold text-primary">code</code> * — Unique ID (e.g. <code>SSC-Q001</code>)</p>
+              <p><code className="font-mono font-bold text-primary">type</code> — <code>single_mcq</code> ya <code>numerical</code></p>
+              <p><code className="font-mono font-bold text-primary">stem_en</code> * — English question text</p>
+              <p><code className="font-mono font-bold text-primary">stem_hi</code> — Hindi question (optional)</p>
+              <p><code className="font-mono font-bold text-primary">option_a..d</code> — MCQ ke 2–4 options</p>
+              <p><code className="font-mono font-bold text-primary">correct</code> * — <code>A/B/C/D</code> ya numeric answer</p>
+              <p><code className="font-mono font-bold text-primary">explanation</code> * — Solution text</p>
+              <p><code className="font-mono font-bold text-primary">difficulty</code> — <code>1</code> (Easy), <code>2</code> (Med), <code>3</code> (Hard)</p>
+              <p><code className="font-mono font-bold text-primary">marks / negative_marks</code> — e.g. <code>1</code> / <code>0.33</code> (exact 1/3)</p>
+            </div>
+            <p className="mt-1.5 text-[10px] text-ink-muted">
+              * Required columns. Agar question ya explanation me comma (<code>,</code>) ho to use double quotes (<code>&quot;...&quot;</code>) me likhein. Test series me direct MCQ/MSQ/NAT upload ke liye <Link href="/dashboard/admin/cms-test-series" className="font-bold text-primary underline">Test Series Upload</Link> use karein.
+            </p>
+          </div>
+
           <textarea
-            rows={3}
+            rows={5}
             value={csvText}
             onChange={(e) => setCsvText(e.target.value)}
-            placeholder="code,type,stem_en,stem_hi,option_a,option_b,option_c,option_d,correct,explanation,difficulty,marks,negative_marks"
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 p-2 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-800"
+            placeholder={SAMPLE_QUESTION_CSV}
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] leading-relaxed dark:border-slate-700 dark:bg-slate-800"
           />
-          <button type="button" onClick={importCsv} className="rounded-lg bg-primary px-4 py-1.5 text-xs font-bold text-white">
-            Validate & Import as Drafts
-          </button>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={importCsv} className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary/90">
+              Validate &amp; Import as Drafts
+            </button>
+            {csvText && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCsvText('');
+                  setImportResult(null);
+                }}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-ink-muted hover:bg-slate-50 dark:border-slate-700"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          {importResult && (
+            <div className={`rounded-lg border p-3 text-xs ${importResult.failedRows > 0 ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200' : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200'}`}>
+              <p className="font-bold">
+                Imported {importResult.importedRows} / {importResult.totalRows} rows ({importResult.failedRows} failed)
+              </p>
+              {Array.isArray(importResult.errors) && importResult.errors.length > 0 && (
+                <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px]">
+                  {importResult.errors.slice(0, 10).map((er, idx) => (
+                    <li key={idx}>
+                      {er.row > 0 ? `Row ${er.row}: ` : ''}{er.message}
+                    </li>
+                  ))}
+                  {importResult.errors.length > 10 && (
+                    <li>…and {importResult.errors.length - 10} more errors</li>
+                  )}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -241,7 +378,7 @@ export default function AdminSectionPage() {
                       {k.replace(/([A-Z])/g, ' $1')}
                     </th>
                   ))}
-                  {(section === 'pass-refunds' || section === 'question-bank') && (
+                  {(section === 'pass-refunds' || (section === 'question-bank' && canReviewQuestions)) && (
                     <th className="px-4 py-3 font-bold">Actions</th>
                   )}
                 </tr>
@@ -254,7 +391,7 @@ export default function AdminSectionPage() {
                       let text = '—';
                       if (val != null) {
                         if (k.toLowerCase().includes('paise')) text = formatINR(val);
-                        else if (k.toLowerCase().includes('at') || k.toLowerCase().includes('date') || k.toLowerCase().includes('on')) text = formatDateIST(String(val));
+                        else if (/(At|Date|On)$/.test(k) || k === 'created_at' || k === 'updated_at') text = formatDateIST(String(val));
                         else if (typeof val === 'object') text = JSON.stringify(val).slice(0, 70);
                         else text = String(val);
                       }
@@ -270,7 +407,7 @@ export default function AdminSectionPage() {
                         <button type="button" onClick={() => decideRefund(r.id, 'rejected')} className="rounded bg-danger px-2 py-1 text-[10px] font-bold text-white">Reject</button>
                       </td>
                     )}
-                    {section === 'question-bank' && (
+                    {section === 'question-bank' && canReviewQuestions && (
                       <td className="flex gap-1.5 px-4 py-3">
                         <button type="button" onClick={() => reviewQuestion(r.id, 'approved')} className="rounded bg-success px-2 py-1 text-[10px] font-bold text-white">Approve</button>
                         <button type="button" onClick={() => reviewQuestion(r.id, 'rejected')} className="rounded bg-danger px-2 py-1 text-[10px] font-bold text-white">Reject</button>

@@ -20,6 +20,16 @@ import {
   LogOut,
 } from 'lucide-react';
 
+import { authed, formatDateIST, getAccessToken } from '@/services/api';
+
+interface NavbarNotification {
+  id: string;
+  title: string;
+  body?: string;
+  isRead?: boolean;
+  createdAt?: string;
+}
+
 interface AdminNavbarProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
@@ -41,8 +51,46 @@ export default function AdminNavbar({
   const [dark, setDark] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NavbarNotification[]>([]);
+  const [notifsLoading, setNotifsLoading] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  const initials =
+    adminName
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join('') || 'EG';
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  async function loadNotifications() {
+    if (!getAccessToken()) return;
+    setNotifsLoading(true);
+    try {
+      const list = await authed<NavbarNotification[]>('/notifications');
+      setNotifications(Array.isArray(list) ? list : []);
+    } catch {
+      setNotifications([]);
+    } finally {
+      setNotifsLoading(false);
+    }
+  }
+
+  async function markAllRead() {
+    try {
+      await authed('/notifications/read', { method: 'POST' });
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    } catch {
+      // ignore
+    }
+  }
+
+  useEffect(() => {
+    loadNotifications();
+  }, []);
 
   const segment = pathname.split('/').filter(Boolean).pop() || 'overview';
   const pageTitle = segment
@@ -119,33 +167,66 @@ export default function AdminNavbar({
           {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
 
-        {/* Notifications */}
+        {/* Notifications (real PostgreSQL notifications — zero mock alerts) */}
         <div className="relative" ref={notifRef}>
           <button
             type="button"
-            onClick={() => setNotifOpen((p) => !p)}
+            onClick={() => {
+              const next = !notifOpen;
+              setNotifOpen(next);
+              if (next) loadNotifications();
+            }}
             aria-label="Notifications"
             className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-ink-muted transition hover:border-primary/40 hover:text-primary dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
           >
             <Bell className="h-4 w-4" />
-            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[9px] font-bold text-white">
-              3
-            </span>
+            {unreadCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold text-white">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
           </button>
 
           {notifOpen && (
-            <div className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-800">
-              <p className="mb-2 text-xs font-bold text-ink dark:text-white">Notifications (3)</p>
-              <div className="space-y-2 text-xs">
-                <div className="rounded-xl bg-surface p-2.5 dark:bg-slate-700/50">
-                  <p className="font-semibold text-ink dark:text-white">New Payment Received</p>
-                  <p className="text-ink-muted">₹4,999 from Aarav Sharma</p>
-                </div>
-                <div className="rounded-xl bg-surface p-2.5 dark:bg-slate-700/50">
-                  <p className="font-semibold text-ink dark:text-white">Support Ticket #412</p>
-                  <p className="text-ink-muted">Video playback issue reported</p>
-                </div>
+            <div className="absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-bold text-ink dark:text-white">
+                  Notifications {unreadCount > 0 ? `(${unreadCount} unread)` : ''}
+                </p>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={markAllRead}
+                    className="text-[10px] font-semibold text-primary hover:underline"
+                  >
+                    Mark all read
+                  </button>
+                )}
               </div>
+              {notifsLoading ? (
+                <p className="py-4 text-center text-xs text-ink-muted">Loading...</p>
+              ) : notifications.length === 0 ? (
+                <p className="py-4 text-center text-xs text-ink-muted">No new notifications.</p>
+              ) : (
+                <div className="max-h-72 space-y-2 overflow-y-auto text-xs">
+                  {notifications.slice(0, 15).map((n) => (
+                    <div
+                      key={n.id}
+                      className={`rounded-xl p-2.5 ${
+                        n.isRead
+                          ? 'bg-slate-50 dark:bg-slate-700/30'
+                          : 'border border-indigo-100 bg-indigo-50/60 dark:border-indigo-900/60 dark:bg-indigo-950/30'
+                      }`}
+                    >
+                      <p className="font-semibold text-ink dark:text-white">{n.title}</p>
+                      {n.body && <p className="mt-0.5 text-ink-muted">{n.body}</p>}
+                      {n.createdAt && (
+                        <p className="mt-1 text-[10px] text-ink-muted">{formatDateIST(n.createdAt)}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -166,7 +247,7 @@ export default function AdminNavbar({
             className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1.5 pr-3 transition hover:border-primary/40 dark:border-slate-700 dark:bg-slate-800"
           >
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
-              AD
+              {initials}
             </div>
             <span className="hidden text-xs font-semibold text-ink dark:text-white sm:inline">
               {adminName}
@@ -183,13 +264,15 @@ export default function AdminNavbar({
               >
                 <User className="h-4 w-4" /> My Profile
               </Link>
-              <Link
-                href="/dashboard/admin/general-settings"
-                onClick={() => setProfileOpen(false)}
-                className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-ink hover:bg-primary-light hover:text-primary dark:text-slate-200"
-              >
-                <Settings className="h-4 w-4" /> Account Settings
-              </Link>
+              {roleLabel !== 'Teacher' && (
+                <Link
+                  href="/dashboard/admin/general-settings"
+                  onClick={() => setProfileOpen(false)}
+                  className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-ink hover:bg-primary-light hover:text-primary dark:text-slate-200"
+                >
+                  <Settings className="h-4 w-4" /> Account Settings
+                </Link>
+              )}
               <Link
                 href="/dashboard/admin/profile"
                 onClick={() => setProfileOpen(false)}

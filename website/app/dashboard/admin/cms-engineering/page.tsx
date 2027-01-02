@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { FileSpreadsheet, Layers, Package, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import BatchPricingFields, { BatchCardPreview } from '@/components/admin/BatchPricingFields';
+import CsvGuideBox from '@/components/admin/CsvGuideBox';
 import Modal from '@/components/admin/Modal';
 import { authed } from '@/services/api';
 
@@ -589,9 +590,13 @@ export default function AdminEngineeringCmsPage() {
               <h2 className="flex items-center gap-1.5 text-sm font-extrabold">
                 <Upload className="h-4 w-4 text-accent" /> Bulk Upload via Excel (.xlsx) or CSV
               </h2>
-              <p className="text-[11px] text-ink-muted">
-                Columns: <code>type, stem, option_a, option_b, option_c, option_d, correct, explanation, marks, negative_marks, tolerance, partial_credit</code>
-              </p>
+              <CsvGuideBox
+                variant="test"
+                onLoadExample={(csv) => {
+                  setCsvText(csv);
+                  setExcelBase64('');
+                }}
+              />
               <input
                 type="file"
                 accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

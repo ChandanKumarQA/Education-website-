@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, ExternalLink, FileText, ImagePlus, Loader2, Pencil, Trash2, Upload, X } from 'lucide-react';
 import BatchPricingFields from '@/components/admin/BatchPricingFields';
 import ConfirmationDialog from '@/components/admin/ConfirmationDialog';
-import Modal from '@/components/admin/Modal';
+import InlineEditCard from '@/components/admin/InlineEditCard';
 import InAppEbookReader from '@/components/InAppEbookReader';
 import PaginationBar from '@/components/PaginationBar';
 import { API_BASE, authed, computeDiscountPercent, formatINR, resolveMediaUrl, uploadAdminImage } from '@/services/api';
@@ -658,8 +658,8 @@ export default function AdminLibraryCmsPage() {
         </section>
       </div>
 
-      <Modal open={Boolean(editNoteId)} title="Edit Study Material (Image / Name / PDF)" onClose={() => setEditNoteId(null)}>
-        <form onSubmit={saveEditNote} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1 text-xs">
+      <InlineEditCard open={Boolean(editNoteId)} title="Edit Study Material (Image / Name / PDF)" onClose={() => setEditNoteId(null)}>
+        <form onSubmit={saveEditNote} className="space-y-3 text-xs">
           <input required placeholder="Study material title *" value={editNoteForm.title} onChange={(e) => setEditNoteForm({ ...editNoteForm, title: e.target.value })} className="w-full rounded-lg border px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <select value={editNoteForm.examId} onChange={(e) => setEditNoteForm({ ...editNoteForm, examId: e.target.value })} className="rounded-lg border px-2 py-2 dark:border-slate-700 dark:bg-slate-800">
@@ -702,10 +702,10 @@ export default function AdminLibraryCmsPage() {
             <button type="submit" className="rounded-lg bg-primary px-5 py-2 font-bold text-white">Save Changes</button>
           </div>
         </form>
-      </Modal>
+      </InlineEditCard>
 
-      <Modal open={Boolean(editBookId)} title="Edit Book Cover / Category / Price / Offer" onClose={() => setEditBookId(null)}>
-        <form onSubmit={saveEditBook} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1 text-xs">
+      <InlineEditCard open={Boolean(editBookId)} title="Edit Book Cover / Category / Price / Offer" onClose={() => setEditBookId(null)}>
+        <form onSubmit={saveEditBook} className="space-y-3 text-xs">
           <input required placeholder="Book title *" value={editBookForm.title} onChange={(e) => setEditBookForm({ ...editBookForm, title: e.target.value })} className="w-full rounded-lg border px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <select value={editBookForm.bookCategory} onChange={(e) => setEditBookForm({ ...editBookForm, bookCategory: e.target.value })} className="rounded-lg border px-2 py-2 dark:border-slate-700 dark:bg-slate-800">
@@ -763,7 +763,7 @@ export default function AdminLibraryCmsPage() {
             <button type="submit" className="rounded-lg bg-primary px-5 py-2 font-bold text-white">Save Changes</button>
           </div>
         </form>
-      </Modal>
+      </InlineEditCard>
 
       <ConfirmationDialog
         open={Boolean(delTarget)}

@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import BatchPricingFields from '@/components/admin/BatchPricingFields';
 import ConfirmationDialog from '@/components/admin/ConfirmationDialog';
+import CsvGuideBox from '@/components/admin/CsvGuideBox';
+import InlineEditCard from '@/components/admin/InlineEditCard';
 import Modal from '@/components/admin/Modal';
 import PaginationBar from '@/components/PaginationBar';
 import { api, authed, computeDiscountPercent, formatDateIST, formatINR, resolveMediaUrl } from '@/services/api';
@@ -852,6 +854,14 @@ export default function AdminTestSeriesCmsPage() {
                 </button>
               </div>
 
+              <CsvGuideBox
+                variant="test"
+                onLoadExample={(csv) => {
+                  setCsvText(csv);
+                  setExcelBase64('');
+                }}
+              />
+
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1069,12 +1079,12 @@ export default function AdminTestSeriesCmsPage() {
         </div>
       </div>
 
-      {/* Preview Modal */}
-      <Modal open={Boolean(editSeriesId)} title="Edit Test Series Image / Price / Offer" onClose={() => setEditSeriesId(null)}>
-        <form onSubmit={saveEditSeries} className="max-h-[75vh] space-y-3 overflow-y-auto pr-1">
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <input required placeholder="Test Series Title" value={editSeriesForm.title} onChange={(e) => setEditSeriesForm({ ...editSeriesForm, title: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2" />
-            <input placeholder="Description" value={editSeriesForm.description} onChange={(e) => setEditSeriesForm({ ...editSeriesForm, description: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+      {/* Inline Edit Panel */}
+      <InlineEditCard open={Boolean(editSeriesId)} title="Edit Test Series Image / Price / Offer" onClose={() => setEditSeriesId(null)}>
+        <form onSubmit={saveEditSeries} className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <input required placeholder="Test Series Title" value={editSeriesForm.title} onChange={(e) => setEditSeriesForm({ ...editSeriesForm, title: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2 lg:col-span-4" />
+            <input placeholder="Description" value={editSeriesForm.description} onChange={(e) => setEditSeriesForm({ ...editSeriesForm, description: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 sm:col-span-2" />
             <input type="number" min={0} step="0.5" placeholder="Default Total Marks" value={editSeriesForm.defaultTotalMarks} onChange={(e) => setEditSeriesForm({ ...editSeriesForm, defaultTotalMarks: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
             <input type="number" min={0} step="0.05" placeholder="Default Negative Marks" value={editSeriesForm.defaultNegativeMarks} onChange={(e) => setEditSeriesForm({ ...editSeriesForm, defaultNegativeMarks: e.target.value })} className="rounded-lg border px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
             <select
@@ -1123,7 +1133,7 @@ export default function AdminTestSeriesCmsPage() {
             <button type="submit" className="rounded-lg bg-primary px-5 py-2 text-xs font-bold text-white">Save Changes</button>
           </div>
         </form>
-      </Modal>
+      </InlineEditCard>
 
       <Modal open={Boolean(previewData)} title={`Preview: ${previewData?.test?.title || ''}`} onClose={() => setPreviewData(null)}>
         <div className="max-h-[65vh] space-y-3 overflow-y-auto text-xs">
