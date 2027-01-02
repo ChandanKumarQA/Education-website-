@@ -59,12 +59,18 @@ class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _checkSelection() async {
+  Future<void> _checkSelection({bool background = false}) async {
     try {
-      final r = await api.dio.get('/exam-selection/me');
-      if (mounted) setState(() => hasExamSelection = r.data['hasSelection'] == true);
+      final r = await api.dio
+          .get('/exam-selection/me')
+          .timeout(const Duration(seconds: 6));
+      final selected = r.data['hasSelection'] == true;
+      await api.setCachedExamSelection(selected);
+      if (mounted) setState(() => hasExamSelection = selected);
     } catch (_) {
-      if (mounted) setState(() => hasExamSelection = true);
+      if (!background && mounted && hasExamSelection == null) {
+        setState(() => hasExamSelection = true);
+      }
     }
   }
 
@@ -75,14 +81,22 @@ class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
     api.onSessionExpired = () {
       if (mounted) _out();
     };
-    api.hasSession().then((v) {
+    api.hasSession().then((v) async {
       if (!mounted) return;
-      setState(() => loggedIn = v);
-      if (v) {
-        PushService.init(api);
-        _checkSelection();
-        _scheduleExpiryTimer();
+      if (!v) {
+        setState(() => loggedIn = false);
+        return;
       }
+      final cached = await api.getCachedExamSelection();
+      if (!mounted) return;
+      setState(() {
+        loggedIn = true;
+        // Open HomeShell immediately when previously onboarded — no blocking cold-start spinner!
+        hasExamSelection = cached ?? true;
+      });
+      unawaited(PushService.init(api));
+      _checkSelection(background: true);
+      _scheduleExpiryTimer();
     });
   }
 
@@ -93,13 +107,15 @@ class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void _in() {
+  void _in() async {
+    final cached = await api.getCachedExamSelection();
+    if (!mounted) return;
     setState(() {
       loggedIn = true;
-      hasExamSelection = null;
+      hasExamSelection = cached;
     });
-    PushService.init(api);
-    _checkSelection();
+    unawaited(PushService.init(api));
+    _checkSelection(background: cached != null);
     _scheduleExpiryTimer();
   }
 
@@ -113,21 +129,54 @@ class _LmsAppState extends State<LmsApp> with WidgetsBindingObserver {
     });
   }
 
+  Widget _splashView() => Scaffold(
+        backgroundColor: Colors.white,
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Image.asset('assets/icon/app_icon.png', width: 108, height: 108),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'EngineersGuru',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Learn. Practice. Crack It.',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 20),
+              const SizedBox(
+                width: 120,
+                child: LinearProgressIndicator(minHeight: 3, borderRadius: BorderRadius.all(Radius.circular(99))),
+              ),
+            ],
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'EngineersGuru',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: loggedIn == null
-            ? Scaffold(body: Center(child: Image.asset('assets/icon/app_icon.png', width: 96, height: 96)))
+            ? _splashView()
             : loggedIn!
                 ? (hasExamSelection == null
-                    ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+                    ? _splashView()
                     : !hasExamSelection!
                         ? ExamSelectionScreen(
                             api: api,
                             isOnboarding: true,
-                            onCompleted: () => setState(() => hasExamSelection = true),
+                            onCompleted: () {
+                              api.setCachedExamSelection(true);
+                              setState(() => hasExamSelection = true);
+                            },
                           )
                         : HomeShell(api: api, onLogout: _out))
                 : !onboarded

@@ -145,5 +145,17 @@ class ApiClient {
     return true;
   }
 
+  static const String _selectionKey = 'has_exam_selection';
+
+  Future<bool?> getCachedExamSelection() async {
+    final v = await _storage.read(key: _selectionKey);
+    if (v == 'true') return true;
+    if (v == 'false') return false;
+    return null;
+  }
+
+  Future<void> setCachedExamSelection(bool value) =>
+      _storage.write(key: _selectionKey, value: value ? 'true' : 'false');
+
   Future<void> clear() => _storage.deleteAll();
 }
